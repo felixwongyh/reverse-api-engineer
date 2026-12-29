@@ -65,6 +65,8 @@ class LelongTipsBot:
                 self.api.send_message(chat_id, text_out, markup)
             elif command == "/unwatch":
                 self.remove_watch(chat_id, rest)
+            elif command == "/history":
+                self.show_history(chat_id, rest)
             elif command == "/show":
                 self.show_target(chat_id, rest)
             elif command.startswith("/"):
@@ -219,6 +221,14 @@ class LelongTipsBot:
             self.api.edit_message_text(chat_id, message_id, text, markup)
         else:
             self.api.send_message(chat_id, text, markup)
+
+    def show_history(self, chat_id: int, target: str) -> None:
+        target = target.strip()
+        if not target:
+            self.api.send_message(chat_id, "用法：/history <详情页链接 或 地址关键词>")
+            return
+        result = self.client.history(target)
+        self.api.send_message(chat_id, ui.history_view(result))
 
     def show_target(self, chat_id: int, target: str) -> None:
         target = target.strip()

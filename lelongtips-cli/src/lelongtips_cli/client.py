@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import os
 
+import re
+
 from . import parse
 from .http import HttpClient, HttpError
 
@@ -120,6 +122,45 @@ class LelongTipsClient:
         result["kind"] = kind
         return result
 
+    def history(self, target: str, pages: int = 3) -> dict:
+        """Rebuild a property's auction timeline from public search results.
+
+        The premium "Previous Record(s)" table is empty for free accounts, but the
+        same property shows up in past searches under its own listing ids, so the
+        timeline can be assembled from those cards instead.
+        """
+        if target.startswith("http") or "/property/" in target or not target.isdigit():
+            detail = self.detail(target) if (target.startswith("http") or "/property/" in target) else None
+        else:
+            detail = None
+        keyword = target
+        address = None
+        if detail:
+            address = detail.get("address")
+            keyword = search_keyword(address) or target
+
+        rows: list[dict] = []
+        for kind in ("active", "past"):
+            for page in range(1, max(1, pages) + 1):
+                result = self.search(kind=kind, page=page, keyword=keyword)
+                for item in result.get("items") or []:
+                    item = dict(item, status="past" if kind == "past" else "upcoming")
+                    if address and not similar_address(address, item.get("title") or ""):
+                        continue
+                    rows.append(item)
+                if page >= (result.get("last_page") or 1):
+                    break
+
+        deduped = {row["id"]: row for row in rows if row.get("id")}
+        timeline = sorted(deduped.values(), key=lambda r: (r.get("auction_date") or "9999", r.get("id") or ""))
+        return {
+            "address": address,
+            "keyword": keyword,
+            "timeline": timeline,
+            "count": len(timeline),
+            "source": detail,
+        }
+
     def detail(self, target: str) -> dict:
         url = detail_url(target)
         html = self.http.get(url)
@@ -128,6 +169,54 @@ class LelongTipsClient:
         if not detail.get("token"):
             detail["token"] = target if "/property/" in url else None
         return detail
+
+
+STOPWORDS = {
+    "unit",
+    "no",
+    "lot",
+    "block",
+    "blok",
+    "floor",
+    "level",
+    "tingkat",
+    "jalan",
+    "jln",
+    "taman",
+    "lorong",
+    "persiaran",
+    "seksyen",
+    "section",
+    "the",
+    "and",
+    "off",
+    "bandar",
+    "kuala",
+    "lumpur",
+    "selangor",
+    "malaysia",
+}
+
+
+def address_tokens(text: str) -> set[str]:
+    words = re.findall(r"[a-z0-9]+", (text or "").lower())
+    return {word for word in words if len(word) >= 4 and not word.isdigit() and word not in STOPWORDS}
+
+
+def similar_address(left: str, right: str, threshold: float = 0.5) -> bool:
+    left_tokens = address_tokens(left)
+    if not left_tokens:
+        return True
+    right_tokens = address_tokens(right)
+    if not right_tokens:
+        return False
+    shared = left_tokens & right_tokens
+    return len(shared) / len(left_tokens) >= threshold
+
+
+def search_keyword(address: str | None, limit: int = 3) -> str:
+    tokens = sorted(address_tokens(address or ""), key=len, reverse=True)
+    return " ".join(tokens[:limit])
 
 
 def detail_url(target: str) -> str:

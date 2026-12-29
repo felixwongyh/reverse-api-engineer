@@ -82,6 +82,27 @@ lelongtips show 'https://www.lelongtips.com.my/property/xxxx/Lelong-Auction-Cond
 
 > 注意：详情页必须用**带 token 的链接**，不能用 921696 这种数字 id。
 
+### 3.1 历史轮次（免费也能看）
+
+详情页的「Previous Record(s)」是付费栏位，但同一间房产在**已结束的拍卖**里也有记录，
+所以工具用公开搜索结果按地址重建时间线：
+
+```bash
+lelongtips history 'https://www.lelongtips.com.my/property/xxxx/Lelong-Auction-Condo'
+lelongtips history "Chancellor Condo" --pages 5
+```
+
+输出：
+
+```
+DATE        PRICE        CHANGE     STATUS    ID
+2025-03-12  RM440,000    -          past      881234
+2026-08-13  RM216,000    -51%       past      902111
+2027-01-05  RM230,900    +7%        upcoming  921696
+```
+
+`--pages` 控制每种状态翻几页（每页 12 条），越大越全也越慢。
+
 ---
 
 ## 4. 建 Telegram bot
@@ -170,4 +191,5 @@ cookie 过期了。重新复制一遍 `Cookie` 请求头。
 站点对数据中心 IP 和 AI 抓取有拦截。用家里的网络跑，别放服务器上高频跑，客户端默认每次请求间隔 0.4 秒。
 
 **历史成交价只有一条**
-站点详情页只展示最近一次 past auction price，完整历史是付费功能。
+站点详情页只展示最近一次 past auction price。用 `lelongtips history <地址或链接>` 从公开搜索结果重建时间线；
+付费账号的「Previous Record(s)」表格是站内功能，工具不解析未授权的数据。

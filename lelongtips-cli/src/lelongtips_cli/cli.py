@@ -44,6 +44,11 @@ def build_parser() -> argparse.ArgumentParser:
     show.add_argument("target")
     show.add_argument("--json", action="store_true")
 
+    history = sub.add_parser("history", help="rebuild a property's auction timeline (past + upcoming)")
+    history.add_argument("target", help="property URL, or an address keyword")
+    history.add_argument("--pages", type=int, default=3, help="pages per status to scan (12 listings each)")
+    history.add_argument("--json", action="store_true")
+
     sub.add_parser("lookups", help="print the states, property types and sort keys")
     return parser
 
@@ -57,6 +62,13 @@ def main(argv: list[str] | None = None) -> int:
             print("states:  " + ", ".join(api.STATES))
             print("types:   " + ", ".join(f"{i}={name}" for i, name in api.TYPES.items()))
             print("sorts:   " + ", ".join(api.SORTS))
+            return 0
+        if args.command == "history":
+            result = client.history(args.target, pages=args.pages)
+            if args.json:
+                print(json.dumps(result, ensure_ascii=False, indent=2))
+            else:
+                print(render_history(result))
             return 0
         if args.command == "show":
             detail = client.detail(args.target)
@@ -126,6 +138,29 @@ def render_table(items: list[dict]) -> str:
     lines.append("  ".join("-" * width for width in widths))
     for row in rows:
         lines.append("  ".join(str(cell).ljust(widths[i]) for i, cell in enumerate(row)).rstrip())
+    return "\n".join(lines)
+
+
+def render_history(result: dict) -> str:
+    timeline = result.get("timeline") or []
+    header = result.get("address") or result.get("keyword") or ""
+    lines = [f"历史轮次 · {header}", f"找到 {len(timeline)} 轮（关键词：{result.get('keyword') or '-'}）", ""]
+    if not timeline:
+        return "\n".join(lines + ["没有匹配的轮次，换个地址关键词再试。"])
+    lines.append("DATE        PRICE        CHANGE     STATUS    ID")
+    previous = None
+    for row in timeline:
+        price = row.get("price")
+        change = "-"
+        if previous and price and previous:
+            delta = (price - previous) / previous * 100
+            change = f"{delta:+.0f}%"
+        lines.append(
+            f"{(row.get('auction_date') or '-'):<11} {money(price):<12} {change:<10} "
+            f"{(row.get('status') or '-'):<9} {row.get('id') or '-'}"
+        )
+        if price:
+            previous = price
     return "\n".join(lines)
 
 

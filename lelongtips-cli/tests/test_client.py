@@ -91,3 +91,49 @@ class DetailUrlTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AddressMatchTest(unittest.TestCase):
+    def test_tokens_drop_generic_words(self):
+        tokens = api.address_tokens("Unit No. A2-07, Tingkat 2, The Chancellor Condo, Taman Kosas, 68000 Ampang, Selangor")
+        self.assertIn("chancellor", tokens)
+        self.assertIn("kosas", tokens)
+        self.assertNotIn("jalan", tokens)
+        self.assertNotIn("selangor", tokens)
+
+    def test_similar_address(self):
+        self.assertTrue(api.similar_address("The Chancellor Condo, Taman Kosas", "Unit A2-07, The Chancellor Condo, Taman Kosas"))
+        self.assertFalse(api.similar_address("The Chancellor Condo, Taman Kosas", "Residensi Zamrud, Jalan Zamrud"))
+
+    def test_search_keyword_prefers_long_tokens(self):
+        keyword = api.search_keyword("The Chancellor Condo, Taman Kosas, Ampang")
+        self.assertIn("chancellor", keyword)
+
+
+class HistoryTest(unittest.TestCase):
+    def make_client(self):
+        http = FakeHttp((FIXTURES / "search.html").read_text(encoding="utf-8"))
+        return api.LelongTipsClient(http=http)
+
+    def test_history_from_keyword(self):
+        client = self.make_client()
+        result = client.history("Chancellor", pages=1)
+        self.assertEqual(result["keyword"], "Chancellor")
+        self.assertEqual(len(result["timeline"]), 2)
+        self.assertEqual(result["timeline"][0]["auction_date"], "2027-01-05")
+
+    def test_history_from_url_filters_by_address(self):
+        class DetailHttp(FakeHttp):
+            def __init__(self):
+                super().__init__((FIXTURES / "search.html").read_text(encoding="utf-8"))
+
+            def get(self, url, params=None):
+                if "/property/" in url:
+                    return (FIXTURES / "detail.html").read_text(encoding="utf-8")
+                return super().get(url, params)
+
+        client = api.LelongTipsClient(http=DetailHttp())
+        result = client.history("https://www.lelongtips.com.my/property/ABC/slug", pages=1)
+        titles = [row["title"] for row in result["timeline"]]
+        self.assertTrue(titles)
+        self.assertTrue(all("Chancellor" in title for title in titles))

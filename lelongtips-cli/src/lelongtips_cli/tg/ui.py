@@ -242,6 +242,28 @@ def detail_view(detail: dict, key: str | None = None, page: int = 1) -> tuple[st
     return "\n".join(lines).strip(), {"inline_keyboard": rows}
 
 
+def history_view(result: dict) -> str:
+    timeline = result.get("timeline") or []
+    lines = [f"🕘 <b>历史轮次</b>", esc(result.get("address") or result.get("keyword") or ""), ""]
+    if not timeline:
+        lines.append("没找到同地址的其他轮次。")
+    previous = None
+    for row in timeline:
+        price = row.get("price")
+        change = ""
+        if previous and price:
+            delta = (price - previous) / previous * 100
+            change = f"（{delta:+.0f}%）"
+        status = "已结束" if row.get("status") == "past" else "在售"
+        lines.append(f"{esc(row.get('auction_date') or '-')} · <b>{money(price)}</b>{change} · {status}")
+        lines.append(f"   <code>#{esc(row.get('id') or '-')}</code> {esc((row.get('title') or '')[:60])}")
+        if price:
+            previous = price
+    lines.append("")
+    lines.append("说明：完整历史是付费功能，这里是用公开搜索结果按地址重建的。")
+    return "\n".join(lines)
+
+
 def watch_list_view(watches: list) -> tuple[str, dict]:
     from .watch import describe
 

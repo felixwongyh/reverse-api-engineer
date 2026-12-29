@@ -38,6 +38,7 @@ lelongtips search -s Selangor -t Condominium --min-price 300000 --max-price 5000
 lelongtips search --status past --state Perak -n 40
 lelongtips search -k "Seri Kembangan" --json
 lelongtips show 'https://www.lelongtips.com.my/property/<token>/<slug>'
+lelongtips history 'https://www.lelongtips.com.my/property/<token>/<slug>'   # or an address keyword
 ```
 
 `search` prints a table; `--json` and `--csv` are for piping. Detail pages need the token from a
@@ -60,6 +61,7 @@ Commands:
 | `/watch state=Selangor max=300000` | save the search and get alerts |
 | `/watches`, `/unwatch ab12` | list / delete watches |
 | `/show <url>` | open one listing |
+| `/history <url or keyword>` | auction timeline rebuilt from past + upcoming searches |
 
 Alerts fire on **new listings**, **price drops** and **rescheduled auction dates**. The poller runs
 every `LELONGTIPS_POLL_SECONDS` (default 1800) and stores state in
@@ -71,7 +73,7 @@ every `LELONGTIPS_POLL_SECONDS` (default 1800) and stores state in
 |---|---|
 | Price, street address | needs a logged-in cookie |
 | Plaintiff, auctioneer, venue, solicitor, defendant | premium account only (`Locked`) |
-| Full past-auction history | premium only; the detail page shows just the last past price |
+| Full past-auction history | premium only on the detail page; `lelongtips history` rebuilds it from public past searches instead |
 | POS / Proclamation PDF | no direct download; the site only offers a "Request E-POS" form |
 
 So this tool stops where the account stops. It does not submit the E-POS form, and it does not try to
