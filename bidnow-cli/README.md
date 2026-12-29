@@ -106,6 +106,8 @@ POS 文件直接挂在静态路径上，匿名可下（`https://www.bidnow.my/` 
 
 ### 5. Telegram 机器人
 
+> 真机从零上手的完整步骤（建 bot、拿 chat id、手机操作、systemd 常驻、排错）见 **[TUTORIAL.zh.md](TUTORIAL.zh.md)**。
+
 不用装任何 TG 库，用标准库实现 Bot API（长轮询 + inline keyboard + 文件上传），跟 CLI 共用同一套抓取逻辑。
 
 ```bash
