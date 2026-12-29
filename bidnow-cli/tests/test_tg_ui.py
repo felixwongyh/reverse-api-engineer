@@ -179,6 +179,44 @@ class HistoryViewTest(unittest.TestCase):
         self.assertEqual(markup["inline_keyboard"][0][0]["callback_data"], "d:k:1:0")
 
 
+class HistoryStatsTest(unittest.TestCase):
+    detail = {
+        "id": 7,
+        "past_transactions": [
+            {"auction_date": "2027-01-04", "reserved_price": 240000.0, "sold_price": None, "is_current": True},
+            {"auction_date": "2026-08-13", "reserved_price": 216000.0, "sold_price": 210000.0, "is_current": False},
+            {"auction_date": "2026-01-29", "reserved_price": 240000.0, "sold_price": None, "is_current": False},
+        ],
+    }
+
+    def test_counts_and_prices(self):
+        stats = ui.history_stats(self.detail)
+        self.assertEqual(stats["rounds"], 3)
+        self.assertEqual(stats["sold"], 1)
+        self.assertEqual(stats["current"], 240000.0)
+        self.assertEqual(stats["lowest"], 216000.0)
+        self.assertEqual(stats["lowest_date"], "2026-08-13")
+        self.assertEqual(stats["highest"], 240000.0)
+        self.assertEqual(stats["first_date"], "2026-01-29")
+        self.assertEqual(stats["last_date"], "2027-01-04")
+
+    def test_empty(self):
+        stats = ui.history_stats({"id": 1, "past_transactions": []})
+        self.assertEqual(stats["rounds"], 0)
+        self.assertIsNone(stats["lowest"])
+
+    def test_summary_lines(self):
+        text, _ = ui.history_view(self.detail, "k", 0)
+        self.assertIn("共 <b>3 轮</b>", text)
+        self.assertIn("有成交记录 1 轮 · 无成交记录 2 轮", text)
+        self.assertIn("最低 RM 216,000（2026-08-13）", text)
+        self.assertIn("比当前低 11%", text)
+
+    def test_no_history_message(self):
+        text, _ = ui.history_view({"id": 1, "past_transactions": []}, "k", 0)
+        self.assertIn("没有历史拍卖记录", text)
+
+
 class FilterViewTest(unittest.TestCase):
     def test_marks_kind_and_prices(self):
         text, markup = ui.filter_view("past", {"price_min": 200000, "price_max": 500000}, [], [])

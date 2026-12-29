@@ -222,6 +222,13 @@ class BidNowBot:
                     self.api.send_message(chat_id, "用法：<code>/show 295974</code> 或 <code>/show &lt;详情页链接&gt;</code>")
                 else:
                     self.show_detail(chat_id, "-", rest, 0)
+            elif command == "/history":
+                if not rest:
+                    self.api.send_message(
+                        chat_id, "用法：<code>/history 295974</code> 或 <code>/history &lt;详情页链接&gt;</code>"
+                    )
+                else:
+                    self.show_history(chat_id, "-", rest, 0)
             elif command == "/pos":
                 if not rest:
                     self.api.send_message(chat_id, "用法：<code>/pos 295974</code>")

@@ -260,6 +260,32 @@ class BaselineTest(unittest.TestCase):
         self.assertEqual(len(api.sent), sent)
 
 
+class HistoryCommandTest(unittest.TestCase):
+    class Client(FakeClient):
+        def detail(self, target):
+            return {
+                "id": target,
+                "url": "https://x/1",
+                "past_transactions": [
+                    {"auction_date": "2027-01-04", "reserved_price": 240000.0, "sold_price": None, "is_current": True},
+                    {"auction_date": "2026-08-13", "reserved_price": 216000.0, "sold_price": None, "is_current": False},
+                ],
+            }
+
+    def test_history_command_renders_summary(self):
+        api = FakeApi()
+        bot = BidNowBot(api, self.Client(), state_path=None)
+        bot.handle_message({"chat": {"id": 1}, "text": "/history 295974"})
+        self.assertIn("共 <b>2 轮</b>", api.sent[-1][1])
+        self.assertIn("295974", api.sent[-1][1])
+
+    def test_history_command_without_id_shows_usage(self):
+        api = FakeApi()
+        bot = BidNowBot(api, self.Client(), state_path=None)
+        bot.handle_message({"chat": {"id": 1}, "text": "/history"})
+        self.assertIn("/history 295974", api.sent[-1][1])
+
+
 class CleanWatchFiltersTest(unittest.TestCase):
     def setUp(self):
         self.bot = BidNowBot(FakeApi(), FakeClient(), state_path=None)

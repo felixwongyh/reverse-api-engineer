@@ -88,7 +88,8 @@ def main_menu() -> tuple[str, dict]:
         "/past [关键词] — 已结束拍卖（含成交价）\n"
         "/filter — 州属 / 类型 / 价格 / 排序\n"
         "/watch [关键词] [state= type= max=] — 关注新房源 / 降价 / 改期\n"
-        "/show 295974 — 拍卖详情 + 历史\n"
+        "/show 295974 — 拍卖详情\n"
+        "/history 295974 — 历次轮次 + 流拍/降价统计\n"
         "/pos 295974 — 下载 POS PDF"
     )
     markup = {
@@ -211,11 +212,51 @@ def detail_view(detail: dict, key: str, offset: int) -> tuple[str, dict]:
     return "\n".join(lines), {"inline_keyboard": rows}
 
 
+def history_stats(detail: dict) -> dict:
+    rows = detail.get("past_transactions") or []
+    priced = [row for row in rows if row.get("reserved_price")]
+    current = next((row for row in rows if row.get("is_current")), None)
+    lowest = min(priced, key=lambda row: row["reserved_price"]) if priced else None
+    highest = max(priced, key=lambda row: row["reserved_price"]) if priced else None
+    return {
+        "rounds": len(rows),
+        "sold": sum(1 for row in rows if row.get("sold_price")),
+        "current": current.get("reserved_price") if current else None,
+        "lowest": lowest.get("reserved_price") if lowest else None,
+        "lowest_date": lowest.get("auction_date") if lowest else None,
+        "highest": highest.get("reserved_price") if highest else None,
+        "first_date": rows[-1].get("auction_date") if rows else None,
+        "last_date": rows[0].get("auction_date") if rows else None,
+    }
+
+
 def history_view(detail: dict, key: str, offset: int) -> tuple[str, dict]:
     rows = detail.get("past_transactions") or []
-    lines = [f"<b>🕘 Past Auction Transactions · #{detail['id']}</b>", ""]
+    stats = history_stats(detail)
+    lines = [f"<b>🕘 历史轮次 · #{detail['id']}</b>"]
+
     if not rows:
-        lines.append("没有历史拍卖记录。")
+        lines += ["", "没有历史拍卖记录。"]
+    else:
+        lines.append("")
+        lines.append(
+            f"共 <b>{stats['rounds']} 轮</b> · {stats['first_date'] or '—'} → {stats['last_date'] or '—'}"
+        )
+        lines.append(
+            f"有成交记录 {stats['sold']} 轮 · 无成交记录 {stats['rounds'] - stats['sold']} 轮"
+        )
+        prices = f"保留价 {money(stats['lowest'])} – {money(stats['highest'])}"
+        if stats["current"]:
+            prices += f" · 当前 {money(stats['current'])}"
+        lines.append(prices)
+        if stats["lowest"] and stats["lowest"] != stats["highest"]:
+            note = f"最低 {money(stats['lowest'])}（{stats['lowest_date'] or '—'}）"
+            if stats["current"] and stats["current"] > stats["lowest"]:
+                cheaper = (stats["current"] - stats["lowest"]) / stats["lowest"] * 100
+                note += f" · 比当前低 {cheaper:.0f}%"
+            lines.append(note)
+        lines.append("")
+
     for row in rows:
         marker = "→" if row.get("is_current") else "  "
         sold = money(row["sold_price"]) if row.get("sold_price") else "—"
@@ -225,6 +266,7 @@ def history_view(detail: dict, key: str, offset: int) -> tuple[str, dict]:
             f"     保留价 {money(row.get('reserved_price'))} · 成交 {sold} · BMV {row.get('bmv_percent') or 0}%"
             f"{' · 📄' if row.get('pos_url') else ''}"
         )
+
     markup = {
         "inline_keyboard": [
             [button("« 返回详情", f"d:{key}:{detail['id']}:{offset}"), button("🏠 菜单", "m")]
