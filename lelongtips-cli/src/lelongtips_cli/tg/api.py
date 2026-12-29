@@ -1,0 +1,161 @@
+"""Minimal Telegram Bot API client (stdlib only).
+
+Only the methods the bot needs are implemented: getUpdates, sendMessage,
+editMessageText, answerCallbackQuery and sendDocument (multipart upload).
+"""
+
+from __future__ import annotations
+
+import json
+import uuid
+from typing import Any
+
+from ..http import HttpClient, HttpError
+
+DEFAULT_BASE = "https://api.telegram.org"
+MAX_TEXT = 4096
+
+
+class TelegramError(RuntimeError):
+    pass
+
+
+def encode_multipart(
+    fields: dict[str, Any],
+    files: dict[str, tuple[str, bytes, str]] | None = None,
+) -> tuple[bytes, str]:
+    boundary = "----lelongtips" + uuid.uuid4().hex
+    chunks: list[bytes] = []
+    for name, value in fields.items():
+        if value is None:
+            continue
+        chunks.append(
+            f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"\r\n\r\n{value}\r\n'.encode()
+        )
+    for name, (filename, content, content_type) in (files or {}).items():
+        chunks.append(
+            f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"; '
+            f'filename="{filename}"\r\nContent-Type: {content_type}\r\n\r\n'.encode()
+        )
+        chunks.append(content)
+        chunks.append(b"\r\n")
+    chunks.append(f"--{boundary}--\r\n".encode())
+    return b"".join(chunks), f"multipart/form-data; boundary={boundary}"
+
+
+def _markup(markup: dict | None) -> str | None:
+    return json.dumps(markup, ensure_ascii=False) if markup else None
+
+
+class TelegramApi:
+    def __init__(
+        self,
+        token: str,
+        base: str = DEFAULT_BASE,
+        http: HttpClient | None = None,
+    ) -> None:
+        self.token = token
+        self.base = base.rstrip("/")
+        self.http = http or HttpClient(timeout=65.0, delay=0.0)
+
+    def call(self, method: str, params: dict | None = None, files: dict | None = None) -> Any:
+        url = f"{self.base}/bot{self.token}/{method}"
+        try:
+            if files:
+                body, content_type = encode_multipart(params or {}, files)
+                raw = self.http.post_bytes(url, body, content_type)
+            else:
+                raw = self.http.get_bytes(url, params)
+        except HttpError as exc:
+            raise TelegramError(str(exc)) from exc
+
+        try:
+            payload = json.loads(raw)
+        except ValueError as exc:
+            raise TelegramError(f"invalid Telegram response: {raw[:200]!r}") from exc
+        if not payload.get("ok"):
+            description = payload.get("description") or str(payload)[:200]
+            raise TelegramError(description)
+        return payload.get("result")
+
+    # -- messages ---------------------------------------------------------
+    def send_message(
+        self,
+        chat_id: int | str,
+        text: str,
+        markup: dict | None = None,
+        preview: bool = False,
+    ) -> dict:
+        return self.call(
+            "sendMessage",
+            {
+                "chat_id": chat_id,
+                "text": text[:MAX_TEXT],
+                "parse_mode": "HTML",
+                "disable_web_page_preview": "false" if preview else "true",
+                "reply_markup": _markup(markup),
+            },
+        )
+
+    def edit_message_text(
+        self,
+        chat_id: int | str,
+        message_id: int,
+        text: str,
+        markup: dict | None = None,
+    ) -> Any:
+        return self.call(
+            "editMessageText",
+            {
+                "chat_id": chat_id,
+                "message_id": message_id,
+                "text": text[:MAX_TEXT],
+                "parse_mode": "HTML",
+                "disable_web_page_preview": "true",
+                "reply_markup": _markup(markup),
+            },
+        )
+
+    def answer_callback(self, callback_id: str, text: str | None = None, alert: bool = False) -> Any:
+        return self.call(
+            "answerCallbackQuery",
+            {
+                "callback_query_id": callback_id,
+                "text": (text or "")[:200] or None,
+                "show_alert": "true" if alert else "false",
+            },
+        )
+
+    def send_document(
+        self,
+        chat_id: int | str,
+        filename: str,
+        content: bytes,
+        caption: str | None = None,
+        markup: dict | None = None,
+    ) -> dict:
+        fields = {
+            "chat_id": chat_id,
+            "caption": (caption or "")[:1024] or None,
+            "parse_mode": "HTML",
+            "reply_markup": _markup(markup),
+        }
+        return self.call(
+            "sendDocument",
+            fields,
+            files={"document": (filename, content, "application/pdf")},
+        )
+
+    def get_me(self) -> dict:
+        return self.call("getMe", {})
+
+    # -- updates ----------------------------------------------------------
+    def get_updates(self, offset: int | None = None, timeout: int = 25) -> list[dict]:
+        return self.call(
+            "getUpdates",
+            {
+                "offset": offset,
+                "timeout": timeout,
+                "allowed_updates": json.dumps(["message", "callback_query"]),
+            },
+        )
