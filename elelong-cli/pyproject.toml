@@ -1,0 +1,19 @@
+[project]
+name = "elelong-cli"
+version = "0.1.0"
+description = "e-Lelong (elelong.kehakiman.gov.my) auction listings, from the terminal and Telegram."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+dependencies = []
+
+[project.scripts]
+elelong = "elelong_cli.cli:main"
+elelong-telegram = "elelong_cli.tg.bot:main"
+
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
