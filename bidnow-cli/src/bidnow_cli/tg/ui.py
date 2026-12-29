@@ -87,7 +87,7 @@ def main_menu() -> tuple[str, dict]:
         "/active [关键词] — 在售拍卖\n"
         "/past [关键词] — 已结束拍卖（含成交价）\n"
         "/filter — 州属 / 类型 / 价格 / 排序\n"
-        "/watch [关键词] — 关注新房源 / 降价 / 改期\n"
+        "/watch [关键词] [state= type= max=] — 关注新房源 / 降价 / 改期\n"
         "/show 295974 — 拍卖详情 + 历史\n"
         "/pos 295974 — 下载 POS PDF"
     )
@@ -287,6 +287,14 @@ def option_view(
     rows.append([button("« 返回筛选", "f")])
     return f"<b>{title}</b>", {"inline_keyboard": rows}
 
+
+WATCH_USAGE = (
+    "用法：\n"
+    "<code>/watch Mont Kiara</code>\n"
+    "<code>/watch state=Selangor type=Terrace House max=300000</code>\n"
+    "<code>/watch kind=past state=Penang</code>\n"
+    "不带参数：关注当前 /filter 条件。"
+)
 
 ALERT_LIMIT = 6
 ALERT_ICON = {"new": "🆕", "price_drop": "🔻", "rescheduled": "📅"}

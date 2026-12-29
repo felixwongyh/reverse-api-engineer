@@ -2,7 +2,15 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from bidnow_cli.tg.watch import MAX_SEEN, Watch, WatchStore, describe, diff_snapshot
+from bidnow_cli.tg.bot import BidNowBot
+from bidnow_cli.tg.watch import (
+    MAX_SEEN,
+    Watch,
+    WatchStore,
+    describe,
+    diff_snapshot,
+    parse_watch_args,
+)
 
 
 def make_item(auction_id, property_id, price, date="2027-01-04", rounds=1):
@@ -138,6 +146,9 @@ class DescribeTest(unittest.TestCase):
         watch = Watch(id="b", chat_id=1, filters={"state": "Selangor", "price_max": 300000})
         self.assertEqual(describe(watch), "Selangor · RM0–300,000")
 
+        sorted_watch = Watch(id="e", chat_id=1, filters={"state": "Selangor", "sort": "bmv-desc"})
+        self.assertEqual(describe(sorted_watch), "Selangor · BMV↓")
+
         active = Watch(id="c", chat_id=1, filters={})
         self.assertEqual(describe(active), "全部在售")
 
@@ -147,3 +158,131 @@ class DescribeTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ParseWatchArgsTest(unittest.TestCase):
+    def test_keyword_only(self):
+        filters, kind, error = parse_watch_args("mont kiara")
+        self.assertEqual(filters, {"property_title": "mont kiara"})
+        self.assertIsNone(kind)
+        self.assertIsNone(error)
+
+    def test_inline_filters(self):
+        filters, _, error = parse_watch_args(
+            "state=Selangor type=Link House / Townhouse / Terrace House max=300000"
+        )
+        self.assertIsNone(error)
+        self.assertEqual(filters["state"], "Selangor")
+        self.assertEqual(filters["property_type"], "Link House / Townhouse / Terrace House")
+        self.assertEqual(filters["price_max"], 300000.0)
+
+    def test_numeric_value_stops_at_one_word(self):
+        filters, _, error = parse_watch_args("max=RM300,000 Mont Kiara")
+        self.assertIsNone(error)
+        self.assertEqual(filters["price_max"], 300000.0)
+        self.assertEqual(filters["property_title"], "Mont Kiara")
+
+    def test_kind_synonyms(self):
+        for raw, expected in (("past", "past"), ("已结束", "past"), ("active", "active"), ("在售", "active")):
+            _, kind, error = parse_watch_args(f"kind={raw}")
+            self.assertIsNone(error)
+            self.assertEqual(kind, expected)
+
+    def test_unknown_kind_is_an_error(self):
+        _, _, error = parse_watch_args("kind=soon")
+        self.assertIn("kind", error)
+
+    def test_bad_price(self):
+        _, _, error = parse_watch_args("max=abc")
+        self.assertIn("price_max", error)
+
+    def test_inverted_price_range(self):
+        _, _, error = parse_watch_args("min=500000 max=100000")
+        self.assertIn("最低价", error)
+
+    def test_empty(self):
+        self.assertEqual(parse_watch_args("   "), ({}, None, None))
+
+
+class FakeClient:
+    def states(self):
+        return {1: "Kuala Lumpur", 2: "Selangor"}
+
+    def property_types(self):
+        return {10: "Flat House", 11: "Link House / Townhouse / Terrace House"}
+
+
+class FakeApi:
+    def __init__(self):
+        self.sent = []
+
+    def send_message(self, *a, **k):
+        self.sent.append(a)
+        return {"message_id": 1}
+
+    def edit_message_text(self, *a, **k):
+        return True
+
+    def answer_callback(self, *a, **k):
+        return True
+
+    def send_document(self, *a, **k):
+        return {}
+
+
+class FakeSearchClient(FakeClient):
+    total = 403
+
+    def search(self, kind, page=1, **filters):
+        return {
+            "items": [make_item(1, 100, 250000.0)],
+            "total": self.total,
+            "last_page": 1,
+        }
+
+
+class BaselineTest(unittest.TestCase):
+    def test_baseline_reports_matching_total_not_page_size(self):
+        api = FakeApi()
+        bot = BidNowBot(api, FakeSearchClient(), state_path=None)
+        watch = bot.watches.add(7, {"state": "Selangor"}, kind="active")
+        self.assertEqual(bot.check_watch(watch), [])
+        self.assertIn("403", api.sent[-1][1])
+        self.assertTrue(watch.baseline)
+
+    def test_second_check_without_change_is_silent(self):
+        api = FakeApi()
+        bot = BidNowBot(api, FakeSearchClient(), state_path=None)
+        watch = bot.watches.add(7, {"state": "Selangor"}, kind="active")
+        bot.check_watch(watch)
+        sent = len(api.sent)
+        self.assertEqual(bot.check_watch(watch), [])
+        self.assertEqual(len(api.sent), sent)
+
+
+class CleanWatchFiltersTest(unittest.TestCase):
+    def setUp(self):
+        self.bot = BidNowBot(FakeApi(), FakeClient(), state_path=None)
+
+    def test_state_is_canonicalised(self):
+        filters, error = self.bot.clean_watch_filters({"state": "selangor"})
+        self.assertIsNone(error)
+        self.assertEqual(filters["state"], "Selangor")
+
+    def test_unknown_state_is_rejected(self):
+        _, error = self.bot.clean_watch_filters({"state": "Narnia"})
+        self.assertIn("州属", error)
+
+    def test_unknown_type_names_the_options(self):
+        _, error = self.bot.clean_watch_filters({"property_type": "Terrace House"})
+        self.assertIn("找不到类型", error)
+        self.assertIn("Flat House", error)
+
+    def test_sort_label_maps_to_value(self):
+        filters, error = self.bot.clean_watch_filters({"sort": "BMV↓"})
+        self.assertIsNone(error)
+        self.assertEqual(filters["sort"], "bmv-desc")
+
+    def test_unknown_sort_is_rejected(self):
+        _, error = self.bot.clean_watch_filters({"sort": "random"})
+        self.assertIn("排序可选", error)

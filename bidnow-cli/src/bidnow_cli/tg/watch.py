@@ -57,6 +57,85 @@ class Watch:
         )
 
 
+GREEDY_FIELDS = {"property_title", "state", "property_type"}
+
+FILTER_ALIASES = {
+    "kw": "property_title",
+    "keyword": "property_title",
+    "state": "state",
+    "type": "property_type",
+    "property_type": "property_type",
+    "min": "price_min",
+    "price_min": "price_min",
+    "max": "price_max",
+    "price_max": "price_max",
+    "sort": "sort",
+    "kind": "kind",
+}
+
+
+def parse_watch_args(text: str) -> tuple[dict, str | None, str | None]:
+    """Turn `/watch` arguments into filters, an optional kind and an error.
+
+    Text values keep collecting words until the next `key=value` token, so
+    `type=Terrace House max=300000` works without quoting. Numeric values take a
+    single word, so a trailing keyword still lands in `property_title`.
+    """
+    filters: dict = {}
+    words = text.split()
+    keyword: list[str] = []
+    key: str | None = None
+    value: list[str] = []
+
+    def flush() -> None:
+        if key:
+            filters[key] = " ".join(value).strip()
+
+    for word in words:
+        name, sep, rest = word.partition("=")
+        alias = FILTER_ALIASES.get(name.lower()) if sep else None
+        if alias:
+            flush()
+            key, value = alias, [rest] if rest else []
+            if alias not in GREEDY_FIELDS:
+                key = None
+                filters[alias] = " ".join(value)
+        elif key:
+            value.append(word)
+        else:
+            keyword.append(word)
+    flush()
+
+    kind = filters.pop("kind", None)
+    if kind:
+        kind = kind.lower()
+        if kind in ("on", "sale", "live", "active", "在售"):
+            kind = "active"
+        elif kind in ("past", "expired", "ended", "已结束"):
+            kind = "past"
+        else:
+            return {}, None, f"kind 只能是 active 或 past，收到 {kind}"
+
+    for field in ("price_min", "price_max"):
+        raw = filters.get(field)
+        if raw is None:
+            continue
+        cleaned = raw.lower().replace("rm", "").replace(",", "").replace("_", "").strip()
+        try:
+            filters[field] = float(cleaned)
+        except ValueError:
+            return {}, None, f"{field} 要写数字，例如 max=300000（收到 {raw}）"
+
+    low, high = filters.get("price_min"), filters.get("price_max")
+    if low and high and low > high:
+        return {}, None, "最低价不能大于最高价"
+
+    joined = " ".join(keyword).strip()
+    if joined:
+        filters["property_title"] = joined
+    return filters, kind, None
+
+
 def diff_snapshot(
     seen: dict[str, dict],
     properties: dict[str, dict],
@@ -225,6 +304,11 @@ def describe(watch: Watch) -> str:
         low = f"{filters['price_min']:,.0f}" if filters.get("price_min") else "0"
         high = f"{filters['price_max']:,.0f}" if filters.get("price_max") else "∞"
         parts.append(f"RM{low}–{high}")
+    sort = watch.filters.get("sort")
+    if sort and sort != "new":
+        from .ui import SORT_PRESETS
+
+        parts.append(dict(SORT_PRESETS).get(sort, sort))
     label = " · ".join(parts)
     if label:
         return label

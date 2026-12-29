@@ -15,7 +15,7 @@ from ..http import HttpClient, HttpError
 from . import ui
 from .api import DEFAULT_BASE, TelegramApi, TelegramError
 from .store import SearchStore
-from .watch import Watch, WatchStore, describe, diff_snapshot
+from .watch import Watch, WatchStore, describe, diff_snapshot, parse_watch_args
 
 log = logging.getLogger("bidnow.tg")
 
@@ -322,18 +322,22 @@ class BidNowBot:
             self.start_search(chat_id, self._kinds.get(chat_id, "active"), message_id)
 
     # -- watch ------------------------------------------------------------
-    def add_watch(self, chat_id: Any, keyword: str) -> None:
-        kind = self._kinds.get(chat_id, "active")
-        if keyword:
-            filters = {"property_title": keyword}
+    def add_watch(self, chat_id: Any, args: str) -> None:
+        filters, kind_override, error = parse_watch_args(args)
+        if error:
+            self.api.send_message(chat_id, f"⚠️ {ui.esc(error)}")
+            return
+        kind = kind_override or self._kinds.get(chat_id, "active")
+
+        if filters:
+            filters, error = self.clean_watch_filters(filters)
+            if error:
+                self.api.send_message(chat_id, f"⚠️ {ui.esc(error)}")
+                return
         else:
             filters = {k: v for k, v in self.filters_for(chat_id).items() if v not in (None, "")}
             if not filters:
-                self.api.send_message(
-                    chat_id,
-                    "用法：<code>/watch Mont Kiara</code>\n"
-                    "或先在 /filter 里设好州属、类型、价格，再发 <code>/watch</code> 关注当前条件。",
-                )
+                self.api.send_message(chat_id, ui.WATCH_USAGE)
                 return
         filters.setdefault("sort", "new")
 
@@ -352,6 +356,34 @@ class BidNowBot:
             self.api.send_message(
                 chat_id, f"✅ 已关注「{ui.esc(describe(watch))}」，首次检查稍后自动进行。"
             )
+
+    def clean_watch_filters(self, filters: dict) -> tuple[dict, str | None]:
+        if "sort" in filters:
+            labels = {label: value for value, label in ui.SORT_PRESETS}
+            raw = filters["sort"]
+            if raw in dict(ui.SORT_PRESETS):
+                pass
+            elif raw in labels:
+                filters["sort"] = labels[raw]
+            else:
+                return {}, f"排序可选：{' / '.join(label for _, label in ui.SORT_PRESETS)}"
+
+        try:
+            states, types = self.states(), self.types()
+        except (HttpError, NotFound) as exc:
+            log.warning("lookups unavailable while adding watch: %s", exc)
+            states, types = [], []
+
+        for field, options, label in (("state", states, "州属"), ("property_type", types, "类型")):
+            raw = filters.get(field)
+            if not raw or not options:
+                continue
+            match = next((option for option in options if option.lower() == raw.lower()), None)
+            if not match:
+                sample = "、".join(options[:6])
+                return {}, f"找不到{label}「{raw}」，可选例如：{sample}"
+            filters[field] = match
+        return filters, None
 
     def show_watches(self, chat_id: Any, message_id: int | None = None) -> None:
         entries = [(watch, describe(watch)) for watch in self.watches.for_chat(chat_id)]
@@ -389,11 +421,13 @@ class BidNowBot:
                 self.watches.remove(parts[2])
             self.show_watches(chat_id, message_id)
 
-    def fetch_watch_items(self, watch: Watch) -> list[dict]:
+    def fetch_watch_items(self, watch: Watch) -> tuple[list[dict], int]:
         items: list[dict] = []
+        total = 0
         page = 1
         while page <= watch.pages:
             result = self.client.search(watch.kind, page=page, **watch.filters)
+            total = result.get("total") or total
             batch = result.get("items") or []
             if not batch:
                 break
@@ -401,10 +435,10 @@ class BidNowBot:
             if page >= (result.get("last_page") or 1):
                 break
             page += 1
-        return items
+        return items, total or len(items)
 
     def check_watch(self, watch: Watch, notify: bool = True) -> list[dict]:
-        items = self.fetch_watch_items(watch)
+        items, total = self.fetch_watch_items(watch)
         alerts, seen, properties = diff_snapshot(watch.seen, watch.properties, items)
         watch.seen, watch.properties = seen, properties
         watch.last_check = time.time()
@@ -414,7 +448,7 @@ class BidNowBot:
             self.watches.save()
             if notify:
                 self.api.send_message(
-                    watch.chat_id, ui.watch_added_view(describe(watch), len(items))
+                    watch.chat_id, ui.watch_added_view(describe(watch), total)
                 )
             return []
 

@@ -229,6 +229,27 @@ Mont Kiara
 /unwatch 1                             # 按编号删除
 ```
 
+也可以用行内参数，一次写清条件（比 /filter 的固定档位精确）：
+
+```
+/watch state=Selangor type=Link House / Townhouse / Terrace House max=300000
+/watch state=Kuala Lumpur type=Condominium / SOHO House / Apartment min=300000 max=500000
+/watch kind=past state=Penang
+/watch Mont Kiara max=600000
+```
+
+| 参数 | 例子 | 说明 |
+|---|---|---|
+| 直接写文字 | `Mont Kiara` | 关键词 |
+| `state=` | `state=Selangor` | 州属，大小写不敏感，会校验 |
+| `type=` | `type=Flat House` | 类型，必须用站点全名（`Link House / Townhouse / Terrace House` 不是 `Terrace House`）|
+| `min=` `max=` | `max=300000` | 保留价区间，支持 `300,000`、`RM300000` |
+| `sort=` | `sort=bmv-desc` | 也可写 `BMV↓`、`价格↑`、`拍卖日期↑` |
+| `kind=` | `kind=past` | 在售（默认）/ 已结束 |
+
+行内参数会覆盖 `/filter`；不带参数时才用当前 `/filter` 条件。
+现成的组合清单见 **[PRESETS.zh.md](PRESETS.zh.md)**（含 6 个常用场景和真实的州属/类型全表）。
+
 第一次 `/watch` 只回一句基线：
 
 ```

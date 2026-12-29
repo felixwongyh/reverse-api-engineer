@@ -106,7 +106,7 @@ POS 文件直接挂在静态路径上，匿名可下（`https://www.bidnow.my/` 
 
 ### 5. Telegram 机器人
 
-> 真机从零上手的完整步骤（建 bot、拿 chat id、手机操作、systemd 常驻、排错）见 **[TUTORIAL.zh.md](TUTORIAL.zh.md)**。
+> 真机从零上手的完整步骤（建 bot、拿 chat id、手机操作、systemd 常驻、排错）见 **[TUTORIAL.zh.md](TUTORIAL.zh.md)**，常用筛选/关注组合见 **[PRESETS.zh.md](PRESETS.zh.md)**。
 
 不用装任何 TG 库，用标准库实现 Bot API（长轮询 + inline keyboard + 文件上传），跟 CLI 共用同一套抓取逻辑。
 
@@ -136,6 +136,7 @@ nohup bidnow-telegram > bidnow-bot.log 2>&1 &
 | 详情页 `🕘 历史` | 该房产历次拍卖的保留价 / 成交价 / BMV |
 | 详情页 `🔗 打开网页` | 打开 bidnow 原页面 |
 | `/watch Mont Kiara` | 关注这个关键词，有新上架 / 降价 / 改期就推送 |
+| `/watch state=Selangor type=Flat House max=300000` | 行内写清条件，不受 /filter 档位限制 |
 | `/watch`（先设好筛选） | 关注当前筛选条件，如「Selangor · ≤RM300k」 |
 | `/watches` | 我的关注列表，带删除按钮 |
 | `/unwatch <id>` / `/unwatch all` | 取消关注 |
