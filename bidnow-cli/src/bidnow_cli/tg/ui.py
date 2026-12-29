@@ -224,6 +224,7 @@ def history_stats(detail: dict) -> dict:
         "current": current.get("reserved_price") if current else None,
         "lowest": lowest.get("reserved_price") if lowest else None,
         "lowest_date": lowest.get("auction_date") if lowest else None,
+        "lowest_id": lowest.get("id") if lowest else None,
         "highest": highest.get("reserved_price") if highest else None,
         "first_date": rows[-1].get("auction_date") if rows else None,
         "last_date": rows[0].get("auction_date") if rows else None,
@@ -267,12 +268,15 @@ def history_view(detail: dict, key: str, offset: int) -> tuple[str, dict]:
             f"{' · 📄' if row.get('pos_url') else ''}"
         )
 
-    markup = {
-        "inline_keyboard": [
-            [button("« 返回详情", f"d:{key}:{detail['id']}:{offset}"), button("🏠 菜单", "m")]
-        ]
-    }
-    return "\n".join(lines), markup
+    rows_buttons = []
+    if stats["lowest_id"] and str(stats["lowest_id"]) != str(detail["id"]):
+        rows_buttons.append(
+            [button(f"📉 看最低那轮 {money(stats['lowest'])}", f"d:{key}:{stats['lowest_id']}:{offset}")]
+        )
+    rows_buttons.append(
+        [button("« 返回详情", f"d:{key}:{detail['id']}:{offset}"), button("🏠 菜单", "m")]
+    )
+    return "\n".join(lines), {"inline_keyboard": rows_buttons}
 
 
 def filter_view(

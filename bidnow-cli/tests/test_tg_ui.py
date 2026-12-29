@@ -181,11 +181,11 @@ class HistoryViewTest(unittest.TestCase):
 
 class HistoryStatsTest(unittest.TestCase):
     detail = {
-        "id": 7,
+        "id": 103,
         "past_transactions": [
-            {"auction_date": "2027-01-04", "reserved_price": 240000.0, "sold_price": None, "is_current": True},
-            {"auction_date": "2026-08-13", "reserved_price": 216000.0, "sold_price": 210000.0, "is_current": False},
-            {"auction_date": "2026-01-29", "reserved_price": 240000.0, "sold_price": None, "is_current": False},
+            {"id": 103, "auction_date": "2027-01-04", "reserved_price": 240000.0, "sold_price": None, "is_current": True},
+            {"id": 102, "auction_date": "2026-08-13", "reserved_price": 216000.0, "sold_price": 210000.0, "is_current": False},
+            {"id": 101, "auction_date": "2026-01-29", "reserved_price": 240000.0, "sold_price": None, "is_current": False},
         ],
     }
 
@@ -211,6 +211,18 @@ class HistoryStatsTest(unittest.TestCase):
         self.assertIn("有成交记录 1 轮 · 无成交记录 2 轮", text)
         self.assertIn("最低 RM 216,000（2026-08-13）", text)
         self.assertIn("比当前低 11%", text)
+
+    def test_lowest_round_button(self):
+        _, markup = ui.history_view(self.detail, "k", 12)
+        first = markup["inline_keyboard"][0][0]
+        self.assertIn("最低", first["text"])
+        self.assertEqual(first["callback_data"], "d:k:102:12")
+
+    def test_no_lowest_button_when_viewing_that_round(self):
+        detail = {**self.detail, "id": 102}
+        _, markup = ui.history_view(detail, "k", 0)
+        texts = [b["text"] for row in markup["inline_keyboard"] for b in row]
+        self.assertFalse(any("最低" in text for text in texts))
 
     def test_no_history_message(self):
         text, _ = ui.history_view({"id": 1, "past_transactions": []}, "k", 0)

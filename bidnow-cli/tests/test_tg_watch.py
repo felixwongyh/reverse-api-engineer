@@ -279,6 +279,23 @@ class HistoryCommandTest(unittest.TestCase):
         self.assertIn("共 <b>2 轮</b>", api.sent[-1][1])
         self.assertIn("295974", api.sent[-1][1])
 
+    def test_round_button_opens_that_round(self):
+        api = FakeApi()
+        client = self.Client()
+        client.targets = []
+        original = client.detail
+
+        def detail(target):
+            client.targets.append(target)
+            return original(target)
+
+        client.detail = detail
+        bot = BidNowBot(api, client, state_path=None)
+        bot.handle_callback(
+            {"id": "cb", "data": "d:-:295974:0", "message": {"chat": {"id": 1}, "message_id": 9}}
+        )
+        self.assertEqual(client.targets, ["295974"])
+
     def test_history_command_without_id_shows_usage(self):
         api = FakeApi()
         bot = BidNowBot(api, self.Client(), state_path=None)
