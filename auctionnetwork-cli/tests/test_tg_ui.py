@@ -107,6 +107,9 @@ class DetailViewTest(unittest.TestCase):
                 {"auction_date": "2026-08-18", "auction_date_label": "18th August 2026 (Tues)", "reserved_price": None}
             ],
             premium_gated=True,
+            auction_info={"auctioneer": None},
+            auction_info_gated=["Auctioneer", "Description"],
+            documents_gated=True,
         )
         data.update(overrides)
         return data
@@ -149,6 +152,10 @@ class DetailViewTest(unittest.TestCase):
         self.assertIn("📄 文件 1 份", text)
         self.assertIn("dc:tok123", callbacks(markup))
         self.assertNotIn("会员专享", text)
+
+    def test_no_document_button_means_no_documents(self):
+        text, _markup = ui.detail_view(self.detail(documents_gated=False), "tok123")
+        self.assertNotIn("文件", text)
 
     def test_gated_auction_info_and_documents(self):
         text, markup = ui.detail_view(

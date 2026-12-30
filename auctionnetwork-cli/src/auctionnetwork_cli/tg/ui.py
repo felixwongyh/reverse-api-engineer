@@ -219,7 +219,7 @@ def detail_view(detail: dict, token: str, back: list[dict] | None = None) -> tup
     elif detail.get("document_labels"):
         labels = "、".join(detail["document_labels"])
         lines.append(f"🔒 文件：{esc(labels)}（会员专享）")
-    elif detail.get("premium_gated"):
+    elif detail.get("documents_gated"):
         lines.append("🔒 文件为会员专享")
 
     return "\n".join(lines), detail_markup(detail, token, back)
