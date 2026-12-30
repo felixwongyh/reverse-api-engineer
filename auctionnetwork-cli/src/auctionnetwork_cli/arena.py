@@ -9,13 +9,14 @@ Arena publishes more than the other auctioneers we cover:
   `/pos-pdf?bank=<bank>&lotid=<id>&type=none&watermark=true`, which returns the
   POS PDF to anyone, watermarked - that PDF names the borrower and the NRIC
 
-robots.txt, read literally for a generic agent (RFC 9309 merges the two `*`
-groups, longest match wins, ties go to allow): `Allow: /` plus a whitelist
-(`/properties`, `/property/`, `/listing`, state pages, `/media/property/`, ...)
-and `Disallow: /bid-register-lot`. Their evident intent is that whitelist, and
-`/pos/<id>` + `/pos-pdf` are outside it, so `pos_link()` only builds the URL and
-`download_pos()` has to be asked for explicitly. Reading is for reference, not
-for training (`Content-Signal: ai-train=no, use=reference`).
+robots.txt, read for a generic agent: the ~34 named AI-crawler groups (GPTBot,
+ClaudeBot, CCBot, ...) are each `Disallow: /`, but those rules bind only those
+product tokens - we send a plain browser UA, so the `*` groups govern us. They
+merge (RFC 9309) into `Allow: /` plus a path whitelist plus
+`Disallow: /bid-register-lot`; longest match wins and a tie goes to allow, so
+`/pos-pdf` is permitted for us. `/bid-register-lot` is the one path we must stay
+off and we never request it. Reading is for reference, not training
+(`Content-Signal: ai-train=no, use=reference`).
 """
 
 from __future__ import annotations

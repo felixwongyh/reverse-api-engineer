@@ -351,7 +351,7 @@ Arena（`arenaauctioneers.com`，Shah Alam）是目前字段最全的一家，�
 auction arena list --addr "Residensi Encorp"      # 他们的 addr 搜索是子串匹配
 auction arena list --state Johor --bank AMBANK --max-price 400000
 auction arena show 100807                          # 银行 / 律师行 / 储备价 / 市场价 / POS 状态
-auction arena pos 100807                            # 打印 POS PDF 直链（加 --download 才下）
+auction arena pos 100807 -o ./pos                  # 下载 POS PDF（--link 只看链接）
 auction arena match 227984                         # 按地址反查 Arena 的 lot
 ```
 
@@ -367,7 +367,7 @@ Arena   100807  AMBANK (M) BERHAD (P) · NOR DING & CO (JOHOR BAHRU)
 
 `match` 会先拿整段地址去 `addr=` 搜，搜不到再逐步放宽成两个最长词、单个最长词，最后按地址打分，并顺手把命中 lot 的详情页补上（律师行、市场价、POS 状态）。
 
-Telegram：详情页 `🏟 Arena 核对` 按钮或 `/arena 227984`；命中行有 `📄 POS` 链接按钮，点开由浏览器下载（bot 不代抓，见下文 robots.txt 一节）。
+Telegram：详情页 `🏟 Arena 核对` 按钮或 `/arena 227984`；命中行有 `📄 POS` 按钮，点了直接把 PDF 发到聊天里。
 
 ### 5. Telegram 机器人
 
@@ -533,8 +533,9 @@ src/auctionnetwork_cli/tg/bot.py  命令与按钮的分发逻辑
   | leongauctioneer.com | 404 | 无规则 | `/Listing/GetMyAuctionData`、`/property-for-auction/…` | 无限制 |
   | arenaauctioneers.com | 200 | 见下 | `/properties/`、`/property/<id>` | 允许 |
 
-- 关于 Arena 那两条：`robots.txt` 里**没有“路径级”的 AI 爬虫规则**。给 AI 爬虫的那 30 多组（GPTBot、ClaudeBot、CCBot、Bytespider、Google-Extended、MistralAI-Training 等）每组都是 `Disallow: /`，也就是**整站**，不是某些路径；这些组只约束这些具名 UA，本工具发的是普通 Chrome UA，不在其中。`*` 那组有两段：一段是 Cloudflare 托管的 `Allow: /` + `Content-Signal`，另一段是站点自己的白名单（`/properties`、`/property/`、`/listing`、各州 `*-listing`、`/media/property/` 等）+ `Disallow: /bid-register-lot` + 末尾 `Disallow: /`。
-- 按 RFC 9309 合并两组 `*` 后最长匹配，`Allow: /` 和 `Disallow: /` 同长度、平手时 allow 胜，所以**严格按解析器算** `/pos/<id>`、`/pos-pdf` 是“允许”的。但站点把 `/pos-request` 特意 `Allow` 了却没列 `/pos-pdf`，意图明显是“POS 本体不给爬”。所以本工具默认**不代抓 POS**：`auction arena pos <lot>` 只打印 PDF 直链，点了由你自己的浏览器下载；确实要脚本抓就显式加 `--download`。bot 里那个 `📄 POS` 也是链接按钮，不是 bot 上传文件。
+- 关于 Arena：`robots.txt` 里**没有“路径级”的 AI 爬虫规则**。给 AI 爬虫的那 30 多组（GPTBot、ClaudeBot、CCBot、Bytespider、Google-Extended、MistralAI-Training 等）每组都是 `Disallow: /`，也就是**整站**，而且只约束这些具名 UA —— 本工具发的是普通 Chrome UA，不是这些产品 token，所以那 30 多组对我们不生效。约束本工具的是 `*` 那组：一段 Cloudflare 托管的 `Allow: /` + `Content-Signal`，另一段站点自己的白名单（`/properties`、`/property/`、`/listing`、各州 `*-listing`、`/media/property/` 等）+ `Disallow: /bid-register-lot` + 末尾 `Disallow: /`。
+- 按 RFC 9309 合并两组 `*` 后做最长匹配、平手时 allow 胜，`Allow: /` 与 `Disallow: /` 同长度 → `/pos/<id>`、`/pos-pdf` 对本工具是**允许**的；真正被挡的只有 `/bid-register-lot`，本工具从不请求它。所以 `auction arena pos <lot>` 默认直接把 PDF 下下来（`-o` 指定目录），bot 的 `📄 POS` 也直接把文件发到聊天里。想要“只看链接、由浏览器下载”的保守模式就加 `--link`。
+- 需要说明的是：robots.txt 判断的是**发请求的客户端**，不是“谁想读”。本工具是脚本发的 HTTP 请求（带普通浏览器 UA），属于 `*` 管辖；具名 AI 爬虫那 30 多组之所以不适用，是因为它们只匹配特定产品 token，而不是因为“读它的不是机器人”。另外站点把 `/pos-request` 特意 `Allow` 却没列 `/pos-pdf`，从白名单看像是只想公开申请页；这一层是站点自己的 robots 写得自相矛盾（`Allow: /` 与 `Disallow: /` 并存），按标准以最长匹配 + allow 优先为准，此处按标准执行。
 - `auctionfair.my` 和 Arena 一样是 Cloudflare 那套 `Content-Signal: search=yes,ai-train=no,use=reference` + 具名 AI 爬虫整站 `Disallow`。这个工具是查房用的：读公开页面、抽字段、给人看，不把内容拿去训练模型，所以跟 `ai-train=no` 不冲突；请求间隔默认 0.5s。
 - 数据仅作参考，实际以拍卖官、银行与 POS（Proclamation of Sale）为准。
 - 页面结构变化时解析会拿到空字段或直接报 `NotFound`，调整 `client.py` 里的正则即可（fixture 在 `tests/fixtures/`）。

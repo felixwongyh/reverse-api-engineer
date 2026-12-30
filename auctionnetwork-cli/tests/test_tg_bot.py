@@ -560,7 +560,7 @@ class BotTest(unittest.TestCase):
         self.message("/leong")
         self.assertIn("用法", self.api.messages[-1]["text"])
 
-    def install_arena(self, matches):
+    def install_arena(self, matches, pdf=b"%PDF-1.7 arena"):
         class FakeArena:
             def __init__(self):
                 self.http = self
@@ -575,9 +575,18 @@ class BotTest(unittest.TestCase):
                     "pos_available": True,
                 }
 
+            def pos_link(self, detail):
+                return {
+                    "ref": detail["ref"],
+                    "url": "https://arenaauctioneers.com/pos-pdf?bank=AMBANK&lotid=100807&watermark=true",
+                }
+
+            def get_bytes(self, url):
+                return pdf
+
         self.bot.arena = FakeArena()
 
-    def test_arena_button_links_to_public_pos_pdf(self):
+    def test_arena_button_sends_pos_pdf(self):
         self.install_arena(
             [
                 {
@@ -610,16 +619,15 @@ class BotTest(unittest.TestCase):
         self.assertIn("AMBANK (M) BERHAD (P)", text)
         self.assertIn("NOR DING", text)
         self.assertIn("396,000", text)
-        urls = [
-            item.get("url")
+        pos = [
+            data
             for row in self.api.edits[-1]["markup"]["inline_keyboard"]
-            for item in row
+            for data in callback_data({"inline_keyboard": [row]})
         ]
-        pos_links = [url for url in urls if url and "/pos-pdf?" in url]
-        self.assertEqual(len(pos_links), 1)
-        self.assertIn("lotid=100807", pos_links[0])
-        self.assertIn("watermark=true", pos_links[0])
-        self.assertEqual(self.api.documents, [])
+        self.assertIn("ap:100807", pos)
+        self.callback("ap:100807")
+        self.assertEqual(self.api.documents[-1]["filename"], "arena-100807-pos.pdf")
+        self.assertEqual(self.api.documents[-1]["content"], b"%PDF-1.7 arena")
 
     def test_arena_command_without_match(self):
         self.install_arena([])

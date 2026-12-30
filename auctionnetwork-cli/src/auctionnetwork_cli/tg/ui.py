@@ -291,7 +291,6 @@ def crossref_view(
     empty_hint: str,
     source: str,
     footer: str | None = None,
-    pos_url_of=None,
 ) -> tuple[str, dict]:
     lines = [f"<b>{heading}</b>", esc(truncate(detail.get("address") or "—", 120)), ""]
     if not matches:
@@ -329,11 +328,7 @@ def crossref_view(
         lines.append("")
         if position == 0:
             buttons = [url_button("🔗 网页", entry["url"])]
-            if pos_url_of is not None:
-                link = pos_url_of(entry)
-                if link:
-                    buttons.insert(0, url_button("📄 POS", link))
-            elif _has_pos(extra) or _has_pos(entry):
+            if _has_pos(extra) or _has_pos(entry):
                 buttons.insert(0, button(f"📄 POS {ref}", f"{pos_prefix}:{ref}"))
             elif entry.get("pos_request"):
                 buttons.insert(0, url_button("📄 POS 申请", entry["pos_request"]))
@@ -373,14 +368,6 @@ def rajan_view(detail: dict, matches: list[dict], back: list[dict] | None = None
     )
 
 
-def arena_pos_link(entry: dict):
-    from ..arena import pos_pdf_url
-
-    bank = (entry.get("detail") or {}).get("bank") or entry.get("bank") or ""
-    ref = entry.get("ref")
-    return pos_pdf_url(bank, str(ref)) if ref else None
-
-
 def arena_view(detail: dict, matches: list[dict], back: list[dict] | None = None) -> tuple[str, dict]:
     return crossref_view(
         "🏟 Arena 公开数据",
@@ -390,8 +377,7 @@ def arena_view(detail: dict, matches: list[dict], back: list[dict] | None = None
         "ap",
         "（Arena 的 addr 搜索只做子串匹配，这里用整段地址再逐步放宽）",
         "Arena",
-        footer="Arena 的 POS 是公开的（带水印）：点「📄 POS」由浏览器下载（他们的 robots.txt 白名单没覆盖 /pos-pdf，所以 bot 不代抓）。",
-        pos_url_of=lambda entry: arena_pos_link(entry),
+        footer="Arena 的 POS 是公开的（带水印），点「📄 POS」直接把 PDF 发到聊天里。",
     )
 
 
