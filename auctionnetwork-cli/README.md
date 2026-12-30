@@ -220,6 +220,44 @@ Ehsan candidates
 
 两点边界：Ehsan 的 POS/拍卖通告不公开下载（页面写「available upon request」，要填表让他们邮件发），本工具只给链接不代提交；只抓 `<Page/...>` 下的公开列表和详情，不碰 robots.txt 禁止的 `/ads/`、`/upload/` 目录。
 
+### 交叉核对 Rajan Auctioneers（银行 + 借款人 + POS 原件）
+
+Rajan 自己的 PHP 站是三家拍卖行里最敞开的：详情页不但有银行、借款人（Defendant / Assignors）、押金、储备价、日期时间、场地，**还直接给 Proclamation of Sale 的 PDF 下载**——也就是 AuctionNetwork 拿会员墙挡住的同一份文件。
+
+```bash
+auction rajan list                       # 首页精选 + 在售 + 已结束，去重
+auction rajan list --source search       # 只看在售（带日期时间）
+auction rajan list --source search --state Selangor
+auction rajan show 3919                  # 单套全部字段 + POS 链接
+auction rajan pos 3919                   # 下载 POS PDF
+auction rajan match 227984               # 拿 AuctionNetwork 地址反查 Rajan
+```
+
+`auction rajan show 3919`：
+
+```
+3919  ·  office suite unit
+
+  Address      Unit No. P-21-29, Menara Kayangan Damai (Paxtonz), Jalan PJU 8/1, 47820 Petaling Jaya, Selangor
+  Lot          RA1 Krishnan A/L Kuppan
+  Reserve      RM 250,000
+  Auction      2027-01-04 15:00
+  Venue        VIA ONLINE BIDDING AT www.rajanauctioneers.com
+  Bank         AIA BHD
+  Borrower     RA1 Krishnan A/L Kuppan
+  Deposit      10 %
+  Tenure       Leasehold interest for a term of 94 years (ending on 09.07.2118)
+  Size         32.52 square metres (350 square feet)
+  POS          https://www.rajanauctioneers.com/images/proclaim/..._krishnan_al_kuppan.pdf
+  Link         https://www.rajanauctioneers.com/viewdetails.php?Id=3919
+```
+
+`auction rajan pos 3919 -o ./pos` 会把那份 9 页 PDF 存成 `rajan-3919-<原名>.pdf`；Telegram 里点详情页的 `🔨 Rajan 核对`，命中后按 `📄 POS 3919` 直接把 PDF 发给你。
+
+要提醒的一点：**Rajan 的站内搜索是坏的**。`search.php` 的模板把结果循环注释掉了，`keyword=` 参数完全被忽略，只能靠 `state=` 过滤，每次最多返回 30 条；`current.php` 只在当天有拍卖时才有内容。所以 `rajan match` 的索引只覆盖「首页精选 + search + completed」这三页（约 70 个 id），命中率有限，没命中会提示去官网手查。详情页本身是稳的，已知 id 就能拿到银行和 POS。
+
+还有一个可以对照的例子：同一套 Semenyih 的房子，AuctionNetwork 上 `Jalan Eco Forest 1/1B` 只显示储备价 650,000，Rajan 的 `3928` 号页面则给出 RHB 银行、借款人、场地，外加 POS。
+
 ### 5. Telegram 机器人
 
 > 从零上手（建 bot、拿 chat id、手机操作、systemd 常驻、排错）见 **[TUTORIAL.zh.md](TUTORIAL.zh.md)**，常用筛选/关注组合见 **[PRESETS.zh.md](PRESETS.zh.md)**。
@@ -247,6 +285,9 @@ nohup auction-telegram > auction-bot.log 2>&1 &    # 后台常驻
 | 拍卖会详情 `📄 下载传单` | 把 flyer（jpg）发到聊天里 |
 | `/calendar [YYYY-MM]` | 哪天有几场拍卖会 |
 | `/show 227984` / `/history 227984` | 不看列表直接查 |
+| 详情页 `🏛 Ehsan 核对` / `/ehsan 227984` | 用 Ehsan 公开页面补银行、借款人、场地 |
+| 详情页 `🔨 Rajan 核对` / `/rajan 227984` | 用 Rajan 公开页面补银行、借款人、场地，并取 POS |
+| Rajan 核对页 `📄 POS` | 把 Rajan 公开的 POS PDF 直接发到聊天里 |
 | `/watch state=Selangor type=Terrace max=300000` | 关注条件，有新上架 / 降价 / 改期就推送 |
 | `/watches` / `/unwatch 1` / `/unwatch all` | 管理关注 |
 
@@ -312,6 +353,9 @@ auction lookups --refresh   # 重新从站点抓州属/类别
 | 照片 / 传单 | `/storage/properties/...`、`/storage/auction-fairs/...` | 静态文件，匿名可下 |
 | Ehsan 在售清单 | `https://www.ehsanauctioneers.com/Page/allProperty/N` | `thumbnail-property` 卡片，15 套/页，`N` 是 offset 不是页码 |
 | Ehsan 单套详情 | `https://www.ehsanauctioneers.com/Page/projectDetails/<ref>` | `<h1 class="title">`、`<div class="ratings">`、`<h4 class="title">字段</h4>` + `<div>: 值</div>` |
+| Rajan 在售 / 精选 | `https://www.rajanauctioneers.com/search.php?state=<州>`、`/index.php` | 三种卡片模板：`row list-box`（schema 微数据）、`agile_top_brands_grids`、`details-grid-w3lsagile` |
+| Rajan 已结束 | `https://www.rajanauctioneers.com/completed.php` | `agile_top_brands_grids` 卡片，状态写在 `<i class="btn btn-primary">Sold Out</i>` |
+| Rajan 单套详情 | `https://www.rajanauctioneers.com/viewdetails.php?Id=<id>` | `<h3 class="page-header">` 类型、`<td>字段</td><th>值</th>` 表格、`a.dl-pos` 指向 POS PDF |
 
 筛选参数（`/explore`）：`q`、`state`、`category`、`min_price`、`max_price`、`listing_type`、`auction_fair`、`sort`（`latest_auction` / `latest_listing` / `lowest_price` / `highest_price`）、`page`。
 
@@ -334,7 +378,10 @@ PYTHONPATH=src python3 -m unittest discover -s tests -v
 src/auctionnetwork_cli/http.py    请求层（UA、gzip、重试、限速、二进制下载）
 src/auctionnetwork_cli/parse.py   HTML → 文本 / 金额 / 日期 / 面积 的小工具
 src/auctionnetwork_cli/client.py  列表、详情、拍卖会、日历的抓取与字段规范化
-src/auctionnetwork_cli/cli.py     命令行与输出格式（search/show/history/photos/docs/fairs/fair/fair-for/calendar/lookups/ehsan）
+src/auctionnetwork_cli/match.py   地址分词与匹配打分（各拍卖行模块共用）
+src/auctionnetwork_cli/ehsan.py   Ehsan 拍卖行：公开列表 / 详情解析
+src/auctionnetwork_cli/rajan.py   Rajan 拍卖行：列表 / 详情 / POS 下载
+src/auctionnetwork_cli/cli.py     命令行与输出格式（search/show/history/photos/docs/fairs/fair/fair-for/calendar/lookups/ehsan/rajan）
 src/auctionnetwork_cli/tg/api.py  Telegram Bot API（getUpdates / sendMessage / sendPhoto / sendDocument）
 src/auctionnetwork_cli/tg/ui.py   消息文本与 inline keyboard
 src/auctionnetwork_cli/tg/store.py 搜索会话缓存（分页不重复抓）
@@ -347,5 +394,6 @@ src/auctionnetwork_cli/tg/bot.py  命令与按钮的分发逻辑
 ## 注意
 
 - 请遵守站点条款与 `robots.txt`（站点允许抓取，只挡 AI 训练爬虫），保持默认请求间隔。
+- `auctionfair.my` 的 `robots.txt` 明确写了 `Content-Signal: ai-train=no` 并列出了 AI 爬虫的 `Disallow`，所以本工具不碰它，只抓各拍卖行自己的公开页面。
 - 数据仅作参考，实际以拍卖官、银行与 POS（Proclamation of Sale）为准。
 - 页面结构变化时解析会拿到空字段或直接报 `NotFound`，调整 `client.py` 里的正则即可（fixture 在 `tests/fixtures/`）。

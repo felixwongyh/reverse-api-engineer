@@ -13,6 +13,8 @@ from typing import Any, Iterable
 from .client import LISTING_TYPES, SORT_KEYS, AuctionNetworkClient, NotFound
 from .ehsan import SOURCES as EHSAN_SOURCES
 from .ehsan import EhsanClient
+from .rajan import SOURCES as RAJAN_SOURCES
+from .rajan import RajanClient
 from .http import HttpClient, HttpError
 
 ITEM_COLUMNS = [
@@ -30,6 +32,16 @@ EHSAN_COLUMNS = [
     ("lot", "LOT", 8),
     ("reserve_price", "RESERVE (RM)", 13),
     ("address", "ADDRESS", 60),
+]
+
+RAJAN_COLUMNS = [
+    ("ref", "REF", 8),
+    ("auction_date", "DATE", 11),
+    ("auction_time", "TIME", 6),
+    ("reserve_price", "RESERVE (RM)", 13),
+    ("property_type", "TYPE", 22),
+    ("status", "STATUS", 10),
+    ("address", "ADDRESS", 56),
 ]
 
 FAIR_COLUMNS = [
@@ -154,6 +166,41 @@ def build_parser() -> argparse.ArgumentParser:
     ehsan_match.add_argument("--delay", type=float, default=0.5)
     ehsan_match.add_argument("--timeout", type=float, default=40.0)
     ehsan_match.add_argument("--cookie", default=os.environ.get("AUCTIONNETWORK_COOKIE"))
+
+    rajan = sub.add_parser("rajan", help="cross-check Rajan Auctioneers (bank, borrower, POS PDF)")
+    rajan_sub = rajan.add_subparsers(dest="rajan_command")
+
+    rajan_list = rajan_sub.add_parser("list", help="browse the pages Rajan still renders")
+    rajan_list.add_argument("--source", choices=sorted(RAJAN_SOURCES) + ["all"], default="all")
+    rajan_list.add_argument("--state", help="filter the search page by state, e.g. Selangor")
+    rajan_list.add_argument("--json", action="store_true")
+    rajan_list.add_argument("--delay", type=float, default=0.5)
+    rajan_list.add_argument("--timeout", type=float, default=40.0)
+
+    rajan_show = rajan_sub.add_parser("show", help="Rajan lot detail by id or URL")
+    rajan_show.add_argument("target", help="listing id like 3919 or a viewdetails.php URL")
+    rajan_show.add_argument("--json", action="store_true")
+    rajan_show.add_argument("--delay", type=float, default=0.5)
+    rajan_show.add_argument("--timeout", type=float, default=40.0)
+
+    rajan_pos = rajan_sub.add_parser("pos", help="download the Proclamation of Sale PDF")
+    rajan_pos.add_argument("target", help="listing id like 3919 or a viewdetails.php URL")
+    rajan_pos.add_argument("-o", "--out", default=".")
+    rajan_pos.add_argument("--force", action="store_true")
+    rajan_pos.add_argument("--json", action="store_true")
+    rajan_pos.add_argument("--delay", type=float, default=0.5)
+    rajan_pos.add_argument("--timeout", type=float, default=40.0)
+
+    rajan_match = rajan_sub.add_parser(
+        "match", help="find the Rajan lot behind an auctionnetwork property (bank/POS cross-check)"
+    )
+    rajan_match.add_argument("target", help="property URL, slug or numeric property id")
+    rajan_match.add_argument("--limit", type=int, default=3)
+    rajan_match.add_argument("--refresh", action="store_true", help="rebuild the cached Rajan index")
+    rajan_match.add_argument("--json", action="store_true")
+    rajan_match.add_argument("--delay", type=float, default=0.5)
+    rajan_match.add_argument("--timeout", type=float, default=40.0)
+    rajan_match.add_argument("--cookie", default=os.environ.get("AUCTIONNETWORK_COOKIE"))
 
     fair_for = sub.add_parser(
         "fair-for", help="find the auction fair (auctioneer, bank, venue) listing a property"
@@ -488,6 +535,104 @@ def cmd_ehsan(args: argparse.Namespace) -> int:
     return 2
 
 
+def make_rajan(args: argparse.Namespace) -> RajanClient:
+    return RajanClient(http=HttpClient(delay=args.delay, timeout=args.timeout))
+
+
+def print_rajan(detail: dict) -> None:
+    when = " ".join(part for part in (detail.get("auction_date"), detail.get("auction_time")) if part)
+    lines = [
+        f"{detail.get('ref')}  ·  {detail.get('property_type') or '-'}",
+        "",
+        f"  Address      {detail.get('address') or '-'}",
+        f"  Lot          {detail.get('lot') or '-'}",
+        f"  Reserve      {'RM ' + money(detail.get('reserve_price')) if detail.get('reserve_price') else '-'}",
+        f"  Auction      {when or detail.get('auction_datetime_label') or '-'}",
+        f"  Venue        {detail.get('auction_venue') or '-'}",
+        f"  Bank         {detail.get('bank') or '-'}",
+        f"  Borrower     {detail.get('borrower') or '-'}",
+        f"  Deposit      {detail.get('deposit') or '-'}",
+        f"  Tenure       {detail.get('tenure') or '-'}",
+        f"  Size         {detail.get('land_area') or '-'}",
+        f"  POS          {detail.get('pos_url') or 'not published'}",
+        f"  Link         {detail.get('url')}",
+    ]
+    print("\n".join(lines))
+
+
+def cmd_rajan_match(args: argparse.Namespace) -> int:
+    property_detail = make_client(args).detail(args.target)
+    matches = make_rajan(args).find(property_detail.get("address"), limit=args.limit, refresh=args.refresh)
+    if args.json:
+        print(json.dumps({"property": property_detail, "matches": matches}, indent=2, ensure_ascii=False))
+        return 0 if matches else 1
+    print(property_detail.get("address") or "-")
+    print(
+        f"  reserve RM {money(property_detail.get('reserved_price'))}"
+        f"  ·  auction {property_detail.get('auction_date') or '-'}"
+        f" {property_detail.get('auction_time') or ''}".rstrip()
+    )
+    if not matches:
+        print(
+            "no Rajan lot matched this address (their search ignores keywords, so only the"
+            " featured / search / sold pages are indexed; open https://www.rajanauctioneers.com/ to browse)",
+            file=sys.stderr,
+        )
+        return 1
+    print("\nRajan candidates")
+    for entry in matches:
+        when = " ".join(part for part in (entry.get("auction_date"), entry.get("auction_time")) if part)
+        print(f"  [{entry['score']:.2f}] {entry['ref']}  {entry.get('property_type') or ''}")
+        print(f"         {entry.get('address')}")
+        print(f"         reserve RM {money(entry.get('reserve_price'))} · {when or '-'}")
+        print(f"         {entry.get('url')}")
+    print("\nNext: `auction rajan show <id>` for bank/borrower, `auction rajan pos <id>` for the POS PDF.")
+    return 0
+
+
+def cmd_rajan(args: argparse.Namespace) -> int:
+    sub = getattr(args, "rajan_command", None)
+    if sub == "match":
+        return cmd_rajan_match(args)
+    client = make_rajan(args)
+    if sub == "list":
+        if args.source == "all":
+            items = list(client.iter_listings())
+            result = {"items": items, "source": "all", "count": len(items)}
+        else:
+            result = client.listing(source=args.source, state=args.state)
+        if args.json:
+            print(json.dumps(result, indent=2, ensure_ascii=False))
+            return 0
+        items = result["items"]
+        if not items:
+            print("No listings.")
+            return 0
+        print(render_table(RAJAN_COLUMNS, items))
+        print(f"{len(items)} listings (source: {result['source']})")
+        return 0
+    if sub == "show":
+        detail = client.property(args.target)
+        if args.json:
+            print(json.dumps(detail, indent=2, ensure_ascii=False))
+        else:
+            print_rajan(detail)
+        return 0
+    if sub == "pos":
+        try:
+            saved = client.download_pos(args.target, args.out, force=args.force)
+        except NotFound as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 1
+        if args.json:
+            print(json.dumps(saved, indent=2, ensure_ascii=False))
+        else:
+            print(f"{'saved ' if saved['downloaded'] else 'exists'} {saved['file']}")
+        return 0
+    print("usage: auction rajan {list,show,pos,match} ...", file=sys.stderr)
+    return 2
+
+
 def cmd_fair_for(args: argparse.Namespace) -> int:
     client = make_client(args)
     detail = client.detail(args.target)
@@ -675,6 +820,7 @@ def main(argv: Iterable[str] | None = None) -> int:
             "fair": cmd_fair,
             "fair-for": cmd_fair_for,
             "ehsan": cmd_ehsan,
+            "rajan": cmd_rajan,
             "calendar": cmd_calendar,
             "lookups": cmd_lookups,
         }.get(args.command)

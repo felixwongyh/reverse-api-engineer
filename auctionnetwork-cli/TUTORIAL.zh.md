@@ -184,6 +184,7 @@ bot 是把 `https://www.auctionnetwork.com.my/storage/...` 的 URL 交给 Telegr
 
 1. `auction fair-for 227984` — 去拍卖会页面反查这套房产属于哪场，给出该场的拍卖官、银行、场地。每场只列十来套，命中率有限，没命中会直接说 `not listed in any indexed fair`。
 2. `auction ehsan match 227984` — 拿地址去 Ehsan 拍卖行的公开清单里模糊匹配，命中就能看到银行、借款人、储备价、日期时间、场地（Ehsan 详情页是公开的）。`auction ehsan show MBBT3075` 单看一套，`auction ehsan list --source maybank` 按银行翻。bot 里点详情页的 `🏛 Ehsan 核对` 按钮即可。
+3. `auction rajan match 227984` — 同样按地址反查 Rajan 拍卖行。Rajan 的详情页最全：银行、借款人、押金、场地，**还直接给 POS 的 PDF**，`auction rajan pos 3919 -o ./pos` 就能存下来；bot 里点 `🔨 Rajan 核对`，再点 `📄 POS` 会直接把 PDF 发到聊天里。注意 Rajan 的站内搜索是坏的（`keyword=` 被忽略），所以只能索引首页/在售/已结束三页，没命中就按提示去官网手查 id。
 
 **我有会员账号，bot 能看全吗？**
 CLI 侧可以：`export AUCTIONNETWORK_COOKIE='laravel_session=...'` 后用 `auction show` / `auction docs`，解析器会读出 `dd` 里的真实值和 `/storage/...` 文件链接。bot 也会读 `AUCTIONNETWORK_COOKIE`，配上后点 `📄 文件` 就能收到 POS。

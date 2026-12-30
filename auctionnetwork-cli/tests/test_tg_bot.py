@@ -339,6 +339,91 @@ class BotTest(unittest.TestCase):
         self.message("/ehsan")
         self.assertIn("用法", self.api.messages[-1]["text"])
 
+    def rajan_hit(self, **overrides):
+        entry = {
+            "ref": "3928",
+            "url": "https://www.rajanauctioneers.com/viewdetails.php?Id=3928",
+            "address": "No. 32, Jalan Eco Forest 1/1B, Eco Forest, 43500 Semenyih, Selangor Darul Ehsan.",
+            "reserve_price": 650000.0,
+            "auction_date": "2027-01-05",
+            "auction_time": "15:00",
+            "property_type": "DOUBLE STOREY",
+            "score": 1.0,
+        }
+        entry.update(overrides)
+        return entry
+
+    def install_rajan(self, matches, detail=None):
+        test = self
+
+        class FakeHttp:
+            def get_bytes(self, url):
+                test.rajan_bytes = url
+                return b"%PDF-1.4 fake"
+
+        class FakeRajan:
+            http = FakeHttp()
+
+            def find(self, address, limit=3):
+                return matches
+
+            def property(self, target):
+                if detail is None:
+                    from auctionnetwork_cli.client import NotFound
+
+                    raise NotFound("no detail")
+                return detail
+
+        self.bot.rajan = FakeRajan()
+
+    def test_rajan_button_shows_bank_and_pos(self):
+        self.install_rajan(
+            [self.rajan_hit()],
+            detail={
+                "ref": "3928",
+                "address": "No. 32, Jalan Eco Forest 1/1B, 43500 Semenyih",
+                "bank": "RHB BANK BERHAD",
+                "borrower": "NG SAY HUAT",
+                "auction_venue": "VIA ONLINE BIDDING",
+                "pos_url": "https://www.rajanauctioneers.com/images/proclaim/x.pdf",
+                "pos_filename": "x.pdf",
+            },
+        )
+        self.message("/show demo-property-0")
+        datas = callback_data(self.api.messages[-1]["markup"])
+        self.assertTrue(any(data.startswith("r:") for data in datas))
+        token = [data for data in datas if data.startswith("r:")][0].split(":")[1]
+        self.callback(f"r:{token}")
+        text = self.api.edits[-1]["text"]
+        self.assertIn("RHB BANK BERHAD", text)
+        self.assertIn("NG SAY HUAT", text)
+        datas = callback_data(self.api.edits[-1]["markup"])
+        self.assertIn("rp:3928", datas)
+
+    def test_rajan_pos_button_sends_pdf(self):
+        self.install_rajan(
+            [self.rajan_hit()],
+            detail={
+                "ref": "3928",
+                "address": "No. 32, Jalan Eco Forest 1/1B",
+                "pos_url": "https://www.rajanauctioneers.com/images/proclaim/x.pdf",
+                "pos_filename": "x.pdf",
+            },
+        )
+        self.callback("rp:3928")
+        self.assertEqual(len(self.api.documents), 1)
+        self.assertTrue(self.api.documents[0]["filename"].startswith("rajan-3928-"))
+        self.assertEqual(self.api.documents[0]["content_type"], "application/pdf")
+
+    def test_rajan_command_without_match(self):
+        self.install_rajan([])
+        self.message("/rajan demo-property-0")
+        self.assertIn("没有匹配", self.api.messages[-1]["text"])
+
+    def test_rajan_command_needs_target(self):
+        self.message("/rajan")
+        self.assertIn("用法", self.api.messages[-1]["text"])
+
     def test_fairs_flow(self):
         self.message("/fairs")
         self.assertIn("Rajan", self.api.messages[-1]["text"])

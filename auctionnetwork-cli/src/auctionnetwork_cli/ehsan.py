@@ -19,6 +19,7 @@ from typing import Any, Iterator
 
 from .client import NotFound
 from .http import HttpClient
+from .match import rank
 
 BASE = "https://www.ehsanauctioneers.com"
 PAGE_SIZE = 15
@@ -50,22 +51,6 @@ DETAIL_FIELDS = {
     "auction venue": "auction_venue",
 }
 
-STOPWORDS = {
-    "NO",
-    "NO.",
-    "LOT",
-    "UNIT",
-    "BLOCK",
-    "LEVEL",
-    "THE",
-    "AND",
-    "DAN",
-    "TAMAN",
-    "JALAN",
-    "LORONG",
-    "PERSIARAN",
-    "BATU",
-}
 
 _TAG = re.compile(r"<[^>]+>")
 _SPACE = re.compile(r"\s+")
@@ -197,30 +182,6 @@ def parse_property(page: str, url: str) -> dict:
 
 
 # -- matching -------------------------------------------------------------
-def tokens(value: str | None) -> set[str]:
-    if not value:
-        return set()
-    raw = re.sub(r"[^A-Za-z0-9 ]+", " ", value.upper())
-    words = {word for word in raw.split() if len(word) >= 3 and word not in STOPWORDS}
-    postcode = re.search(r"\b\d{5}\b", value)
-    if postcode:
-        words.add(f"PC{postcode.group(0)}")
-    return words
-
-
-def score(query: str | None, candidate: str | None) -> float:
-    left, right = tokens(query), tokens(candidate)
-    if not left or not right:
-        return 0.0
-    shared = left & right
-    if not shared:
-        return 0.0
-    base = len(shared) / len(left)
-    if any(token.startswith("PC") for token in shared):
-        base = min(1.0, base + 0.15)
-    return round(base, 3)
-
-
 # -- client ---------------------------------------------------------------
 class EhsanClient:
     def __init__(self, http: HttpClient | None = None, cache_dir: str | os.PathLike | None = None):
@@ -293,10 +254,4 @@ class EhsanClient:
         max_pages: int | None = None,
     ) -> list[dict]:
         index = self.index(refresh=refresh, max_pages=max_pages)
-        ranked = []
-        for item in index.values():
-            value = score(address, item.get("address"))
-            if value >= 0.5:
-                ranked.append({**item, "score": value})
-        ranked.sort(key=lambda entry: (-entry["score"], entry.get("reserve_price") or 0))
-        return ranked[:limit]
+        return rank(index.values(), address, limit)

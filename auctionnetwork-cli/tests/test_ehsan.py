@@ -5,14 +5,8 @@ import unittest
 from pathlib import Path
 
 from auctionnetwork_cli import cli
-from auctionnetwork_cli.ehsan import (
-    EhsanClient,
-    clock,
-    parse_list,
-    parse_property,
-    score,
-    tokens,
-)
+from auctionnetwork_cli.ehsan import EhsanClient, clock, parse_list, parse_property
+from auctionnetwork_cli.match import score, tokens
 
 FIXTURES = Path(__file__).parent / "fixtures"
 LIST_URL = "https://www.ehsanauctioneers.com/Page/allProperty"

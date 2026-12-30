@@ -21,6 +21,7 @@ from ..client import (
 )
 from ..ehsan import EhsanClient
 from ..http import HttpClient, HttpError
+from ..rajan import RajanClient, pos_filename as rajan_pos_filename
 from . import ui
 from .api import DEFAULT_BASE, TelegramApi, TelegramError
 from .store import SearchStore
@@ -47,6 +48,7 @@ class AuctionNetworkBot:
         self.watches = WatchStore(state_path or default_state_path())
         self.watch_delay = watch_delay
         self.ehsan = EhsanClient(cache_dir=getattr(client, "_cache_dir", None))
+        self.rajan = RajanClient(cache_dir=getattr(client, "_cache_dir", None))
         self._filters: dict[Any, dict] = {}
         self._details: dict[str, tuple[dict, float]] = {}
         self._links: dict[str, tuple[str, str]] = {}
@@ -356,6 +358,16 @@ class AuctionNetworkBot:
                     slug = self._slug_for(chat_id, rest)
                     if slug:
                         self.show_ehsan(chat_id, slug)
+            elif command == "/rajan":
+                if not rest:
+                    self.api.send_message(
+                        chat_id,
+                        "用法：<code>/rajan 227984</code> — 用 Rajan 拍卖行的公开页面核对银行、借款人、场地，并可下载 POS",
+                    )
+                else:
+                    slug = self._slug_for(chat_id, rest)
+                    if slug:
+                        self.show_rajan(chat_id, slug)
             elif command == "/history":
                 if not rest:
                     self.api.send_message(
@@ -397,6 +409,39 @@ class AuctionNetworkBot:
         back = [ui.button("« 返回详情", f"u:{self.token('property', detail.get('slug') or slug)}")]
         body, markup = ui.ehsan_view(detail, matches, back)
         self.render(chat_id, message_id, body, markup)
+
+    def show_rajan(self, chat_id: Any, slug: str, message_id: int | None = None) -> None:
+        try:
+            detail = self.detail_for(slug)
+        except (HttpError, NotFound) as exc:
+            self.render(chat_id, message_id, f"⚠️ 获取详情失败: {ui.esc(exc)}", None)
+            return
+        try:
+            matches = self.rajan.find(detail.get("address"), limit=3)
+        except (HttpError, OSError, ValueError) as exc:
+            self.render(chat_id, message_id, f"⚠️ Rajan 查询失败: {ui.esc(exc)}", None)
+            return
+        for entry in matches[:1]:
+            try:
+                entry["detail"] = self.rajan.property(entry["ref"])
+            except (HttpError, NotFound):
+                pass
+        back = [ui.button("« 返回详情", f"u:{self.token('property', detail.get('slug') or slug)}")]
+        body, markup = ui.rajan_view(detail, matches, back)
+        self.render(chat_id, message_id, body, markup)
+
+    def send_rajan_pos(self, chat_id: Any, ref: str, callback_id: str | None = None) -> None:
+        try:
+            detail = self.rajan.property(ref)
+            data = self.rajan.http.get_bytes(detail["pos_url"])
+        except (HttpError, NotFound, KeyError, TypeError) as exc:
+            self._notify(chat_id, callback_id, f"获取 POS 失败: {exc}")
+            return
+        caption = f"📄 Rajan {ref} · {ui.esc(ui.truncate(detail.get('address'), 160))}"
+        try:
+            self.api.send_document(chat_id, rajan_pos_filename(detail), data, caption=caption)
+        except TelegramError as exc:
+            self._notify(chat_id, callback_id, f"发送文件失败: {exc}")
 
     def show_target(self, chat_id: Any, target: str) -> None:
         slug = self._slug_for(chat_id, target)
@@ -446,12 +491,14 @@ class AuctionNetworkBot:
             self.open_list(chat_id, parts[1], int(parts[2]), message_id)
         elif head == "d" and len(parts) == 4:
             self.open_search_item(chat_id, parts[1], int(parts[2]), int(parts[3]), message_id)
-        elif head in ("u", "h", "ph", "dc", "e") and len(parts) == 2:
+        elif head in ("u", "h", "ph", "dc", "e", "r") and len(parts) == 2:
             self.open_token(chat_id, head, parts[1], message_id, cq_id)
         elif head == "fa":
             self.handle_fairs(chat_id, parts, message_id)
         elif head == "fd" and len(parts) == 2:
             self.show_fair(chat_id, parts[1], message_id)
+        elif head == "rp" and len(parts) == 2:
+            self.send_rajan_pos(chat_id, parts[1], cq_id)
         elif head == "ff" and len(parts) == 2:
             self.send_flyer(chat_id, parts[1], cq_id)
         elif head == "fp" and len(parts) == 3:
@@ -504,6 +551,8 @@ class AuctionNetworkBot:
             self.send_documents(chat_id, slug, callback_id)
         elif head == "e":
             self.show_ehsan(chat_id, slug, message_id)
+        elif head == "r":
+            self.show_rajan(chat_id, slug, message_id)
         else:
             self.show_detail(chat_id, slug, message_id)
 
