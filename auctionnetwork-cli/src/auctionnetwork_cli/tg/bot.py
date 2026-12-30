@@ -22,6 +22,7 @@ from ..client import (
 from ..ehsan import EhsanClient
 from ..http import HttpClient, HttpError
 from ..rajan import RajanClient, pos_filename as rajan_pos_filename
+from ..leong import LeongClient
 from ..vision import VisionClient, document_filename as vision_document_filename
 from . import ui
 from .api import DEFAULT_BASE, TelegramApi, TelegramError
@@ -51,6 +52,7 @@ class AuctionNetworkBot:
         self.ehsan = EhsanClient(cache_dir=getattr(client, "_cache_dir", None))
         self.rajan = RajanClient(cache_dir=getattr(client, "_cache_dir", None))
         self.vision = VisionClient(cache_dir=getattr(client, "_cache_dir", None))
+        self.leong = LeongClient()
         self._filters: dict[Any, dict] = {}
         self._details: dict[str, tuple[dict, float]] = {}
         self._links: dict[str, tuple[str, str]] = {}
@@ -380,6 +382,16 @@ class AuctionNetworkBot:
                     slug = self._slug_for(chat_id, rest)
                     if slug:
                         self.show_vision(chat_id, slug)
+            elif command == "/leong":
+                if not rest:
+                    self.api.send_message(
+                        chat_id,
+                        "用法：<code>/leong 227984</code> — 用 Leong Auctioneer 的公开清单核对储备价、面积、银行编号与批次（POS 要向对方申请）",
+                    )
+                else:
+                    slug = self._slug_for(chat_id, rest)
+                    if slug:
+                        self.show_leong(chat_id, slug)
             elif command == "/history":
                 if not rest:
                     self.api.send_message(
@@ -455,6 +467,21 @@ class AuctionNetworkBot:
             return
         back = [ui.button("« 返回详情", f"u:{self.token('property', detail.get('slug') or slug)}")]
         body, markup = ui.vision_view(detail, matches, back)
+        self.render(chat_id, message_id, body, markup)
+
+    def show_leong(self, chat_id: Any, slug: str, message_id: int | None = None) -> None:
+        try:
+            detail = self.detail_for(slug)
+        except (HttpError, NotFound) as exc:
+            self.render(chat_id, message_id, f"⚠️ 获取详情失败: {ui.esc(exc)}", None)
+            return
+        try:
+            matches = self.leong.find(detail.get("address"), limit=3)
+        except (HttpError, OSError, ValueError) as exc:
+            self.render(chat_id, message_id, f"⚠️ Leong 查询失败: {ui.esc(exc)}", None)
+            return
+        back = [ui.button("« 返回详情", f"u:{self.token('property', detail.get('slug') or slug)}")]
+        body, markup = ui.leong_view(detail, matches, back)
         self.render(chat_id, message_id, body, markup)
 
     def send_vision_pos(self, chat_id: Any, ref: str, callback_id: str | None = None) -> None:
@@ -538,7 +565,7 @@ class AuctionNetworkBot:
             self.open_list(chat_id, parts[1], int(parts[2]), message_id)
         elif head == "d" and len(parts) == 4:
             self.open_search_item(chat_id, parts[1], int(parts[2]), int(parts[3]), message_id)
-        elif head in ("u", "h", "ph", "dc", "e", "r", "v") and len(parts) == 2:
+        elif head in ("u", "h", "ph", "dc", "e", "r", "v", "l") and len(parts) == 2:
             self.open_token(chat_id, head, parts[1], message_id, cq_id)
         elif head == "fa":
             self.handle_fairs(chat_id, parts, message_id)
@@ -604,6 +631,8 @@ class AuctionNetworkBot:
             self.show_rajan(chat_id, slug, message_id)
         elif head == "v":
             self.show_vision(chat_id, slug, message_id)
+        elif head == "l":
+            self.show_leong(chat_id, slug, message_id)
         else:
             self.show_detail(chat_id, slug, message_id)
 

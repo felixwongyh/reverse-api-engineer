@@ -306,6 +306,39 @@ Vision 3135   : Hong Leong Bank Berhad · Zheng, Dongyu & Huang, Meizhu
 
 边界：Vision 的线上出价要注册 e-bidder（`register_option.php`，会进到账号流程），本工具只读公开页面，不代注册、不代出价。
 
+### 交叉核对 Leong Auctioneer（储备价 + 面积 + 银行编号 + 批次）
+
+Leong 是 KL 的老牌拍卖行（`leongauctioneer.com`）。跟前面三家不同，**它把 POS 藏起来了**：每个 `/property-for-auction/Details/<id>` 都会 302 跳到 `/PosRequests/Create/<id>`，要留姓名和联系方式，再由办公室把 PDF 邮件发给你。本工具只读公开清单，`pos` 子命令给你那个申请表的链接——不代填、不代提交。
+
+公开且可自动抓的部分反而很适合核对：
+
+- `GET /Listing/GetMyAuctionData` 是 JSON，给出他们的拍卖日程（银行 + 日期 + id）
+- `GET /property-for-auction/IndexLink?page=N&state=&propertyType=&type=` 给出每套的地址、储备价、建筑面积、拍卖日期、**银行编号（Ref No.，如 `LA26/773/MBBisl-Houzkey`，能看出是 Maybank Islamic 的 Houzkey 计划）**、**Lot 号**
+- 他们的地址搜索框是 POST，要带表单 token，所以 `match` 改成翻完全部在售页（15 套/页）再按地址打分
+
+```bash
+auction leong auctions                        # 他们的拍卖日程（银行 + 日期）
+auction leong list --state Selangor           # 州名自动映射成他们的 id
+auction leong list --type Terrace --expired   # 已结束的场次
+auction leong show 14888
+auction leong match 227984 [--expired]        # 默认只在售，--expired 连历史一起比
+auction leong pos 14888                       # 只打印 POS 申请链接
+```
+
+同一套 Eco Forest 排屋的三方对照（这套房三家都登了）：
+
+```
+AuctionNetwork  jalan-eco-forest-22a-...   premium_gated=true，RM451,980
+Leong   14888   No. 6, Jalan Eco Forest 2/2A, 43500 Semenyih
+                Land Area 167 sq. metres · lot 3 · 2027-01-11
+                Ref LA26/773/MBBisl-Houzkey  ← 银行编号里藏着 Maybank Islamic + Houzkey
+                POS：不公开，走 /PosRequests/Create/14888 申请表
+```
+
+`status` 字段会告诉你是 `active` 还是 `expired`；`--expired` 用来查历史成交/撤回的场次。
+
+Telegram：详情页 `📋 Leong 核对` 按钮或 `/leong 227984`；命中的是公开链接 + `📄 POS 申请` 按钮（不是发文件，因为他们不发文件）。
+
 ### 5. Telegram 机器人
 
 > 从零上手（建 bot、拿 chat id、手机操作、systemd 常驻、排错）见 **[TUTORIAL.zh.md](TUTORIAL.zh.md)**，常用筛选/关注组合见 **[PRESETS.zh.md](PRESETS.zh.md)**。
@@ -338,6 +371,8 @@ nohup auction-telegram > auction-bot.log 2>&1 &    # 后台常驻
 | Rajan 核对页 `📄 POS` | 把 Rajan 公开的 POS PDF 直接发到聊天里 |
 | 详情页 `⚡ Vision 核对` / `/vision 227984` | 用 Vision Skybidz 公开页面补银行、借款人、律师，并取 POS |
 | Vision 核对页 `📄 POS` | 把 Vision Skybidz 公开的 POS PDF 直接发到聊天里 |
+| 详情页 `📋 Leong 核对` / `/leong 227984` | 用 Leong 公开清单补储备价、面积、银行编号、批次 |
+| Leong 核对页 `📄 POS 申请` | 打开 Leong 的 POS 申请表（他们的 POS 不公开下载） |
 | `/watch state=Selangor type=Terrace max=300000` | 关注条件，有新上架 / 降价 / 改期就推送 |
 | `/watches` / `/unwatch 1` / `/unwatch all` | 管理关注 |
 
@@ -408,6 +443,9 @@ auction lookups --refresh   # 重新从站点抓州属/类别
 | Rajan 单套详情 | `https://www.rajanauctioneers.com/viewdetails.php?Id=<id>` | `<h3 class="page-header">` 类型、`<td>字段</td><th>值</th>` 表格、`a.dl-pos` 指向 POS PDF |
 | Vision Skybidz 列表 | `https://www.vsauction.com.my/bidding.php?state=…&property_type=…&keyword=…&p=N` | `div.news-left`（`onclick` 带 id）、`<h4>` 标题/价格、`<li><span>日期/时间/面积` |
 | Vision Skybidz 详情 | `https://www.vsauction.com.my/details.php?id=<id>` | `<strong>字段</strong><br>值 行、POS 按钮 `onclick="location.href='upload/….pdf'"` |
+| Leong 拍卖日程 | `https://leongauctioneer.com/Listing/GetMyAuctionData` | JSON：`Id` / `BankCode` / `AuctionDateFormatFullCalendar` |
+| Leong 列表 | `https://leongauctioneer.com/property-for-auction/IndexLink?page=N&state=&propertyType=&type=` | `a.media-heading` 卡片、`<h5>` 类型、`<p><strong>字段 : </strong>值` |
+| Leong POS | `https://leongauctioneer.com/PosRequests/Create/<id>` | 申请表单（姓名/联系），PDF 由对方邮件发送——只给链接 |
 
 筛选参数（`/explore`）：`q`、`state`、`category`、`min_price`、`max_price`、`listing_type`、`auction_fair`、`sort`（`latest_auction` / `latest_listing` / `lowest_price` / `highest_price`）、`page`。
 
@@ -434,7 +472,8 @@ src/auctionnetwork_cli/match.py   地址分词与匹配打分（各拍卖行模�
 src/auctionnetwork_cli/ehsan.py   Ehsan 拍卖行：公开列表 / 详情解析
 src/auctionnetwork_cli/rajan.py   Rajan 拍卖行：列表 / 详情 / POS 下载
 src/auctionnetwork_cli/vision.py  Vision Skybidz：带筛选的列表 / 详情 / POS 下载
-src/auctionnetwork_cli/cli.py     命令行与输出格式（search/show/history/photos/docs/fairs/fair/fair-for/calendar/lookups/ehsan/rajan/vision）
+src/auctionnetwork_cli/leong.py   Leong：拍卖日程 JSON / 列表 / POS 申请链接
+src/auctionnetwork_cli/cli.py     命令行与输出格式（search/show/history/photos/docs/fairs/fair/fair-for/calendar/lookups/ehsan/rajan/vision/leong）
 src/auctionnetwork_cli/tg/api.py  Telegram Bot API（getUpdates / sendMessage / sendPhoto / sendDocument）
 src/auctionnetwork_cli/tg/ui.py   消息文本与 inline keyboard
 src/auctionnetwork_cli/tg/store.py 搜索会话缓存（分页不重复抓）
@@ -447,6 +486,6 @@ src/auctionnetwork_cli/tg/bot.py  命令与按钮的分发逻辑
 ## 注意
 
 - 请遵守站点条款与 `robots.txt`（站点允许抓取，只挡 AI 训练爬虫），保持默认请求间隔。
-- `auctionfair.my` 的 `robots.txt` 明确写了 `Content-Signal: ai-train=no` 并列出了 AI 爬虫的 `Disallow`，所以本工具不碰它，只抓各拍卖行自己的公开页面。
+- `auctionfair.my` 的 `robots.txt` 写了 `Content-Signal: ai-train=no`（并针对部分 AI 爬虫列了 `Disallow`）。这个工具是查房用的：读页面、抽字段、给人看，不把内容拿去训练模型，所以在这个用途下它跟 `ai-train=no` 不冲突；真正 `Disallow` 的路径依旧不碰，请求间隔默认 0.5s。
 - 数据仅作参考，实际以拍卖官、银行与 POS（Proclamation of Sale）为准。
 - 页面结构变化时解析会拿到空字段或直接报 `NotFound`，调整 `client.py` 里的正则即可（fixture 在 `tests/fixtures/`）。

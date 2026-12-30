@@ -240,6 +240,7 @@ def detail_markup(detail: dict, token: str, back: list[dict] | None = None) -> d
             button("⚡ Vision 核对", f"v:{token}"),
         ]
     )
+    rows.append([button("📋 Leong 核对", f"l:{token}")])
     rows.append([url_button("🔗 打开网页", detail["url"])])
     tail = [button("🏠 菜单", "m")]
     if back:
@@ -288,6 +289,7 @@ def crossref_view(
     pos_prefix: str,
     empty_hint: str,
     source: str,
+    footer: str | None = None,
 ) -> tuple[str, dict]:
     lines = [f"<b>{heading}</b>", esc(truncate(detail.get("address") or "—", 120)), ""]
     if not matches:
@@ -322,11 +324,16 @@ def crossref_view(
                 lines.append(f"{label} {esc(truncate(value, 70))}")
         lines.append(f"匹配度 {entry.get('score', 0):.2f} · {esc(truncate(entry.get('address') or '', 90))}")
         lines.append("")
-        if position == 0 and _has_pos(extra):
-            rows.append([button(f"📄 POS {ref}", f"{pos_prefix}:{ref}"), url_button("🔗 网页", entry["url"])])
+        if position == 0:
+            buttons = [url_button("🔗 网页", entry["url"])]
+            if _has_pos(extra):
+                buttons.insert(0, button(f"📄 POS {ref}", f"{pos_prefix}:{ref}"))
+            elif entry.get("pos_request"):
+                buttons.insert(0, url_button("📄 POS 申请", entry["pos_request"]))
+            rows.append(buttons)
         else:
             rows.append([url_button(f"🔗 {ref}", entry["url"])])
-    lines.append(f"POS 由 {source} 直接公开，点按钮即可下载 PDF。")
+    lines.append(footer or f"POS 由 {source} 直接公开，点按钮即可下载 PDF。")
     rows.append(_tail_rows(back))
     return "\n".join(lines), {"inline_keyboard": rows}
 
@@ -344,6 +351,19 @@ def rajan_view(detail: dict, matches: list[dict], back: list[dict] | None = None
         "rp",
         "（他们的站内搜索忽略关键词，只能索引首页/在售/已结束三个页面）",
         "Rajan",
+    )
+
+
+def leong_view(detail: dict, matches: list[dict], back: list[dict] | None = None) -> tuple[str, dict]:
+    return crossref_view(
+        "📋 Leong 公开数据",
+        detail,
+        matches,
+        back,
+        "lp",
+        "（Leong 的地址搜索要表单 token，这里改为扫全部在售清单再按地址比对）",
+        "Leong",
+        footer="Leong 不公开 POS：点「POS 申请」填表留联系方式，他们邮件把 PDF 发给你。",
     )
 
 

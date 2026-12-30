@@ -13,6 +13,9 @@ from typing import Any, Iterable
 from .client import LISTING_TYPES, SORT_KEYS, AuctionNetworkClient, NotFound
 from .ehsan import SOURCES as EHSAN_SOURCES
 from .ehsan import EhsanClient
+from .leong import LeongClient
+from .leong import property_id as leong_id
+from .leong import property_type_id, state_id
 from .rajan import SOURCES as RAJAN_SOURCES
 from .rajan import RajanClient
 from .vision import VisionClient
@@ -43,6 +46,20 @@ RAJAN_COLUMNS = [
     ("property_type", "TYPE", 22),
     ("status", "STATUS", 10),
     ("address", "ADDRESS", 56),
+]
+
+LEONG_COLUMNS = [
+    ("ref", "REF", 6),
+    ("auction_date", "DATE", 11),
+    ("reserve_price", "RESERVE (RM)", 13),
+    ("property_type", "TYPE", 24),
+    ("address", "ADDRESS", 56),
+]
+
+AUCTION_COLUMNS = [
+    ("ref", "ID", 5),
+    ("auction_date", "DATE", 11),
+    ("bank", "BANK", 44),
 ]
 
 VISION_COLUMNS = [
@@ -248,6 +265,47 @@ def build_parser() -> argparse.ArgumentParser:
     vision_match.add_argument("--delay", type=float, default=0.5)
     vision_match.add_argument("--timeout", type=float, default=40.0)
     vision_match.add_argument("--cookie", default=os.environ.get("AUCTIONNETWORK_COOKIE"))
+
+    leong = sub.add_parser("leong", help="cross-check Leong Auctioneer (ref no, lot, auction date)")
+    leong_sub = leong.add_subparsers(dest="leong_command")
+
+    leong_list = leong_sub.add_parser("list", help="browse Leong Auctioneer listings")
+    leong_list.add_argument("--state", help="state name, e.g. Selangor (mapped to their id)")
+    leong_list.add_argument("--type", dest="property_type", help="property type name, e.g. Terrace")
+    leong_list.add_argument("--expired", action="store_true", help="past auctions instead of active")
+    leong_list.add_argument("--page", type=int, default=1)
+    leong_list.add_argument("--json", action="store_true")
+    leong_list.add_argument("--delay", type=float, default=0.5)
+    leong_list.add_argument("--timeout", type=float, default=40.0)
+
+    leong_auctions = leong_sub.add_parser("auctions", help="their auction schedule (bank + date)")
+    leong_auctions.add_argument("--json", action="store_true")
+    leong_auctions.add_argument("--delay", type=float, default=0.5)
+    leong_auctions.add_argument("--timeout", type=float, default=40.0)
+
+    leong_show = leong_sub.add_parser("show", help="one Leong listing by id or URL")
+    leong_show.add_argument("target", help="listing id like 14691 or a Details URL")
+    leong_show.add_argument("--expired", action="store_true")
+    leong_show.add_argument("--json", action="store_true")
+    leong_show.add_argument("--delay", type=float, default=0.5)
+    leong_show.add_argument("--timeout", type=float, default=40.0)
+
+    leong_pos = leong_sub.add_parser("pos", help="show where to request the POS (they email it)")
+    leong_pos.add_argument("target", help="listing id like 14691 or a Details URL")
+    leong_pos.add_argument("--json", action="store_true")
+    leong_pos.add_argument("--delay", type=float, default=0.5)
+    leong_pos.add_argument("--timeout", type=float, default=40.0)
+
+    leong_match = leong_sub.add_parser(
+        "match", help="find the Leong listing behind an auctionnetwork property"
+    )
+    leong_match.add_argument("target", help="property URL, slug or numeric property id")
+    leong_match.add_argument("--limit", type=int, default=3)
+    leong_match.add_argument("--expired", action="store_true", help="include past auctions")
+    leong_match.add_argument("--json", action="store_true")
+    leong_match.add_argument("--delay", type=float, default=0.5)
+    leong_match.add_argument("--timeout", type=float, default=40.0)
+    leong_match.add_argument("--cookie", default=os.environ.get("AUCTIONNETWORK_COOKIE"))
 
     fair_for = sub.add_parser(
         "fair-for", help="find the auction fair (auctioneer, bank, venue) listing a property"
@@ -698,6 +756,115 @@ def cmd_rajan(args: argparse.Namespace) -> int:
     return 2
 
 
+def make_leong(args: argparse.Namespace) -> LeongClient:
+    return LeongClient(http=HttpClient(delay=args.delay, timeout=args.timeout))
+
+
+def print_leong(detail: dict) -> None:
+    lines = [
+        f"{detail.get('ref')}  ·  {detail.get('property_type') or '-'}",
+        "",
+        f"  Address      {detail.get('address') or '-'}",
+        f"  Reserve      {'RM ' + money(detail.get('reserve_price')) if detail.get('reserve_price') else '-'}",
+        f"  Auction      {detail.get('auction_date') or '-'}",
+        f"  Built up     {detail.get('built_up') or '-'}",
+        f"  Bank ref     {detail.get('bank_ref') or '-'}",
+        f"  Lot          {detail.get('lot') or '-'}",
+        f"  Status       {detail.get('status') or '-'}",
+        f"  POS          request form: {detail.get('pos_request')}",
+        f"  Link         {detail.get('url')}",
+    ]
+    print("\n".join(lines))
+
+
+def cmd_leong_match(args: argparse.Namespace) -> int:
+    property_detail = make_client(args).detail(args.target)
+    matches = make_leong(args).find(
+        property_detail.get("address"), limit=args.limit, include_expired=args.expired
+    )
+    if args.json:
+        print(json.dumps({"property": property_detail, "matches": matches}, indent=2, ensure_ascii=False))
+        return 0 if matches else 1
+    print(property_detail.get("address") or "-")
+    if not matches:
+        print("no Leong listing matched this address", file=sys.stderr)
+        return 1
+    print("\nLeong Auctioneer candidates")
+    for entry in matches:
+        print(f"  [{entry['score']:.2f}] {entry['ref']}  {entry.get('property_type') or ''}  ({entry.get('status')})")
+        print(f"         {entry.get('address')}")
+        print(
+            f"         reserve RM {money(entry.get('reserve_price'))}"
+            f" · {entry.get('auction_date') or '-'} · lot {entry.get('lot') or '-'}"
+            f" · ref {entry.get('bank_ref') or '-'}"
+        )
+        print(f"         {entry.get('url')}")
+    print("\nPOS is not published: they email it after a request form, see `auction leong pos <id>`.")
+    return 0
+
+
+def cmd_leong(args: argparse.Namespace) -> int:
+    sub = getattr(args, "leong_command", None)
+    if sub == "match":
+        return cmd_leong_match(args)
+    if sub not in ("list", "auctions", "show", "pos"):
+        print("usage: auction leong {list,auctions,show,pos,match} ...", file=sys.stderr)
+        return 2
+    client = make_leong(args)
+    if sub == "auctions":
+        try:
+            auctions = client.auctions()
+        except (HttpError, OSError, ValueError) as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 1
+        if args.json:
+            print(json.dumps(auctions, indent=2, ensure_ascii=False))
+        else:
+            print(render_table(AUCTION_COLUMNS, auctions))
+        return 0
+    if sub == "list":
+        try:
+            result = client.listing(
+                page=args.page,
+                state=state_id(args.state),
+                property_type=property_type_id(args.property_type),
+                type="expired" if args.expired else "active",
+            )
+        except (HttpError, OSError, ValueError) as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 1
+        if args.json:
+            print(json.dumps(result, indent=2, ensure_ascii=False))
+            return 0
+        if not result["items"]:
+            print("No listings.")
+            return 0
+        print(render_table(LEONG_COLUMNS, result["items"]))
+        print(f"{len(result['items'])} of {result.get('total') or '?'} listings on page {args.page}")
+        return 0
+    if sub == "show":
+        ref = leong_id(args.target) or args.target
+        try:
+            detail = client.show(ref, include_expired=args.expired)
+        except (NotFound, HttpError, OSError) as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 1
+        if args.json:
+            print(json.dumps(detail, indent=2, ensure_ascii=False))
+        else:
+            print_leong(detail)
+        return 0
+    ref = leong_id(args.target) or args.target
+    payload = client.pos_request(ref)
+    if args.json:
+        print(json.dumps(payload, indent=2, ensure_ascii=False))
+    else:
+        print(f"Leong does not publish the POS for {ref}; their detail page hands you a request form.")
+        print(f"  {payload['request_url']}")
+        print("Leave your name and contact there and the office emails the PDF. This tool stops here.")
+    return 0
+
+
 def make_vision(args: argparse.Namespace) -> VisionClient:
     return VisionClient(http=HttpClient(delay=args.delay, timeout=args.timeout))
 
@@ -999,6 +1166,7 @@ def main(argv: Iterable[str] | None = None) -> int:
             "ehsan": cmd_ehsan,
             "rajan": cmd_rajan,
             "vision": cmd_vision,
+            "leong": cmd_leong,
             "calendar": cmd_calendar,
             "lookups": cmd_lookups,
         }.get(args.command)

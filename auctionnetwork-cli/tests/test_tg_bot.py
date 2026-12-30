@@ -509,6 +509,57 @@ class BotTest(unittest.TestCase):
         self.message("/vision")
         self.assertIn("用法", self.api.messages[-1]["text"])
 
+    def install_leong(self, matches):
+        class FakeLeong:
+            def find(self, address, limit=3):
+                return matches
+
+        self.bot.leong = FakeLeong()
+
+    def test_leong_button_links_to_pos_request(self):
+        self.install_leong(
+            [
+                {
+                    "ref": "14888",
+                    "url": "https://leongauctioneer.com/property-for-auction/Details/14888-no-6",
+                    "address": "No. 6, Jalan Eco Forest 2/2A, Eco Forest, 43500 Semenyih, Selangor",
+                    "property_type": "STRATIFIED DOUBLE STOREY INTERMEDIATE TERRACE HOUSE",
+                    "reserve_price": 451980.0,
+                    "auction_date": "2027-01-11",
+                    "built_up": "Land Area - 167 sq. metres",
+                    "bank_ref": "LA26/773/MBBisl-Houzkey",
+                    "lot": "3",
+                    "status": "active",
+                    "pos_request": "https://leongauctioneer.com/PosRequests/Create/14888",
+                    "score": 1.0,
+                }
+            ]
+        )
+        self.message("/show demo-property-0")
+        datas = callback_data(self.api.messages[-1]["markup"])
+        self.assertTrue(any(data.startswith("l:") for data in datas))
+        token = [data for data in datas if data.startswith("l:")][0].split(":")[1]
+        self.callback(f"l:{token}")
+        text = self.api.edits[-1]["text"]
+        self.assertIn("451,980", text)
+        self.assertIn("2027-01-11", text)
+        urls = [
+            item.get("url")
+            for row in self.api.edits[-1]["markup"]["inline_keyboard"]
+            for item in row
+        ]
+        self.assertIn("https://leongauctioneer.com/PosRequests/Create/14888", urls)
+        self.assertEqual(self.api.documents, [])
+
+    def test_leong_command_without_match(self):
+        self.install_leong([])
+        self.message("/leong demo-property-0")
+        self.assertIn("没有匹配", self.api.messages[-1]["text"])
+
+    def test_leong_command_needs_target(self):
+        self.message("/leong")
+        self.assertIn("用法", self.api.messages[-1]["text"])
+
     def test_fairs_flow(self):
         self.message("/fairs")
         self.assertIn("Rajan", self.api.messages[-1]["text"])
