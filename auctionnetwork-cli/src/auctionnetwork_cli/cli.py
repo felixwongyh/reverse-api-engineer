@@ -90,6 +90,15 @@ def build_parser() -> argparse.ArgumentParser:
     photos.add_argument("--timeout", type=float, default=30.0)
     photos.add_argument("--cookie", default=os.environ.get("AUCTIONNETWORK_COOKIE"))
 
+    docs = sub.add_parser("docs", help="download a property's documents (POS etc.)")
+    docs.add_argument("target", help="property URL, slug or numeric property id")
+    docs.add_argument("-o", "--out", default=".", help="directory for the files (default: current directory)")
+    docs.add_argument("--force", action="store_true", help="overwrite existing files")
+    docs.add_argument("--json", action="store_true")
+    docs.add_argument("--delay", type=float, default=0.4)
+    docs.add_argument("--timeout", type=float, default=30.0)
+    docs.add_argument("--cookie", default=os.environ.get("AUCTIONNETWORK_COOKIE"))
+
     fairs = sub.add_parser("fairs", help="list auction fairs")
     fairs.add_argument("--month", help="calendar month, YYYY-MM (default: upcoming fairs)")
     fairs.add_argument("--day", help="single day, YYYY-MM-DD")
@@ -274,6 +283,25 @@ def cmd_photos(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_docs(args: argparse.Namespace) -> int:
+    client = make_client(args)
+    detail = client.detail(args.target)
+    if not detail.get("documents"):
+        if detail.get("document_labels"):
+            labels = ", ".join(detail["document_labels"])
+            print(f"error: documents are members-only on the site ({labels})", file=sys.stderr)
+        else:
+            print("error: this property has no documents", file=sys.stderr)
+        return 1
+    files = client.download_documents(detail, args.out, force=args.force)
+    if args.json:
+        print(json.dumps(files, indent=2, ensure_ascii=False))
+        return 0
+    for entry in files:
+        print(f"{'saved ' if entry['downloaded'] else 'exists'} {entry['file']}")
+    return 0
+
+
 def cmd_fairs(args: argparse.Namespace) -> int:
     client = make_client(args)
     result = client.fairs(month=args.month, day=args.day)
@@ -349,6 +377,40 @@ def cmd_lookups(args: argparse.Namespace) -> int:
     return 0
 
 
+INFO_FIELDS = [
+    ("plaintiff_assignee", "PLAINTIFF / ASSIGNEE", "Plaintiff"),
+    ("auctioneer", "Auctioneer", "Auctioneer"),
+    ("auction_venue", "Auction Venue", "Venue"),
+    ("auction_time", "Auction Time", "Time"),
+    ("borrower", "Borrower", "Borrower"),
+    ("solicitor", "Solicitor", "Solicitor"),
+    ("description", "Description", "Description"),
+]
+
+
+def print_auction_info(detail: dict) -> None:
+    info = detail.get("auction_info") or {}
+    gated = set(detail.get("auction_info_gated") or [])
+    if not any(info.values()) and not gated:
+        return False
+    print("Full auction info")
+    for key, site_label, title in INFO_FIELDS:
+        value = info.get(key)
+        if value:
+            print(f"  {title:<12} {value}")
+        else:
+            note = "members only" if site_label in gated else "-"
+            print(f"  {title:<12} ({note})" if note != "-" else f"  {title:<12} -")
+    documents = detail.get("documents") or []
+    if documents:
+        names = ", ".join(document["name"] for document in documents)
+        print(f"  Documents    {names}")
+    elif detail.get("document_labels"):
+        labels = ", ".join(detail["document_labels"])
+        print(f"  Documents    {labels} (members only)")
+    return True
+
+
 def print_detail(detail: dict) -> None:
     lines = [
         f"Property #{detail['property_id'] or '-'}",
@@ -366,13 +428,12 @@ def print_detail(detail: dict) -> None:
         f"  Listing      {detail['listing_type'] or '-'} / {detail['status'] or '-'}",
         f"  Photos       {len(detail['photos'])}",
         f"  Link         {detail['url']}",
-        "",
     ]
     print("\n".join(lines))
+    print()
+    if print_auction_info(detail):
+        print()
     print_history(detail["previous_auctions"])
-    if detail.get("premium_gated"):
-        print("\nFull auction info (plaintiff, auctioneer, venue, borrower, solicitor, description)"
-              " and documents are members-only on the site.")
 
 
 def print_history(rows: list[dict]) -> None:
@@ -441,6 +502,7 @@ def main(argv: Iterable[str] | None = None) -> int:
             "show": cmd_show,
             "history": cmd_history,
             "photos": cmd_photos,
+            "docs": cmd_docs,
             "fairs": cmd_fairs,
             "fair": cmd_fair,
             "calendar": cmd_calendar,

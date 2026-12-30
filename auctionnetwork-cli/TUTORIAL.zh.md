@@ -84,6 +84,8 @@ auction-telegram
 | 看这个月有哪些拍卖会 | `/fairs` 或 `/fairs 2027-01` |
 | 哪天有拍卖会 | `/calendar 2027-01` |
 | 某场拍卖会的房产和传单 | `/fairs` → 点那场 |
+| 看银行、拍卖官、地点、律师 | `/show 227984` → 详情页（匿名时这些行显示 🔒 会员专享） |
+| 下载 POS 等文件 | 详情页 `📄 文件`（有会员 Cookie 才有内容） |
 | 关掉某个关注 | `/watches` → 点「🗑 删除」 |
 
 几个注意点：
@@ -146,6 +148,7 @@ journalctl -u auction-bot -f
 | `AUCTIONNETWORK_WATCH_INTERVAL` | `1800` | 关注检查间隔（秒），`0` = 关推送 |
 | `AUCTIONNETWORK_TG_STATE` | `~/.cache/auctionnetwork-cli/watches.json` | 关注状态文件 |
 | `AUCTIONNETWORK_CACHE_DIR` | `~/.cache/auctionnetwork-cli` | 州属/类别字典缓存 |
+| `AUCTIONNETWORK_COOKIE` | 空 | 可选，会员 Cookie（CLI 和 bot 都会带上） |
 | `AUCTIONNETWORK_TG_LOG` | `INFO` | 日志级别 |
 
 ---
@@ -174,7 +177,10 @@ bot 是把 `https://www.auctionnetwork.com.my/storage/...` 的 URL 交给 Telegr
 历次保留价在网站上就是 Premium 会员专享，匿名的 `<dd>` 里只有升级链接。bot 不会绕过付费墙。
 
 **为什么详情里没有银行、拍卖官、地点？**
-同上，`Full Auction Info` 整块是会员墙。拍卖会（`/fairs`）里的场地/拍卖官/银行是公开的，可以用那个对照。
+`Full Auction Info` 整块在匿名页面上只渲染「Upgrade membership to view」，bot 会把它显示成 `🔒 银行、拍卖官、场地、借款人、律师、描述为会员专享`。拍卖会（`/fairs`）里的场地/拍卖官/银行是公开的，可以用那个对照。
+
+**我有会员账号，bot 能看全吗？**
+CLI 侧可以：`export AUCTIONNETWORK_COOKIE='laravel_session=...'` 后用 `auction show` / `auction docs`，解析器会读出 `dd` 里的真实值和 `/storage/...` 文件链接。bot 也会读 `AUCTIONNETWORK_COOKIE`，配上后点 `📄 文件` 就能收到 POS。
 
 **会不会很难维护？**
 页面结构一变，解析会拿到空字段（或者直接 `NotFound`）。`tests/fixtures/` 里存了截下来的真实页面，改 `client.py` 的正则后跑

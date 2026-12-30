@@ -240,9 +240,10 @@ auction search --fair 270111-rajanmbb --sort price-asc
 CLI：
 
 ```bash
-auction show 227984
+auction show 227984                 # 含 Full auction info（匿名显示会员专享）
 auction history 227984
 auction photos 227984 -o ./photos
+auction docs 227984 -o ./docs       # POS 等文件（需要会员 Cookie）
 ```
 
 编号是网站详情页里的 `Property ID`，不是 URL 里的数字串（URL 用的是 slug）。
@@ -262,6 +263,6 @@ auction photos 227984 -o ./photos
 ## 已知边界
 
 - 卡片上没有拍卖时间、类别、房号——进 `show` 才有（时间形如 `11.00AM`，CLI 会转成 `11:00`）。
-- 详情页的「完整拍卖资料」和文件是会员功能，匿名看不到；`show` 会明确提示。
+- 详情页的「完整拍卖资料」和文件是会员功能，匿名 `<dd>` 里只有升级链接；`show` 会逐项标 `(members only)`，带会员 Cookie 时按真实值输出。
 - 历次拍卖只公开日期，保留价显示为会员墙；`history` 里写的是「会员可见」。
 - 过滤参数里 `state` 在拍卖会列表页**不生效**（站点忽略它，返回全量），所以 `fairs` 没有 `--state`。

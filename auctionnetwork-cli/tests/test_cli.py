@@ -33,41 +33,94 @@ class RenderTest(unittest.TestCase):
         self.assertIn(" - ", table.splitlines()[2])
 
 
+def detail(**overrides):
+    data = {
+        "property_id": 227984,
+        "address": "Dataran Setia 5, Perak",
+        "subtype": "Single Storey Terrace House",
+        "property_type": "Terrace / Link / Townhouse",
+        "state": "Perak",
+        "tenure": "Leasehold",
+        "restriction": None,
+        "land_area": 1399.0,
+        "land_area_unit": "sq. ft.",
+        "built_up": None,
+        "built_up_unit": None,
+        "reserved_price": 228000.0,
+        "auction_date": "2027-01-28",
+        "auction_time": "11:00",
+        "auction_date_label": "28th January 2027 (Thurs), 11.00AM",
+        "listing_type": "Auction",
+        "status": "Active",
+        "photos": ["https://example.test/1.jpg"],
+        "previous_auctions": [{"auction_date": "2026-08-18", "reserved_price": None}],
+        "premium_gated": True,
+        "auction_info": {},
+        "auction_info_gated": [],
+        "documents": [],
+        "document_labels": [],
+        "url": "https://www.auctionnetwork.com.my/properties/demo",
+    }
+    data.update(overrides)
+    return data
+
+
 class DetailTest(unittest.TestCase):
-    def test_print_detail(self):
-        detail = {
-            "property_id": 227984,
-            "address": "Dataran Setia 5, Perak",
-            "subtype": "Single Storey Terrace House",
-            "property_type": "Terrace / Link / Townhouse",
-            "state": "Perak",
-            "tenure": "Leasehold",
-            "restriction": None,
-            "land_area": 1399.0,
-            "land_area_unit": "sq. ft.",
-            "built_up": None,
-            "built_up_unit": None,
-            "reserved_price": 228000.0,
-            "auction_date": "2027-01-28",
-            "auction_time": "11:00",
-            "auction_date_label": "28th January 2027 (Thurs), 11.00AM",
-            "listing_type": "Auction",
-            "status": "Active",
-            "photos": ["https://example.test/1.jpg"],
-            "previous_auctions": [
-                {"auction_date": "2026-08-18", "reserved_price": None},
-            ],
-            "premium_gated": True,
-            "url": "https://www.auctionnetwork.com.my/properties/demo",
-        }
+    def output(self, **overrides):
         buffer = io.StringIO()
         with contextlib.redirect_stdout(buffer):
-            print_detail(detail)
-        output = buffer.getvalue()
+            print_detail(detail(**overrides))
+        return buffer.getvalue()
+
+    def test_print_detail(self):
+        output = self.output(
+            auction_info={
+                "plaintiff_assignee": None,
+                "auctioneer": None,
+                "auction_venue": None,
+                "auction_time": None,
+                "borrower": None,
+                "solicitor": None,
+                "description": None,
+            },
+            auction_info_gated=["PLAINTIFF / ASSIGNEE", "Auctioneer"],
+            document_labels=["Other Document"],
+        )
         self.assertIn("Property #227984", output)
         self.assertIn("RM 228,000", output)
         self.assertIn("Previous auctions (1)", output)
-        self.assertIn("members-only", output)
+        self.assertIn("Full auction info", output)
+        self.assertIn("Plaintiff    (members only)", output)
+        self.assertIn("Documents    Other Document (members only)", output)
+
+    def test_print_detail_with_values(self):
+        output = self.output(
+            auction_info={
+                "plaintiff_assignee": "CIMB Bank Berhad",
+                "auctioneer": "Rajan Auctioneers Sdn Bhd",
+                "auction_venue": "www.rajanauctioneers.com",
+                "auction_time": "2.30 PM",
+                "borrower": "Tan Ah Kow",
+                "solicitor": "Tan & Partners",
+                "description": "2 storey terrace, 4 bedrooms",
+            },
+            documents=[{"url": "https://x/POS.pdf", "name": "POS.pdf", "label": "Proclamation of Sale"}],
+        )
+        self.assertIn("Plaintiff    CIMB Bank Berhad", output)
+        self.assertIn("Auctioneer   Rajan Auctioneers Sdn Bhd", output)
+        self.assertIn("Description  2 storey terrace, 4 bedrooms", output)
+        self.assertIn("Documents    POS.pdf", output)
+        self.assertNotIn("members only", output)
+
+
+class ParserTest(unittest.TestCase):
+    def test_docs_command_is_wired(self):
+        from auctionnetwork_cli.cli import build_parser
+
+        args = build_parser().parse_args(["docs", "227984"])
+        self.assertEqual(args.command, "docs")
+        self.assertEqual(args.out, ".")
+        self.assertFalse(args.force)
 
 
 class EmitTest(unittest.TestCase):

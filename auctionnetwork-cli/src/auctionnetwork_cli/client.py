@@ -18,6 +18,7 @@ from .parse import (
     money,
     pairs,
     parse_date,
+    parse_time,
     slug_from_url,
     sizes,
     split_datetime,
@@ -64,6 +65,21 @@ CATEGORIES = [
 ]
 LOOKUP_TTL = 7 * 24 * 3600
 
+# `Full Auction Info` labels -> our field names. The block is members-only on
+# the public pages, so anonymous visits yield the upgrade prompt instead of a
+# value; both shapes are parsed.
+AUCTION_INFO_FIELDS = {
+    "plaintiff / assignee": "plaintiff_assignee",
+    "auctioneer": "auctioneer",
+    "auction venue": "auction_venue",
+    "auction time": "auction_time",
+    "borrower": "borrower",
+    "solicitor": "solicitor",
+    "description": "description",
+}
+GATED_MARKERS = ("upgrade membership", "members only", "upgrade to download")
+DOCUMENT_SUFFIXES = (".pdf", ".doc", ".docx", ".xls", ".xlsx", ".jpg", ".jpeg", ".png", ".webp")
+
 
 class NotFound(RuntimeError):
     pass
@@ -72,6 +88,8 @@ class NotFound(RuntimeError):
 def absolute(path: str | None) -> str | None:
     if not path:
         return None
+    if path.startswith("http://") or path.startswith("https://"):
+        return path
     return f"{BASE}/{urllib.parse.quote(path.lstrip('/'), safe='/')}"
 
 
@@ -102,6 +120,15 @@ def state_from_address(address: str | None) -> str | None:
 def photo_filename(url: str, slug: str, index: int) -> str:
     suffix = Path(urllib.parse.urlparse(url).path).suffix or ".jpg"
     return f"{slug}-{index}{suffix}"
+
+
+def document_filename(document: dict, slug: str) -> str:
+    safe_slug = re.sub(r"[^A-Za-z0-9._-]+", "_", slug.rstrip("/").rsplit("/", 1)[-1]).strip("_")
+    safe = re.sub(r"[^A-Za-z0-9._-]+", "_", document.get("name") or "document").strip("_")
+    if not Path(safe).suffix:
+        suffix = Path(urllib.parse.urlparse(document.get("url") or "").path).suffix or ".pdf"
+        safe += suffix
+    return safe if not safe_slug or safe_slug in safe else f"{safe_slug}-{safe}"
 
 
 def flyer_filename(entry: dict, slug: str) -> str:
@@ -177,6 +204,69 @@ def parse_search(page: str) -> dict:
     }
 
 
+def _is_gated(fragment: str) -> bool:
+    if "upgrade-inline" in fragment:
+        return True
+    lowered = text(fragment).lower()
+    return any(marker in lowered for marker in GATED_MARKERS)
+
+
+def parse_auction_info(page: str) -> tuple[dict, list[str]]:
+    """Read the `Full Auction Info` block; returns (fields, gated labels)."""
+    fragment = find(r"<h2>Full Auction Info</h2>(.*?)(?=</section>|$)", page) or ""
+    block = find(r"<dl[^>]*>(.*?)</dl>", fragment) or ""
+    info: dict[str, str | None] = {}
+    gated: list[str] = []
+    for label_html, value_html in re.findall(r"<dt>(.*?)</dt>\s*<dd[^>]*>(.*?)</dd>", block, re.S):
+        key = AUCTION_INFO_FIELDS.get(text(label_html).lower())
+        if not key:
+            continue
+        if _is_gated(value_html):
+            info[key] = None
+            gated.append(text(label_html))
+            continue
+        info[key] = text(value_html) or None
+    return info, gated
+
+
+def _is_document_href(href: str, attrs: str) -> bool:
+    if "download=" in attrs:
+        return True
+    lowered = href.lower()
+    if "premium-membership" in lowered or "upgrade-inline" in attrs:
+        return False
+    path = urllib.parse.urlparse(href).path.lower()
+    return path.endswith(DOCUMENT_SUFFIXES) or "/storage/" in lowered
+
+
+def parse_documents(page: str) -> tuple[list[dict], list[str]]:
+    """Collect downloadable documents; gated entries only expose their labels."""
+    documents: list[dict] = []
+    gated: list[str] = []
+    seen: set[str] = set()
+    for block in findall(r'<div class="doc-actions">(.*?)(?=<section|<aside|</main>|$)', page):
+        for attrs, inner in findall(r"<a\b([^>]*)>(.*?)</a>", block, re.S):
+            href = find(r'href="([^"]+)"', attrs)
+            if not href or not _is_document_href(href, attrs):
+                continue
+            url = absolute(href)
+            label = text(inner)
+            name = (find(r'download="([^"]*)"', attrs) or "").strip() or label
+            suffix = Path(urllib.parse.urlparse(url).path).suffix
+            if name and not Path(name).suffix:
+                name += suffix or ".pdf"
+            name = name or Path(urllib.parse.urlparse(url).path).name
+            if url in seen:
+                continue
+            seen.add(url)
+            documents.append({"url": url, "name": name, "label": label or None})
+        for inner in findall(r"<button\b[^>]*data-gated-doc[^>]*>(.*?)</button>", block, re.S):
+            label = text(inner)
+            if label and label not in gated:
+                gated.append(label)
+    return documents, gated
+
+
 def parse_detail(page: str, url: str) -> dict:
     basic_fragment = find(r"<h2>Property Basic Info</h2>\s*<dl[^>]*>(.*?)</dl>", page) or ""
     summary_fragment = find(r"<h2>Auction summary</h2>\s*<dl>(.*?)</dl>", page) or ""
@@ -207,6 +297,11 @@ def parse_detail(page: str, url: str) -> dict:
             )
     previous.sort(key=lambda row: row.get("auction_date") or "", reverse=True)
 
+    auction_info, auction_info_gated = parse_auction_info(page)
+    documents, document_labels = parse_documents(page)
+    if not auction_time and auction_info.get("auction_time"):
+        auction_time = parse_time(auction_info["auction_time"])
+
     photos = [absolute(src) for src in findall(r'data-lightbox-src="([^"]+)"', page)]
     slug = slug_from_url(url, "properties")
     address = text(find(r'<span class="property-address-text">(.*?)</span>', page) or "")
@@ -233,6 +328,10 @@ def parse_detail(page: str, url: str) -> dict:
         "status": summary.get("Status") or None,
         "photos": [src for src in photos if src],
         "previous_auctions": previous,
+        "auction_info": auction_info,
+        "auction_info_gated": auction_info_gated,
+        "documents": documents,
+        "document_labels": document_labels,
         "documents_gated": "data-gated-doc" in page,
         "premium_gated": "Premium members only" in page,
     }
@@ -443,6 +542,18 @@ class AuctionNetworkClient:
                 url, directory, photo_filename(url, detail.get("slug") or "property", index), force=force
             )
             saved.append({"url": url, "file": str(path), "downloaded": created})
+        return saved
+
+    def download_documents(self, detail: dict, directory: str | os.PathLike, force: bool = False) -> list[dict]:
+        saved = []
+        for document in detail.get("documents") or []:
+            path, created = self.download(
+                document["url"],
+                directory,
+                document_filename(document, detail.get("slug") or "property"),
+                force=force,
+            )
+            saved.append({"url": document["url"], "file": str(path), "downloaded": created})
         return saved
 
     def download_flyers(self, fair: dict, directory: str | os.PathLike, force: bool = False) -> list[dict]:

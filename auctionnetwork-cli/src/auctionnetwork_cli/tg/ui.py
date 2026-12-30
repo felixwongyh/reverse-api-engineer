@@ -196,8 +196,31 @@ def detail_view(detail: dict, token: str, back: list[dict] | None = None) -> tup
         )
     else:
         lines.append("🕘 历史: 无记录")
-    if detail.get("premium_gated"):
-        lines.append("🔒 银行、拍卖官、地点、借款人、律师、描述与文件为会员专享")
+
+    info = detail.get("auction_info") or {}
+    facts = [
+        ("🏦 银行", info.get("plaintiff_assignee")),
+        ("🔨 拍卖官", info.get("auctioneer")),
+        ("📍 场地", info.get("auction_venue")),
+        ("👤 借款人", info.get("borrower")),
+        ("⚖️ 律师", info.get("solicitor")),
+    ]
+    for label, value in facts:
+        if value:
+            lines.append(f"{label} {esc(truncate(value, 90))}")
+    if info.get("description"):
+        lines.append(f"📝 {esc(truncate(info['description'], 220))}")
+    elif detail.get("auction_info_gated") and not any(value for _label, value in facts):
+        lines.append("🔒 银行、拍卖官、场地、借款人、律师、描述为会员专享")
+
+    documents = detail.get("documents") or []
+    if documents:
+        lines.append(f"📄 文件 {len(documents)} 份")
+    elif detail.get("document_labels"):
+        labels = "、".join(detail["document_labels"])
+        lines.append(f"🔒 文件：{esc(labels)}（会员专享）")
+    elif detail.get("premium_gated"):
+        lines.append("🔒 文件为会员专享")
 
     return "\n".join(lines), detail_markup(detail, token, back)
 
@@ -208,6 +231,8 @@ def detail_markup(detail: dict, token: str, back: list[dict] | None = None) -> d
         rows.append([button("🖼 照片", f"ph:{token}")])
     if detail.get("previous_auctions"):
         rows.append([button("🕘 历史拍卖", f"h:{token}")])
+    if detail.get("documents"):
+        rows.append([button("📄 文件", f"dc:{token}")])
     rows.append([url_button("🔗 打开网页", detail["url"])])
     tail = [button("🏠 菜单", "m")]
     if back:

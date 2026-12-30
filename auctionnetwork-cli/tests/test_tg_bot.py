@@ -55,6 +55,7 @@ class FakeClient:
         self.fair_calls = []
         self.fair_months = []
         self.photo_url = "https://example.test/0.jpg"
+        self.documents = []
         self.http = self
 
     # search
@@ -82,6 +83,7 @@ class FakeClient:
             slug=slug,
             url=f"https://www.auctionnetwork.com.my/properties/{slug}",
             photos=[self.photo_url],
+            documents=self.documents,
         )
 
     def resolve_url(self, target):
@@ -266,6 +268,32 @@ class BotTest(unittest.TestCase):
         self.assertEqual(self.api.photos, [])
         self.assertEqual(self.api.documents[-1]["content_type"], "image/webp")
         self.assertTrue(self.api.documents[-1]["filename"].endswith(".webp"))
+
+    def test_documents_are_sent_as_pdf(self):
+        self.client.documents = [
+            {
+                "url": "https://www.auctionnetwork.com.my/storage/documents/POS_KLM26000001.pdf",
+                "name": "POS_KLM26000001.pdf",
+                "label": "Proclamation of Sale",
+            }
+        ]
+        self.message("/show demo-property-0")
+        datas = callback_data(self.api.messages[-1]["markup"])
+        self.assertTrue(any(data.startswith("dc:") for data in datas))
+        token = [data for data in datas if data.startswith("dc:")][0].split(":")[1]
+        self.callback(f"dc:{token}")
+        self.assertEqual(len(self.api.documents), 1)
+        self.assertEqual(self.api.documents[0]["filename"], "demo-property-0-POS_KLM26000001.pdf")
+        self.assertEqual(self.api.documents[0]["content_type"], "application/pdf")
+
+    def test_gated_documents_explain_the_wall(self):
+        self.message("/show demo-property-0")
+        datas = callback_data(self.api.messages[-1]["markup"])
+        self.assertFalse(any(data.startswith("dc:") for data in datas))
+        token = [data for data in datas if data.startswith("h:")][0].split(":")[1]
+        self.callback(f"dc:{token}")
+        self.assertEqual(self.api.documents, [])
+        self.assertIn("没有可下载的文件", self.api.callbacks[-1]["text"])
 
     def test_fairs_flow(self):
         self.message("/fairs")

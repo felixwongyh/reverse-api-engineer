@@ -1,6 +1,6 @@
 # auctionnetwork-cli
 
-从命令行查询 [AuctionNetwork.com.my](https://www.auctionnetwork.com.my) 的拍卖房产、拍卖会（auction fair）日程与传单：搜索在售拍卖、看单个房产详情与历次拍卖记录、按月份列出拍卖会、批量下载照片和 flyer。
+从命令行查询 [AuctionNetwork.com.my](https://www.auctionnetwork.com.my) 的拍卖房产、拍卖会（auction fair）日程与传单：搜索在售拍卖、看单个房产详情（含银行/拍卖官/地点/借款人/律师/描述）、历次拍卖记录、按月份列出拍卖会、批量下载照片、传单和 POS 类文件。
 
 零第三方依赖，只用 Python 标准库。
 
@@ -69,6 +69,16 @@ Property #227984
   Photos       0
   Link         https://www.auctionnetwork.com.my/properties/dataran-setia-5-...
 
+Full auction info
+  Plaintiff    (members only)
+  Auctioneer   (members only)
+  Venue        (members only)
+  Time         (members only)
+  Borrower     (members only)
+  Solicitor    (members only)
+  Description  (members only)
+  Documents    Other Document (members only)
+
 Previous auctions (1)
 DATE        RESERVE (RM)
 ----------  ------------
@@ -78,9 +88,32 @@ DATE        RESERVE (RM)
 
 `Previous Auctions` 是同一房产此前的拍卖轮次——流拍后重新挂出，网站会在同一页追加一行。历次保留价在页面上是会员墙（Premium members only），匿名只看得到日期。
 
-同样，`Full Auction Info`（原告/银行、拍卖官、地点、借款人、律师、描述）和文件（POS / 房产报告）也是会员墙；`show` 会明确提示哪些字段被挡。
+`Full auction info` 是详情页第二块（`PLAINTIFF / ASSIGNEE`、`Auctioneer`、`Auction Venue`、`Auction Time`、`Borrower`、`Solicitor`、`Description`），匿名访问时这里渲染的是「Upgrade membership to view」链接，所以逐个字段打印 `(members only)`；右侧栏的文件按钮同理。想看真实值就带上自己的会员 Cookie（见下一节），解析器会原样读出 `dd` 里的内容，不需要改代码。
 
-### 3. 拍卖会（auction fair）
+### 3. 下载文件（POS / 其他文件）
+
+```bash
+auction docs 227984                 # 下到当前目录
+auction docs 227984 -o ./docs       # 指定目录
+auction docs 227984 --json          # 机器可读
+```
+
+详情页右侧栏的 `doc-actions` 里是文件按钮（`POS`、`Other Document` 等）。匿名访问时按钮是 `<button data-gated-doc>`，点了只会弹「Please upgrade membership to download」，`docs` 会直接报：
+
+```
+error: documents are members-only on the site (Other Document)
+```
+
+带上会员 Cookie 后，按钮变成 `/storage/...` 的下载链接，`docs` 就会真正下载，文件名是 `<slug>-<download 文件名>`（没有后缀时按 URL 补 `.pdf`）。`show` 里的 `Documents` 行会列出所有文件。
+
+```bash
+export AUCTIONNETWORK_COOKIE='laravel_session=...; XSRF-TOKEN=...'
+auction docs 227984 -o ./docs       # 用你自己账号的 Cookie
+```
+
+> 只读取你自己账号本来就能看到的内容，工具不伪造登录、不绕过权限。
+
+### 4. 拍卖会（auction fair）
 
 ```bash
 auction fairs                          # 近期拍卖会（网站默认视图，约 40 场）
@@ -119,7 +152,7 @@ DATE        RESERVE (RM)  CATEGORY                  ADDRESS
 2027-01-04  430,000       Apartment/ Condo/ SOHO    Tropez Residence, Jalan Persiaran Danga Perdana, ...
 ```
 
-### 4. Telegram 机器人
+### 5. Telegram 机器人
 
 > 从零上手（建 bot、拿 chat id、手机操作、systemd 常驻、排错）见 **[TUTORIAL.zh.md](TUTORIAL.zh.md)**，常用筛选/关注组合见 **[PRESETS.zh.md](PRESETS.zh.md)**。
 
@@ -140,6 +173,7 @@ nohup auction-telegram > auction-bot.log 2>&1 &    # 后台常驻
 | 点列表编号按钮 | 打开房产详情 |
 | 详情页 `🖼 照片` | 把房产照片发到聊天里 |
 | 详情页 `🕘 历史拍卖` | 该房产历次拍卖日期（保留价会员可见） |
+| 详情页 `📄 文件` | 把 POS 等文件发到聊天里（匿名时按钮不出现，页面会写明会员专享） |
 | `/fairs [YYYY-MM]` | 拍卖会列表，可翻月 |
 | 点拍卖会按钮 | 场地、拍卖官、银行、本场房产 |
 | 拍卖会详情 `📄 下载传单` | 把 flyer（jpg）发到聊天里 |
@@ -165,12 +199,13 @@ nohup auction-telegram > auction-bot.log 2>&1 &    # 后台常驻
 | `AUCTIONNETWORK_TG_DELAY` | 抓站点的请求间隔，默认 `0.3` 秒 |
 | `AUCTIONNETWORK_WATCH_INTERVAL` | 关注检查间隔（秒），默认 `1800`；设为 `0` 关闭推送 |
 | `AUCTIONNETWORK_TG_STATE` | 关注状态文件，默认 `~/.cache/auctionnetwork-cli/watches.json` |
+| `AUCTIONNETWORK_COOKIE` | 可选，会员 Cookie；配上后详情页的银行/拍卖官/描述和文件都按真实内容发送 |
 | `AUCTIONNETWORK_CACHE_DIR` | 字典缓存目录，默认 `~/.cache/auctionnetwork-cli` |
 | `AUCTIONNETWORK_TG_LOG` | 日志级别，默认 `INFO` |
 
 bot 不落盘、不存用户数据，搜索上下文只在内存里；需要更严的权限就把 bot 设为私有并配白名单。
 
-### 5. 可用的筛选值
+### 6. 可用的筛选值
 
 ```bash
 auction lookups          # 州属、类别、拍卖类型、排序方式
@@ -202,7 +237,7 @@ auction lookups --refresh   # 重新从站点抓州属/类别
 | 数据 | 地址 | 页面里的位置 |
 |---|---|---|
 | 在售拍卖列表 | `https://www.auctionnetwork.com.my/explore?page=N` | `<article class="listing-row">`，12 条/页 |
-| 房产详情 | `https://www.auctionnetwork.com.my/properties/<slug>` | `Property Basic Info` 的 `<dl>`、侧栏 `Auction summary` |
+| 房产详情 | `https://www.auctionnetwork.com.my/properties/<slug>` | `Property Basic Info`、`Full Auction Info`、侧栏 `Auction summary` + `doc-actions` |
 | 历次拍卖 | 同上，`Previous Auctions` 区块 | `<table class="mini-table">`（保留价是会员墙） |
 | 拍卖会列表 | `https://www.auctionnetwork.com.my/auction-fairs?month=YYYY-MM&day=YYYY-MM-DD` | `<table class="fairs-table">` + 日历 `cal-cell` |
 | 拍卖会详情 | `https://www.auctionnetwork.com.my/auction-fairs/<slug>` | `<h1>`、`<dl class="fair-meta">`、`property-card`、`flyer-link` |
@@ -212,7 +247,7 @@ auction lookups --refresh   # 重新从站点抓州属/类别
 
 说明：
 
-- 详情页的「完整拍卖资料」（原告/银行、拍卖官、地点、借款人、律师、描述）与文件下载是会员功能，匿名的 `<dd>` 里只有升级链接，CLI 会把这些字段留空并在输出里提示。
+- 详情页的「完整拍卖资料」（原告/银行、拍卖官、地点、借款人、律师、描述）与文件下载是会员功能，匿名的 `<dd>` 里只有升级链接。解析器对两种形态都支持：匿名时字段为空并标 `(members only)`，带会员 Cookie 时按 `dd` 文本和下载链接原样读出。
 - 详情页 URL 用的是 slug，不是编号：`/properties/<slug>`。但页面里有 `Property ID`，`auction show 227984` 会先用关键词搜一次拿到 slug 再进详情。
 - 同一房产流拍重挂会沿用同一页（slug 不变，`Previous Auctions` 追加一行），所以关注功能按 slug 去重、按保留价/日期 diff。
 - 州属/类别字典缓存在 `~/.cache/auctionnetwork-cli/lookups.json`（7 天），可用 `--refresh` 刷新，或设置 `AUCTIONNETWORK_CACHE_DIR` 改位置。
@@ -229,7 +264,7 @@ PYTHONPATH=src python3 -m unittest discover -s tests -v
 src/auctionnetwork_cli/http.py    请求层（UA、gzip、重试、限速、二进制下载）
 src/auctionnetwork_cli/parse.py   HTML → 文本 / 金额 / 日期 / 面积 的小工具
 src/auctionnetwork_cli/client.py  列表、详情、拍卖会、日历的抓取与字段规范化
-src/auctionnetwork_cli/cli.py     命令行与输出格式
+src/auctionnetwork_cli/cli.py     命令行与输出格式（search/show/history/photos/docs/fairs/fair/calendar/lookups）
 src/auctionnetwork_cli/tg/api.py  Telegram Bot API（getUpdates / sendMessage / sendPhoto / sendDocument）
 src/auctionnetwork_cli/tg/ui.py   消息文本与 inline keyboard
 src/auctionnetwork_cli/tg/store.py 搜索会话缓存（分页不重复抓）

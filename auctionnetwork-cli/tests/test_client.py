@@ -6,9 +6,12 @@ from auctionnetwork_cli.client import (
     SORT_KEYS,
     AuctionNetworkClient,
     NotFound,
+    document_filename,
     flyer_filename,
+    parse_auction_info,
     parse_calendar,
     parse_detail,
+    parse_documents,
     parse_fair_detail,
     parse_fairs,
     parse_search,
@@ -121,6 +124,28 @@ class ParseDetailTest(unittest.TestCase):
         self.assertTrue(self.detail["documents_gated"])
         self.assertEqual(self.detail["previous_auctions"], [])
 
+    def test_auction_info_is_gated_for_anonymous_visitors(self):
+        info = self.detail["auction_info"]
+        self.assertEqual(
+            set(info),
+            {
+                "plaintiff_assignee",
+                "auctioneer",
+                "auction_venue",
+                "auction_time",
+                "borrower",
+                "solicitor",
+                "description",
+            },
+        )
+        self.assertTrue(all(value is None for value in info.values()))
+        self.assertEqual(len(self.detail["auction_info_gated"]), 7)
+        self.assertIn("PLAINTIFF / ASSIGNEE", self.detail["auction_info_gated"])
+
+    def test_documents_are_gated_for_anonymous_visitors(self):
+        self.assertEqual(self.detail["documents"], [])
+        self.assertEqual(self.detail["document_labels"], ["Other Document"])
+
     def test_previous_auctions_without_prices(self):
         detail = parse_detail(
             fixture("property-detail-history.html"),
@@ -131,6 +156,83 @@ class ParseDetailTest(unittest.TestCase):
         row = detail["previous_auctions"][0]
         self.assertEqual(row["auction_date"], "2026-08-18")
         self.assertIsNone(row["reserved_price"])
+
+
+PREMIUM_DETAIL = """
+<section class="property-section">
+  <div class="section-title-row"><h2>Full Auction Info</h2></div>
+  <dl class="info-grid">
+    <div><dt>PLAINTIFF / ASSIGNEE</dt><dd>CIMB Bank Berhad</dd></div>
+    <div><dt>Auctioneer</dt><dd>Rajan Auctioneers Sdn Bhd 03-33749312</dd></div>
+    <div><dt>Auction Venue</dt><dd><a href="https://www.rajanauctioneers.com">www.rajanauctioneers.com</a></dd></div>
+    <div><dt>Auction Time</dt><dd>2.30 PM</dd></div>
+    <div><dt>Borrower</dt><dd>Tan Ah Kow</dd></div>
+    <div><dt>Solicitor</dt><dd>Tan &amp; Partners</dd></div>
+    <div class="full"><dt>Description</dt><dd>2 storey terrace, 4 bedrooms, vacant possession</dd></div>
+  </dl>
+</section>
+<aside>
+  <div class="doc-actions">
+    <a class="button doc-btn" href="/storage/documents/abc/POS_KLM26000001.pdf" download="POS_KLM26000001.pdf">Proclamation of Sale</a>
+    <a class="button doc-btn" href="https://www.auctionnetwork.com.my/storage/documents/abc/report.pdf">Valuation Report</a>
+    <small class="doc-hint">🔒 Members only — <a href="https://www.auctionnetwork.com.my/premium-memberships">upgrade to download</a></small>
+  </div>
+</aside>
+"""
+
+
+class ParseAuctionInfoTest(unittest.TestCase):
+    """The valuable fields only render for members; the parser reads whatever is there."""
+
+    def test_values_are_read(self):
+        info, gated = parse_auction_info(PREMIUM_DETAIL)
+        self.assertEqual(info["plaintiff_assignee"], "CIMB Bank Berhad")
+        self.assertEqual(info["auctioneer"], "Rajan Auctioneers Sdn Bhd 03-33749312")
+        self.assertEqual(info["auction_venue"], "www.rajanauctioneers.com")
+        self.assertEqual(info["auction_time"], "2.30 PM")
+        self.assertEqual(info["borrower"], "Tan Ah Kow")
+        self.assertEqual(info["solicitor"], "Tan & Partners")
+        self.assertEqual(info["description"], "2 storey terrace, 4 bedrooms, vacant possession")
+        self.assertEqual(gated, [])
+
+    def test_gated_block_reports_labels(self):
+        page = (
+            '<h2>Full Auction Info</h2><dl class="info-grid">'
+            '<div><dt>Auctioneer</dt><dd>'
+            '<a class="upgrade-inline" href="https://x/premium-memberships">Upgrade membership to view</a>'
+            "</dd></div></dl></section>"
+        )
+        info, gated = parse_auction_info(page)
+        self.assertIsNone(info["auctioneer"])
+        self.assertEqual(gated, ["Auctioneer"])
+
+    def test_unknown_labels_are_ignored(self):
+        page = '<h2>Full Auction Info</h2><dl><div><dt>Case No</dt><dd>123</dd></div></dl></section>'
+        info, gated = parse_auction_info(page)
+        self.assertEqual(info, {})
+        self.assertEqual(gated, [])
+
+
+class ParseDocumentsTest(unittest.TestCase):
+    def test_download_links(self):
+        documents, gated = parse_documents(PREMIUM_DETAIL)
+        self.assertEqual(gated, [])
+        self.assertEqual(len(documents), 2)
+        self.assertEqual(documents[0]["name"], "POS_KLM26000001.pdf")
+        self.assertEqual(documents[0]["label"], "Proclamation of Sale")
+        self.assertEqual(
+            documents[0]["url"], "https://www.auctionnetwork.com.my/storage/documents/abc/POS_KLM26000001.pdf"
+        )
+        self.assertEqual(documents[1]["name"], "Valuation Report.pdf")
+        self.assertEqual(documents[1]["url"], "https://www.auctionnetwork.com.my/storage/documents/abc/report.pdf")
+
+    def test_upgrade_link_is_not_a_document(self):
+        documents, gated = parse_documents(
+            '<div class="doc-actions"><button data-gated-doc>Other Document</button>'
+            '<small class="doc-hint"><a href="https://x/premium-memberships">upgrade to download</a></small></div>'
+        )
+        self.assertEqual(documents, [])
+        self.assertEqual(gated, ["Other Document"])
 
 
 class ParseFairsTest(unittest.TestCase):
@@ -267,6 +369,20 @@ class ClientTest(unittest.TestCase):
             "slug": "f261223visionhlb1030am",
             "flyers": [{"url": "https://www.auctionnetwork.com.my/storage/auction-fairs/x.jpg", "name": "260104VISIONHLB.jpg"}],
         }
+        documents = {
+            "slug": "demo-property",
+            "documents": [
+                {
+                    "url": "https://www.auctionnetwork.com.my/storage/documents/POS_KLM26000001.pdf",
+                    "name": "POS_KLM26000001.pdf",
+                    "label": "Proclamation of Sale",
+                }
+            ],
+        }
+        doc_files = client.download_documents(documents, folder)
+        self.assertTrue(doc_files[0]["file"].endswith("demo-property-POS_KLM26000001.pdf"))
+        self.assertTrue(Path(doc_files[0]["file"]).exists())
+
         saved = client.download_flyers(fair, folder)
         self.assertTrue(saved[0]["file"].endswith("-260104VISIONHLB.jpg"))
         self.assertTrue(Path(saved[0]["file"]).exists())
@@ -279,6 +395,14 @@ class HelperTest(unittest.TestCase):
         self.assertEqual(state_from_address("Jalan Y, 50480 Kuala Lumpur"), "Kuala Lumpur")
         self.assertIsNone(state_from_address("Somewhere"))
         self.assertIsNone(state_from_address(None))
+
+    def test_document_filename(self):
+        document = {"name": "Proclamation of Sale.pdf", "url": "https://x/storage/documents/a.pdf"}
+        self.assertEqual(
+            document_filename(document, "demo-property"), "demo-property-Proclamation_of_Sale.pdf"
+        )
+        document = {"name": "report", "url": "https://x/storage/documents/a.pdf"}
+        self.assertEqual(document_filename(document, "demo"), "demo-report.pdf")
 
     def test_flyer_filename(self):
         entry = {"url": "https://x/storage/auction-fairs/abc.jpg", "name": None}

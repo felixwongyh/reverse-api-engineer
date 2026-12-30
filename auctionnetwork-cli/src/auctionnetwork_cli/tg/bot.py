@@ -12,7 +12,13 @@ from pathlib import Path
 from typing import Any
 
 from ..client import LISTING_TYPES as LISTING_TYPE_VALUES
-from ..client import AuctionNetworkClient, NotFound, flyer_filename, photo_filename
+from ..client import (
+    AuctionNetworkClient,
+    NotFound,
+    document_filename,
+    flyer_filename,
+    photo_filename,
+)
 from ..http import HttpClient, HttpError
 from . import ui
 from .api import DEFAULT_BASE, TelegramApi, TelegramError
@@ -150,10 +156,37 @@ class AuctionNetworkBot:
                         name,
                         self.client.http.get_bytes(url),
                         caption=label,
-                        content_type=_image_type(name),
+                        content_type=_content_type(name),
                     )
             except (TelegramError, HttpError) as exc:
                 self._notify(chat_id, callback_id, f"发送照片失败: {exc}")
+                return
+
+    def send_documents(self, chat_id: Any, slug: str, callback_id: str | None = None) -> None:
+        try:
+            detail = self.detail_for(slug)
+        except (HttpError, NotFound) as exc:
+            self._notify(chat_id, callback_id, f"获取详情失败: {exc}")
+            return
+        documents = detail.get("documents") or []
+        if not documents:
+            labels = "、".join(detail.get("document_labels") or [])
+            hint = f"（{labels} 会员专享）" if labels else ""
+            self._notify(chat_id, callback_id, f"没有可下载的文件{hint}")
+            return
+        caption = f"📄 {ui.esc(ui.truncate(detail.get('address'), 180))}"
+        for index, document in enumerate(documents[:5], start=1):
+            name = document_filename(document, detail.get("slug") or "property")
+            try:
+                self.api.send_document(
+                    chat_id,
+                    name,
+                    self.client.http.get_bytes(document["url"]),
+                    caption=caption if index == 1 else None,
+                    content_type=_content_type(name),
+                )
+            except (TelegramError, HttpError) as exc:
+                self._notify(chat_id, callback_id, f"发送文件失败: {exc}")
                 return
 
     def _notify(self, chat_id: Any, callback_id: str | None, text: str) -> None:
@@ -255,7 +288,7 @@ class AuctionNetworkBot:
                 flyer_filename(entry, detail.get("slug") or fair["slug"]),
                 content,
                 caption=caption,
-                content_type=_image_type(name),
+                content_type=_content_type(name),
             )
 
     # -- updates ----------------------------------------------------------
@@ -386,8 +419,8 @@ class AuctionNetworkBot:
             self.open_list(chat_id, parts[1], int(parts[2]), message_id)
         elif head == "d" and len(parts) == 4:
             self.open_search_item(chat_id, parts[1], int(parts[2]), int(parts[3]), message_id)
-        elif head in ("u", "h", "ph") and len(parts) == 2:
-            self.open_token(chat_id, head, parts[1], message_id)
+        elif head in ("u", "h", "ph", "dc") and len(parts) == 2:
+            self.open_token(chat_id, head, parts[1], message_id, cq_id)
         elif head == "fa":
             self.handle_fairs(chat_id, parts, message_id)
         elif head == "fd" and len(parts) == 2:
@@ -423,7 +456,14 @@ class AuctionNetworkBot:
         back = [ui.button("« 返回列表", f"l:{key}:{offset}")]
         self.show_detail(chat_id, slug, message_id, back=back)
 
-    def open_token(self, chat_id: Any, head: str, token: str, message_id: int | None) -> None:
+    def open_token(
+        self,
+        chat_id: Any,
+        head: str,
+        token: str,
+        message_id: int | None,
+        callback_id: str | None = None,
+    ) -> None:
         target = self.resolve(token)
         if not target:
             self.render(chat_id, message_id, "⌛️ 这个按钮已过期，请重新搜索。", None)
@@ -432,7 +472,9 @@ class AuctionNetworkBot:
         if head == "h":
             self.show_history(chat_id, slug, message_id)
         elif head == "ph":
-            self.send_photos(chat_id, slug)
+            self.send_photos(chat_id, slug, callback_id)
+        elif head == "dc":
+            self.send_documents(chat_id, slug, callback_id)
         else:
             self.show_detail(chat_id, slug, message_id)
 
@@ -683,11 +725,21 @@ class AuctionNetworkBot:
         return len(updates)
 
 
-def _image_type(filename: str) -> str:
-    suffix = Path(filename).suffix.lower()
-    return {".png": "image/png", ".webp": "image/webp", ".pdf": "application/pdf"}.get(
-        suffix, "image/jpeg"
-    )
+CONTENT_TYPES = {
+    ".pdf": "application/pdf",
+    ".doc": "application/msword",
+    ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    ".xls": "application/vnd.ms-excel",
+    ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    ".png": "image/png",
+    ".webp": "image/webp",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+}
+
+
+def _content_type(filename: str) -> str:
+    return CONTENT_TYPES.get(Path(filename).suffix.lower(), "application/octet-stream")
 
 
 def _shift_month(month: str | None, delta: int) -> str:
@@ -724,7 +776,10 @@ def main() -> int:
     base = os.environ.get("AUCTIONNETWORK_TG_API", DEFAULT_BASE)
     api = TelegramApi(token, base)
     client = AuctionNetworkClient(
-        http=HttpClient(delay=float(os.environ.get("AUCTIONNETWORK_TG_DELAY", "0.3")))
+        http=HttpClient(
+            cookie=os.environ.get("AUCTIONNETWORK_COOKIE"),
+            delay=float(os.environ.get("AUCTIONNETWORK_TG_DELAY", "0.3")),
+        )
     )
     if "--check" in sys.argv[1:]:
         me = api.get_me()

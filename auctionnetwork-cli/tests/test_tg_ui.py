@@ -125,6 +125,44 @@ class DetailViewTest(unittest.TestCase):
         _text, markup = ui.detail_view(self.detail(), "tok123", [ui.button("« 返回列表", "l:abc123:0")])
         self.assertIn("l:abc123:0", callbacks(markup))
 
+    def test_auction_info_values_are_shown(self):
+        text, markup = ui.detail_view(
+            self.detail(
+                auction_info={
+                    "plaintiff_assignee": "CIMB Bank Berhad",
+                    "auctioneer": "Rajan Auctioneers Sdn Bhd",
+                    "auction_venue": "www.rajanauctioneers.com",
+                    "borrower": "Tan Ah Kow",
+                    "solicitor": "Tan & Partners",
+                    "description": "2 storey terrace, vacant possession",
+                },
+                documents=[{"url": "https://x/POS.pdf", "name": "POS.pdf", "label": "POS"}],
+            ),
+            "tok123",
+        )
+        self.assertIn("🏦 银行 CIMB Bank Berhad", text)
+        self.assertIn("🔨 拍卖官 Rajan Auctioneers Sdn Bhd", text)
+        self.assertIn("📍 场地 www.rajanauctioneers.com", text)
+        self.assertIn("👤 借款人 Tan Ah Kow", text)
+        self.assertIn("⚖️ 律师 Tan &amp; Partners", text)
+        self.assertIn("📝 2 storey terrace, vacant possession", text)
+        self.assertIn("📄 文件 1 份", text)
+        self.assertIn("dc:tok123", callbacks(markup))
+        self.assertNotIn("会员专享", text)
+
+    def test_gated_auction_info_and_documents(self):
+        text, markup = ui.detail_view(
+            self.detail(
+                auction_info={"auctioneer": None},
+                auction_info_gated=["Auctioneer", "Description"],
+                document_labels=["Other Document"],
+            ),
+            "tok123",
+        )
+        self.assertIn("🔒 银行、拍卖官、场地、借款人、律师、描述为会员专享", text)
+        self.assertIn("🔒 文件：Other Document（会员专享）", text)
+        self.assertNotIn("dc:tok123", callbacks(markup))
+
     def test_no_history(self):
         text, markup = ui.detail_view(self.detail(previous_auctions=[], photos=[]), "tok")
         self.assertIn("历史: 无", text)
