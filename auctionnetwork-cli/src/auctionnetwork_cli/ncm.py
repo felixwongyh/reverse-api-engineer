@@ -38,6 +38,7 @@ from __future__ import annotations
 
 import datetime as dt
 import html as html_lib
+import json
 import re
 import urllib.parse
 from typing import Iterator
@@ -234,12 +235,14 @@ class NcmClient:
         pages: int = 2,
         state: str | None = None,
         html: str | None = None,
+        with_detail: bool = False,
     ) -> list[dict]:
         """Their keyword filter is server-side, so probe it with address fragments."""
         if not address:
             return []
         if html is not None:
-            return [_crossref(item) for item in rank(parse_listing(html)["items"], address, limit)]
+            matches = [_crossref(item) for item in rank(parse_listing(html)["items"], address, limit)]
+            return self._with_details(matches) if with_detail else matches
         candidates: dict[str, dict] = {}
         for query in _queries(address):
             try:
@@ -250,7 +253,52 @@ class NcmClient:
                     raise
             if len(candidates) >= PAGE_SIZE * pages:
                 break
-        return [_crossref(item) for item in rank(candidates.values(), address, limit)]
+        matches = [_crossref(item) for item in rank(candidates.values(), address, limit)]
+        return self._with_details(matches) if with_detail else matches
+
+    def _with_details(self, matches: list[dict]) -> list[dict]:
+        for entry in matches:
+            try:
+                detail = self.detail(entry["url"])
+            except (HttpError, SiteBlocked):
+                continue
+            entry["detail"].update(
+                {
+                    key: detail.get(key)
+                    for key in (
+                        "deposit",
+                        "venue",
+                        "venue_address",
+                        "bedrooms",
+                        "bathrooms",
+                        "auction_date_label",
+                        "register_url",
+                        "posted",
+                        "gated",
+                    )
+                    if detail.get(key)
+                }
+            )
+        return matches
+
+    def detail(self, target: str, html: str | None = None) -> dict:
+        """One lot from `/property/<id>/<slug>`; card fields plus deposit, venue, gated parties."""
+        if html is None:
+            html = self._fetch_page(detail_url(target))
+        data = parse_detail(html)
+        data["url"] = data.get("url") or detail_url(target)
+        return data
+
+    def _fetch_page(self, url: str) -> str:
+        try:
+            page_html = self.http.get(url)
+        except HttpError as exc:
+            if "403" in str(exc):
+                raise SiteBlocked(_blocked_message()) from exc
+            raise
+        if any(marker in page_html for marker in BLOCK_MARKERS[:2]):
+            raise SiteBlocked(_blocked_message())
+        return page_html
 
     def _fetch(self, keyword: str | None, state: str | None, prop_type: int | None, page: int) -> str:
         if keyword:
@@ -268,6 +316,144 @@ class NcmClient:
         if any(marker in page_html for marker in BLOCK_MARKERS[:2]):
             raise SiteBlocked(_blocked_message())
         return page_html
+
+
+_LD_JSON = re.compile(r'<script type="application/ld\+json">(.*?)</script>', re.S)
+_LABEL_SPLIT = re.compile(r'<p class="text-\[#535353\]">\s*(.*?)\s*</p>', re.S)
+_LABEL_VALUE = re.compile(r'<p class="[^"]*font-semibold[^"]*text-\[#414141\][^"]*">\s*(.*?)\s*</p>', re.S)
+_LABEL_SUB = re.compile(r'<p class="text-sm text-\[#8a8a8a\]">\s*(.*?)\s*</p>', re.S)
+_RESERVE_HTML = re.compile(r'<span class="text-3xl[^"]*">\s*([^<]+?)\s*</span>', re.S)
+_SCHEDULE = re.compile(r'<p class="text-3xl font-bold leading-snug text-red-700">\s*(.*?)\s*</p>', re.S)
+_SCHEDULE_LINE = re.compile(r'<span class="font-semibold">(Date|Time|Venue):</span>\s*([^<]+)', re.S)
+_BADGE_TEXT = re.compile(r'<span class="property-badge">(.*?)</span>', re.S)
+_QUICK_FACTS = re.compile(r"<b>Quick Facts</b>(.*?)</div>", re.S)
+_REGTB = re.compile(r'href="(https?://[^"]*/reg-to-bid/\d+)"')
+
+
+def _ld(html: str, kind: str) -> dict:
+    for block in _LD_JSON.findall(html):
+        try:
+            data = json.loads(block)
+        except ValueError:
+            continue
+        if data.get("@type") == kind:
+            return data
+    return {}
+
+
+def _labels(html: str) -> dict[str, dict]:
+    """Every `label / value` pair on the detail page, keyed by label.
+
+    Splitting on the label marker (instead of scanning with a window) keeps a label
+    whose value is far away - `Reserve Price` sits a whole instalment widget above
+    the next label - from being swallowed by its neighbour.
+    """
+    parts = _LABEL_SPLIT.split(html)
+    pairs: dict[str, dict] = {}
+    for label, chunk in zip(parts[1::2], parts[2::2]):
+        name = _text(label) or ""
+        entry: dict = {}
+        if "Login to view" in chunk:
+            entry["gated"] = True
+        else:
+            value = _LABEL_VALUE.search(chunk) or _RESERVE_HTML.search(chunk)
+            if value:
+                entry["value"] = _text(value.group(1))
+            sub = _LABEL_SUB.search(chunk)
+            if sub:
+                entry["sub"] = _text(sub.group(1))
+        if entry:
+            pairs.setdefault(name, entry)
+    return pairs
+
+
+def parse_detail(html: str, now: dt.datetime | None = None) -> dict:
+    """`/property/<id>/<slug>`: reserve, deposit, auction date, venue, gated parties.
+
+    The card fields are repeated here, so this returns the same key names where they
+    overlap. `plaintiff` / `defendant` come back as None with `gated` naming them:
+    the site only shows them to signed-in members and we do not touch that.
+    """
+    listing = _ld(html, "RealEstateListing")
+    entity = listing.get("mainEntity") or {}
+    event = listing.get("event") or {}
+    offer = listing.get("offers") or {}
+    labels = _labels(html)
+
+    url = listing.get("url") or ""
+    property_id = _PROPERTY_ID.search(url)
+    badges = [_text(_BADGE_TEXT.sub(lambda m: re.sub(r"<[^>]+>", " ", m.group(1)), m.group(0))) for m in _BADGE_TEXT.finditer(html)]
+    badges = [badge for badge in badges if badge]
+    schedule = dict(_SCHEDULE_LINE.findall(html))
+    quick_facts = {}
+    facts = _QUICK_FACTS.search(html)
+    if facts:
+        for line in re.split(r"<br\s*/?>", facts.group(1)):
+            part = _text(line)
+            if part and ":" in part:
+                key, value = part.split(":", 1)
+                quick_facts[key.strip()] = value.strip()
+
+    start = event.get("startDate") or ""
+    date_part, time_part = (start.split("T") + ["", ""])[:2] if start else ("", "")
+    venue = event.get("location") or {}
+    area = entity.get("floorSize") or {}
+    rooms = [badge for badge in badges if re.fullmatch(r"\d+\+?\d*", badge)]
+    bedrooms = rooms[0] if rooms else None
+    bathrooms = rooms[1] if len(rooms) > 1 else None
+
+    gated = sorted(name for name, entry in labels.items() if entry.get("gated"))
+    address = (entity.get("address") or {}).get("streetAddress") or labels.get("Address", {}).get("value")
+    psf = None
+    reserve_chunk = labels.get("Reserve Price", {}).get("value")
+    psf_match = re.search(r"RM\s?([\d,.]+)\s*psf", html)
+    if psf_match:
+        psf = psf_match.group(1)
+
+    return {
+        "id": property_id.group(1) if property_id else None,
+        "slug": property_id.group(2) if property_id else None,
+        "url": url or None,
+        "name": listing.get("name"),
+        "title": _text(entity.get("description")) or listing.get("description"),
+        "address": address,
+        "reserve_price": offer.get("price") or money(reserve_chunk) or _reserve_fallback(html),
+        "psf_price": f"RM{psf} psf" if psf else None,
+        "deposit": labels.get("Deposit", {}).get("value"),
+        "tenure": next((badge for badge in badges if badge.lower() in ("freehold", "leasehold")), None),
+        "bedrooms": bedrooms,
+        "bathrooms": bathrooms,
+        "area": area.get("value"),
+        "area_unit": "sq.ft" if area.get("unitCode") == "FTK" else None,
+        "area_kind": "Built Up" if labels.get("Built Up") else None,
+        "auction_date": date_part or None,
+        "auction_time": time_part[:5] or parse_time(schedule.get("Time")),
+        "auction_date_label": _text(schedule.get("Date")) or labels.get("Auction Date & Time", {}).get("value"),
+        "auction_label": _text(_SCHEDULE.search(html).group(1)) if _SCHEDULE.search(html) else None,
+        "venue": _text(venue.get("name")) or labels.get("Auction Venue", {}).get("value"),
+        "venue_address": _text(venue.get("address")) or labels.get("Auction Venue", {}).get("sub"),
+        "plaintiff": None if "Plaintiff / Assignee" in gated else labels.get("Plaintiff / Assignee", {}).get("value"),
+        "defendant": None if "Defendant / Assignor" in gated else labels.get("Defendant / Assignor", {}).get("value"),
+        "gated": gated,
+        "pos_request": "pos-request" in html,
+        "register_url": (_REGTB.search(html).group(1) if _REGTB.search(html) else None),
+        "posted": listing.get("datePosted"),
+        "quick_facts": quick_facts,
+        "has_document": "pos-request" in html,
+    }
+
+
+def _reserve_fallback(html: str) -> float | None:
+    match = _RESERVE_HTML.search(html)
+    return money(match.group(1)) if match else None
+
+
+def detail_url(target: str) -> str:
+    """Accept a full URL, `<id>/<slug>` or a bare id."""
+    target = (target or "").strip()
+    if target.startswith("http"):
+        return target
+    return f"{BASE}{LIST_PATH}/{target.lstrip('/')}"
 
 
 def _blocked_message() -> str:

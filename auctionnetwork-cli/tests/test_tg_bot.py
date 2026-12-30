@@ -869,7 +869,7 @@ class BotTest(unittest.TestCase):
         from auctionnetwork_cli.ncm import SiteBlocked
 
         class FakeNcm:
-            def find(self, address, limit=3):
+            def find(self, address, limit=3, **kwargs):
                 if error:
                     raise SiteBlocked(error)
                 return matches or []
@@ -894,6 +894,11 @@ class BotTest(unittest.TestCase):
                 "area_kind": "Built Up",
                 "previous_price": 190000.0,
                 "has_document": True,
+                "venue": "Hulu Langat Land Office",
+                "deposit": "10% of Reserve Price",
+                "bedrooms": "3+1",
+                "bathrooms": "2",
+                "gated": ["Plaintiff / Assignee"],
             },
         }
 
@@ -907,6 +912,16 @@ class BotTest(unittest.TestCase):
         self.assertIn("匹配度 0.97", text)
         urls = url_data(self.api.messages[-1]["markup"])
         self.assertIn("https://www.ngchanmau.com/property/134267/Pangsapuri-Laguna-Biru", urls)
+
+    def test_ncm_view_uses_the_detail_page_fields(self):
+        self.install_ncm([self.ncm_match()])
+        self.message("/ncm demo-property-0")
+        text = self.api.messages[-1]["text"]
+        self.assertIn("3+1 房/2 卫", text)
+        self.assertIn("Hulu Langat Land Office", text)
+        self.assertIn("定金 10% of Reserve Price", text)
+        self.assertIn("🔒", text)
+        self.assertIn("申请表单", text)
 
     def test_ncm_button_is_on_the_detail_page(self):
         markup = ui.detail_markup(self.bot.detail_for("demo-property-0"), "tok")

@@ -12,8 +12,10 @@ from auctionnetwork_cli.ncm import (
     NcmClient,
     SiteBlocked,
     _queries,
+    detail_url,
     parse_card,
     parse_date,
+    parse_detail,
     parse_listing,
     parse_time,
     search_url,
@@ -30,6 +32,10 @@ def fixture(name: str) -> str:
 
 def listing() -> str:
     return fixture("ncm-listing.html")
+
+
+def detail() -> str:
+    return fixture("ncm-detail.html")
 
 
 class FakeHttp:
@@ -277,6 +283,168 @@ class CliTest(unittest.TestCase):
         code, _out, err = self.run_cli(["ncm"], self.client())
         self.assertEqual(code, 2)
         self.assertIn("usage: auction ncm", err)
+
+
+class ParseDetailTest(unittest.TestCase):
+    def setUp(self):
+        self.detail = parse_detail(detail())
+
+    def test_json_ld_carries_the_core_fields(self):
+        self.assertEqual(self.detail["id"], "155336")
+        self.assertEqual(self.detail["slug"], "Suria-Residence-Cheras-Selangor")
+        self.assertEqual(self.detail["name"], "Suria Residence, Cheras, Selangor")
+        self.assertEqual(self.detail["title"], "Apartment")
+        self.assertEqual(
+            self.detail["address"],
+            "Suria Residence, Jalan Residence, Bandar Mahkota Cheras, 43200 Cheras, Selangor",
+        )
+        self.assertEqual(self.detail["reserve_price"], 261000.0)
+        self.assertEqual(self.detail["auction_date"], "2026-12-31")
+        self.assertEqual(self.detail["auction_time"], "09:30")
+        self.assertEqual(self.detail["posted"], "2026-12-04T10:43:56+08:00")
+
+    def test_label_grid_adds_deposit_and_venue(self):
+        self.assertEqual(self.detail["deposit"], "10% of Reserve Price")
+        self.assertEqual(self.detail["venue"], "Hulu Langat Land Office")
+        self.assertIn("Bangunan Sultan Hisamuddin Alam Shah", self.detail["venue_address"])
+        self.assertEqual(self.detail["auction_date_label"], "31st December 2026, Thursday")
+        self.assertEqual(self.detail["auction_label"], "tomorrow at 9:30 AM")
+
+    def test_badges(self):
+        self.assertEqual(self.detail["bedrooms"], "3+1")
+        self.assertEqual(self.detail["bathrooms"], "2")
+        self.assertEqual(self.detail["tenure"], "Freehold")
+        self.assertEqual(self.detail["psf_price"], "RM247 psf")
+        self.assertEqual(self.detail["area"], 1055)
+        self.assertEqual(self.detail["area_unit"], "sq.ft")
+        self.assertEqual(self.detail["area_kind"], "Built Up")
+
+    def test_login_only_parties_stay_empty(self):
+        self.assertIsNone(self.detail["plaintiff"])
+        self.assertIsNone(self.detail["defendant"])
+        self.assertEqual(self.detail["gated"], ["Defendant / Assignor", "Plaintiff / Assignee"])
+
+    def test_pos_is_a_request_form_not_a_file(self):
+        self.assertTrue(self.detail["pos_request"])
+        self.assertIsNone(self.detail.get("pos_url"))
+
+    def test_quick_facts_and_register_link(self):
+        self.assertEqual(self.detail["quick_facts"]["Developer"], "Cheras Hong Soon Development Sdn. Bhd.")
+        self.assertEqual(self.detail["quick_facts"]["Total Units"], "144")
+        self.assertEqual(self.detail["register_url"], f"{BASE}/reg-to-bid/155336")
+
+    def test_empty_page_degrades_quietly(self):
+        empty = parse_detail("<html><body>nothing</body></html>")
+        self.assertIsNone(empty["reserve_price"])
+        self.assertIsNone(empty["auction_date"])
+        self.assertEqual(empty["gated"], [])
+        self.assertFalse(empty["pos_request"])
+
+    def test_detail_url(self):
+        self.assertEqual(
+            detail_url("155336/Suria-Residence-Cheras-Selangor"),
+            f"{BASE}/property/155336/Suria-Residence-Cheras-Selangor",
+        )
+        self.assertEqual(detail_url("155336"), f"{BASE}/property/155336")
+        self.assertEqual(detail_url(f"{BASE}/property/1/x"), f"{BASE}/property/1/x")
+
+
+class DetailClientTest(unittest.TestCase):
+    def test_detail_fetches_the_property_page(self):
+        http = FakeHttp(page=detail())
+        data = NcmClient(http=http).detail("155336/Suria-Residence-Cheras-Selangor")
+        self.assertEqual(http.calls[0][0], f"{BASE}/property/155336/Suria-Residence-Cheras-Selangor")
+        self.assertEqual(data["reserve_price"], 261000.0)
+
+    def test_detail_blocked_becomes_site_blocked(self):
+        http = FakeHttp(error=HttpError("HTTP 403 for x"))
+        with self.assertRaises(SiteBlocked):
+            NcmClient(http=http).detail("155336")
+
+    def test_find_can_attach_details(self):
+        class TwoPages:
+            def __init__(self):
+                self.calls = []
+
+            def get(self, url, params=None):
+                self.calls.append(url)
+                return detail() if "/property/1" in url and "/search" not in url else listing()
+
+        client = NcmClient(http=TwoPages())
+        matches = client.find(
+            "Pangsapuri Laguna Biru, Jalan Tasik Biru 17, Kundang, 48050 Rawang",
+            with_detail=True,
+        )
+        self.assertEqual(matches[0]["detail"]["venue"], "Hulu Langat Land Office")
+        self.assertEqual(matches[0]["detail"]["deposit"], "10% of Reserve Price")
+
+    def test_detail_failure_keeps_the_card_match(self):
+        class DetailFails:
+            def get(self, url, params=None):
+                if "/search" in url or url.rstrip("/").endswith("/property"):
+                    return listing()
+                raise HttpError("HTTP 500 for detail")
+
+        client = NcmClient(http=DetailFails())
+        matches = client.find(
+            "Pangsapuri Laguna Biru, Jalan Tasik Biru 17, Kundang, 48050 Rawang",
+            with_detail=True,
+        )
+        self.assertEqual(matches[0]["ref"], "NCM-134267")
+        self.assertNotIn("venue", matches[0]["detail"])
+
+
+class CliDetailTest(unittest.TestCase):
+    def run_cli(self, argv, client):
+        out, err = io.StringIO(), io.StringIO()
+        original = cli.make_ncm
+        cli.make_ncm = lambda args: client
+        try:
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                code = cli.main(argv)
+        finally:
+            cli.make_ncm = original
+        return code, out.getvalue(), err.getvalue()
+
+    def client(self):
+        return NcmClient(http=FakeHttp(page=detail()))
+
+    def test_show_prints_the_lot(self):
+        code, out, _err = self.run_cli(
+            ["ncm", "show", "155336/Suria-Residence-Cheras-Selangor", "--html", str(FIXTURES / "ncm-detail.html")],
+            self.client(),
+        )
+        self.assertEqual(code, 0)
+        self.assertIn("Suria Residence, Cheras, Selangor", out)
+        self.assertIn("2026-12-31 09:30", out)
+        self.assertIn("RM 261,000", out)
+        self.assertIn("10% of Reserve Price", out)
+        self.assertIn("Hulu Langat Land Office", out)
+        self.assertIn("🔒", out)
+        self.assertIn("Cheras Hong Soon Development", out)
+
+    def test_show_json(self):
+        code, out, _err = self.run_cli(
+            ["ncm", "show", "155336", "--html", str(FIXTURES / "ncm-detail.html"), "--json"],
+            self.client(),
+        )
+        self.assertEqual(code, 0)
+        payload = json.loads(out)
+        self.assertEqual(payload["id"], "155336")
+        self.assertEqual(payload["reserve_price"], 261000.0)
+
+    def test_usage_mentions_show(self):
+        code, _out, err = self.run_cli(["ncm"], self.client())
+        self.assertEqual(code, 2)
+        self.assertIn("list,show,find", err)
+
+
+class ParseDetailFixtureTest(unittest.TestCase):
+    def test_detail_fixture_is_the_saved_page(self):
+        html = detail()
+        self.assertIn("Suria-Residence-Cheras-Selangor", html)
+        self.assertIn("RealEstateListing", html)
+        self.assertIn("pos-request", html)
 
 
 if __name__ == "__main__":

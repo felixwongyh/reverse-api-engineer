@@ -335,6 +335,8 @@ auction ncm list                        # 第 1 页 12 条
 auction ncm list --keyword Puchong      # 他们服务端的关键词过滤
 auction ncm list --page 5 --max-price 300000
 auction ncm find 227984                 # 拿 AN 的地址当关键词，按整段地址打分
+auction ncm show 155336/Suria-Residence-Cheras-Selangor   # 单套：定金 / 场地 / 房卫 / 项目资料
+auction ncm find 227984 --detail        # 命中后打开他们的详情页
 auction ncm list --html saved.html      # 被 WAF 挡住时：解析浏览器里存下来的页面
 ```
 

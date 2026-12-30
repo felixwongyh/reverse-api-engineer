@@ -450,8 +450,17 @@ def ncm_view(detail: dict, matches: list[dict], back: list[dict] | None = None) 
             price += f"（原 RM {was:,.0f}，降 {100 - reserve / was * 100:.0f}%）"
         lines.append(f"<b>{esc(entry.get('ref') or '—')}</b> · {esc(truncate(extra.get('property_type') or '—', 40))} · {price}")
         when = " ".join(part for part in (entry.get("auction_date"), entry.get("auction_time")) if part)
+        rooms = "/".join(
+            part
+            for part in (
+                extra.get("bedrooms") and f"{extra['bedrooms']} 房",
+                extra.get("bathrooms") and f"{extra['bathrooms']} 卫",
+            )
+            if part
+        )
         facts = [
             when or entry.get("auction_label"),
+            rooms,
             extra.get("area"),
             extra.get("psf_price"),
             extra.get("tenure"),
@@ -459,8 +468,16 @@ def ncm_view(detail: dict, matches: list[dict], back: list[dict] | None = None) 
         fact_line = " · ".join(esc(fact) for fact in facts if fact)
         if fact_line:
             lines.append(f"🗓 {fact_line}")
+        for label, value in (
+            ("📍", extra.get("venue")),
+            ("💰", extra.get("deposit") and f"定金 {extra['deposit']}"),
+        ):
+            if value:
+                lines.append(f"{label} {esc(truncate(value, 70))}")
         if extra.get("has_document"):
-            lines.append("📄 有 POS（Auc Doc）")
+            lines.append("📄 有 POS（Auc Doc）· 原件走他们的申请表单")
+        if extra.get("gated"):
+            lines.append(f"🔒 {esc(', '.join(extra['gated']))} 需登录他们网站，本工具不代取")
         matched = entry.get("address") or ""
         lines.append(f"匹配度 {entry.get('score', 0):.2f} · {esc(truncate(matched, 90))}")
         lines.append("")

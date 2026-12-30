@@ -568,12 +568,21 @@ def build_parser() -> argparse.ArgumentParser:
     ncm_list.add_argument("--delay", type=float, default=1.0)
     ncm_list.add_argument("--timeout", type=float, default=40.0)
 
+    ncm_show = ncm_sub.add_parser("show", help="one lot from their detail page (reserve, deposit, venue, gated parties)")
+    ncm_show.add_argument("target", help="property URL, or <id>/<slug>, or the numeric id")
+    ncm_show.add_argument("--html", help="parse a detail page saved from a browser instead of fetching")
+    ncm_show.add_argument("--json", action="store_true")
+    ncm_show.add_argument("--delay", type=float, default=1.0)
+    ncm_show.add_argument("--timeout", type=float, default=40.0)
+    ncm_show.add_argument("--cookie", default=os.environ.get("AUCTIONNETWORK_COOKIE"))
+
     ncm_find = ncm_sub.add_parser("find", help="their listing checked against one AuctionNetwork lot")
     ncm_find.add_argument("target", help="property URL, slug or numeric property id")
     ncm_find.add_argument("--limit", type=int, default=3)
     ncm_find.add_argument("--pages", type=int, default=2, help="keyword-result pages to read per probe")
     ncm_find.add_argument("--state", help="state name as their dropdown spells it")
     ncm_find.add_argument("--html", help="rank the cards in a saved page instead of fetching")
+    ncm_find.add_argument("--detail", action="store_true", help="also open each match's detail page")
     ncm_find.add_argument("--json", action="store_true")
     ncm_find.add_argument("--delay", type=float, default=1.0)
     ncm_find.add_argument("--timeout", type=float, default=40.0)
@@ -1568,6 +1577,52 @@ def _ncm_rows(items: list[dict]) -> list[dict]:
     return rows
 
 
+def cmd_ncm_show(args: argparse.Namespace) -> int:
+    saved = Path(args.html).read_text(encoding="utf-8") if args.html else None
+    detail = make_ncm(args).detail(args.target, html=saved)
+    if args.json:
+        print(json.dumps(detail, indent=2, ensure_ascii=False))
+        return 0
+    print(f"{detail.get('name') or detail.get('address') or '-'}  ({detail.get('title') or '-'})")
+    print(detail.get("address") or "-")
+    rooms = " / ".join(
+        part for part in (detail.get("bedrooms") and f"{detail['bedrooms']} 房", detail.get("bathrooms") and f"{detail['bathrooms']} 卫") if part
+    )
+    area = f"{detail['area']:,.0f} {detail['area_unit'] or ''}".strip() if detail.get("area") else None
+    facts = " · ".join(part for part in (rooms, area, detail.get("tenure"), detail.get("psf_price")) if part)
+    if facts:
+        print(facts)
+    when = " ".join(part for part in (detail.get("auction_date"), detail.get("auction_time")) if part)
+    print(f"拍卖 {when or detail.get('auction_date_label') or '-'}" + (f"（{detail['auction_label']}）" if detail.get("auction_label") else ""))
+    if detail.get("reserve_price"):
+        line = f"储备价 RM {money(detail['reserve_price'])}"
+        if detail.get("psf_price"):
+            line += f"（{detail['psf_price']}）"
+        print(line)
+    if detail.get("deposit"):
+        print(f"定金 {detail['deposit']}")
+    if detail.get("venue"):
+        print(f"场地 {detail['venue']}")
+    if detail.get("venue_address"):
+        print(f"     {detail['venue_address']}")
+    for label, key in (("银行/原告", "plaintiff"), ("借款人/被告", "defendant")):
+        if detail.get(key):
+            print(f"{label} {detail[key]}")
+    if detail.get("gated"):
+        print(f"🔒 {', '.join(detail['gated'])} 需登录他们网站才能看，本工具不代取")
+    if detail.get("pos_request"):
+        print("📄 POS 走他们的申请表单（不公开下载），要原件请在他们页面上操作")
+    if detail.get("register_url"):
+        print(f"登记参拍 {detail['register_url']}")
+    facts_block = detail.get("quick_facts") or {}
+    if facts_block:
+        print("\n项目资料")
+        for key, value in facts_block.items():
+            print(f"  {key}: {value}")
+    print(f"\n{detail.get('url') or ''}")
+    return 0
+
+
 def cmd_ncm_find(args: argparse.Namespace) -> int:
     property_detail = make_client(args).detail(args.target)
     saved = Path(args.html).read_text(encoding="utf-8") if args.html else None
@@ -1577,6 +1632,7 @@ def cmd_ncm_find(args: argparse.Namespace) -> int:
         pages=args.pages,
         state=args.state,
         html=saved,
+        with_detail=getattr(args, "detail", False),
     )
     if args.json:
         print(json.dumps({"property": property_detail, "matches": matches}, indent=2, ensure_ascii=False))
@@ -1600,6 +1656,12 @@ def cmd_ncm_find(args: argparse.Namespace) -> int:
         if extra.get("area"):
             print(f"         面积 {extra.get('area')} ({extra.get('area_kind')}) · {extra.get('psf_price') or '-'} · {extra.get('tenure') or '-'}")
         print(f"         拍卖 {entry.get('auction_label') or '-'}" + (" · 有 POS（Auc Doc）" if extra.get("has_document") else ""))
+        if extra.get("venue"):
+            print(f"         场地 {extra['venue']}")
+        if extra.get("deposit"):
+            print(f"         定金 {extra['deposit']}")
+        if extra.get("gated"):
+            print(f"         🔒 {', '.join(extra['gated'])} 需登录他们网站，本工具不代取")
         print(f"         {entry.get('url')}")
     print("\n卡片级数据（储备价 / 降价 / POS 标记 / 面积），详情与 POS 原件在他们自己的详情页上。")
     return 0
@@ -1609,8 +1671,10 @@ def cmd_ncm(args: argparse.Namespace) -> int:
     sub = getattr(args, "ncm_command", None)
     if sub == "find":
         return cmd_ncm_find(args)
+    if sub == "show":
+        return cmd_ncm_show(args)
     if sub != "list":
-        print("usage: auction ncm {list,find} ...", file=sys.stderr)
+        print("usage: auction ncm {list,show,find} ...", file=sys.stderr)
         return 2
     saved = Path(args.html).read_text(encoding="utf-8") if args.html else None
     data = make_ncm(args).listing(

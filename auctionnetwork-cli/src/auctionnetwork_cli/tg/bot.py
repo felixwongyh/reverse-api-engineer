@@ -608,7 +608,7 @@ class AuctionNetworkBot:
             self.render(chat_id, message_id, f"⚠️ 获取详情失败: {ui.esc(exc)}", None)
             return
         try:
-            matches = self.ncm.find(detail.get("address"), limit=3)
+            matches = self.ncm.find(detail.get("address"), limit=3, with_detail=True)
         except SiteBlocked as exc:
             self.render(chat_id, message_id, f"🚧 {ui.esc(exc)}", None)
             return
