@@ -132,11 +132,15 @@ class ClientTest(unittest.TestCase):
         with self.assertRaises(Exception):
             ArenaClient(http=FakeHttp()).property("encorp")
 
-    def test_pos_pdf_reencodes_spaces(self):
-        resolved = ArenaClient(http=FakeHttp()).pos_pdf("100807")
-        self.assertIn("%20", resolved["url"])
-        self.assertNotIn(" ", resolved["url"])
-        self.assertIn("lotid=100807", resolved["url"])
+    def test_pos_link_does_not_fetch_pos_paths(self):
+        http = FakeHttp()
+        link = ArenaClient(http=http).pos_link("100807")
+        self.assertIn("%28M%29", link["url"])
+        self.assertNotIn(" ", link["url"])
+        self.assertIn("lotid=100807", link["url"])
+        self.assertEqual(link["page"], "https://arenaauctioneers.com/pos/100807")
+        # only the allowed detail page was touched
+        self.assertEqual([url for url, _params in http.calls], [DETAIL_URL])
 
     def test_download_pos(self):
         import tempfile
@@ -195,11 +199,18 @@ class CliTest(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as directory:
             code, out, _err = self.run_cli(
-                ["arena", "pos", "100807", "-o", directory], ArenaClient(http=FakeHttp())
+                ["arena", "pos", "100807", "--download", "-o", directory], ArenaClient(http=FakeHttp())
             )
             self.assertEqual(code, 0)
             self.assertIn("arena-100807-pos.pdf", out)
             self.assertTrue((Path(directory) / "arena-100807-pos.pdf").exists())
+
+    def test_pos_prints_link_by_default(self):
+        code, out, _err = self.run_cli(["arena", "pos", "100807"], ArenaClient(http=FakeHttp()))
+        self.assertEqual(code, 0)
+        self.assertIn("/pos-pdf?", out)
+        self.assertIn("lotid=100807", out)
+        self.assertIn("--download", out)
 
     def test_no_subcommand(self):
         with contextlib.redirect_stderr(io.StringIO()):

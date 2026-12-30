@@ -338,9 +338,16 @@ def build_parser() -> argparse.ArgumentParser:
     arena_show.add_argument("--delay", type=float, default=0.5)
     arena_show.add_argument("--timeout", type=float, default=40.0)
 
-    arena_pos = arena_sub.add_parser("pos", help="download the public (watermarked) POS PDF")
+    arena_pos = arena_sub.add_parser(
+        "pos", help="print the public POS PDF link (add --download to fetch it yourself)"
+    )
     arena_pos.add_argument("target", help="lot id like 100807 or a property URL")
-    arena_pos.add_argument("-o", "--out", default=".", help="directory to save into")
+    arena_pos.add_argument(
+        "--download",
+        action="store_true",
+        help="also fetch the PDF (their robots.txt whitelist does not cover /pos-pdf)",
+    )
+    arena_pos.add_argument("-o", "--out", default=".", help="directory to save into with --download")
     arena_pos.add_argument("--force", action="store_true", help="overwrite an existing file")
     arena_pos.add_argument("--json", action="store_true")
     arena_pos.add_argument("--delay", type=float, default=0.5)
@@ -888,6 +895,21 @@ def cmd_arena(args: argparse.Namespace) -> int:
             print(json.dumps(detail, indent=2, ensure_ascii=False))
         else:
             print_arena(detail)
+        return 0
+    if not args.download:
+        try:
+            link = client.pos_link(args.target)
+        except (NotFound, HttpError, OSError) as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 1
+        if args.json:
+            print(json.dumps(link, indent=2, ensure_ascii=False))
+        else:
+            print(f"Arena {link['ref']} · {link['bank'] or '-'}")
+            print(f"  POS PDF   {link['url']}")
+            print(f"  POS 页面  {link['page']}")
+            print("  （Arena 的 robots.txt 白名单没有 /pos-pdf，默认只给链接，点开由浏览器下载；")
+            print("    确实要脚本抓取就加 --download。）")
         return 0
     try:
         saved = client.download_pos(args.target, directory=args.out, force=args.force)

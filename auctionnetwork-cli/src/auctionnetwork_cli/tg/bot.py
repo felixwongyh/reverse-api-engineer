@@ -22,7 +22,7 @@ from ..client import (
 from ..ehsan import EhsanClient
 from ..http import HttpClient, HttpError
 from ..rajan import RajanClient, pos_filename as rajan_pos_filename
-from ..arena import ArenaClient, document_filename as arena_filename
+from ..arena import ArenaClient
 from ..leong import LeongClient
 from ..vision import VisionClient, document_filename as vision_document_filename
 from . import ui
@@ -496,20 +496,6 @@ class AuctionNetworkBot:
         body, markup = ui.arena_view(detail, matches, back)
         self.render(chat_id, message_id, body, markup)
 
-    def send_arena_pos(self, chat_id: Any, ref: str, callback_id: str | None = None) -> None:
-        try:
-            detail = self.arena.property(ref)
-            resolved = self.arena.pos_pdf(detail)
-            data = self.arena.http.get_bytes(resolved["url"])
-        except (HttpError, NotFound, KeyError, TypeError) as exc:
-            self._notify(chat_id, callback_id, f"获取 POS 失败: {exc}")
-            return
-        caption = f"📄 Arena {ref} · {ui.esc(ui.truncate(detail.get('address'), 160))}"
-        try:
-            self.api.send_document(chat_id, arena_filename(ref), data, caption=caption)
-        except TelegramError as exc:
-            self._notify(chat_id, callback_id, f"发送文件失败: {exc}")
-
     def show_leong(self, chat_id: Any, slug: str, message_id: int | None = None) -> None:
         try:
             detail = self.detail_for(slug)
@@ -616,8 +602,6 @@ class AuctionNetworkBot:
             self.send_rajan_pos(chat_id, parts[1], cq_id)
         elif head == "vp" and len(parts) == 2:
             self.send_vision_pos(chat_id, parts[1], cq_id)
-        elif head == "ap" and len(parts) == 2:
-            self.send_arena_pos(chat_id, parts[1], cq_id)
         elif head == "ff" and len(parts) == 2:
             self.send_flyer(chat_id, parts[1], cq_id)
         elif head == "fp" and len(parts) == 3:

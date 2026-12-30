@@ -9,8 +9,13 @@ Arena publishes more than the other auctioneers we cover:
   `/pos-pdf?bank=<bank>&lotid=<id>&type=none&watermark=true`, which returns the
   POS PDF to anyone, watermarked - that PDF names the borrower and the NRIC
 
-robots.txt is `Allow: /` for generic agents with `Content-Signal:
-search=yes,ai-train=no,use=reference`; we read pages for reference only.
+robots.txt, read literally for a generic agent (RFC 9309 merges the two `*`
+groups, longest match wins, ties go to allow): `Allow: /` plus a whitelist
+(`/properties`, `/property/`, `/listing`, state pages, `/media/property/`, ...)
+and `Disallow: /bid-register-lot`. Their evident intent is that whitelist, and
+`/pos/<id>` + `/pos-pdf` are outside it, so `pos_link()` only builds the URL and
+`download_pos()` has to be asked for explicitly. Reading is for reference, not
+for training (`Content-Signal: ai-train=no, use=reference`).
 """
 
 from __future__ import annotations
@@ -41,7 +46,6 @@ _SPACE = re.compile(r"[\s\xa0]+")
 _CARD = re.compile(r'<a href="/property/(\d+)" class="prc-card-link">')
 _MONEY = re.compile(r"([\d][\d,]*(?:\.\d+)?)")
 _DATE = re.compile(r"(\d{1,2})\s+([A-Za-z]{3})[a-z]*\s+(\d{4})(?:,\s*(\d{1,2}:\d{2}\s*[AP]M))?", re.I)
-_REDIRECT = re.compile(r"window\.location\.href\s*=\s*'([^']+)'")
 
 
 def text(fragment: str | None) -> str:
@@ -209,25 +213,26 @@ class ArenaClient:
             raise NotFound(f"cannot read an Arena lot id from {target!r}")
         return parse_detail(self.http.get(f"{BASE}/property/{ref}"), ref)
 
-    def pos_pdf(self, target: str | dict) -> dict:
-        """Resolve the POS PDF URL the way their /pos/<id> page does."""
+    def pos_link(self, target: str | dict) -> dict:
+        """Build the POS PDF URL without fetching it.
+
+        Their `/pos/<id>` page builds the same URL client-side; we skip that hop
+        because `/pos/` sits outside the robots.txt whitelist.
+        """
         detail = target if isinstance(target, dict) else self.property(target)
         ref = detail.get("ref")
         bank = detail.get("bank") or ""
-        try:
-            page = self.http.get(pos_page_url(str(ref)))
-        except Exception:
-            page = ""
-        match = _REDIRECT.search(page)
-        url = html_lib.unescape(match.group(1)) if match else pos_pdf_url(bank, str(ref))
-        # their JS hands over a URL with raw spaces in the bank name
-        url = urllib.parse.quote(url, safe=":/?&=%")
-        return {"ref": ref, "bank": bank, "url": url}
+        return {
+            "ref": ref,
+            "bank": bank,
+            "url": pos_pdf_url(bank, str(ref)),
+            "page": pos_page_url(str(ref)),
+        }
 
     def download_pos(self, target: str | dict, directory: str = ".", force: bool = False) -> dict:
         from pathlib import Path
 
-        resolved = self.pos_pdf(target)
+        resolved = self.pos_link(target)
         path = Path(directory) / document_filename(str(resolved["ref"]))
         created = False
         if force or not (path.exists() and path.stat().st_size > 0):
