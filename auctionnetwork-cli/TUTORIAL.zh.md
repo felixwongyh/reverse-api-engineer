@@ -179,6 +179,9 @@ bot 是把 `https://www.auctionnetwork.com.my/storage/...` 的 URL 交给 Telegr
 **为什么详情里没有银行、拍卖官、地点？**
 `Full Auction Info` 整块在匿名页面上只渲染「Upgrade membership to view」，bot 会把它显示成 `🔒 银行、拍卖官、场地、借款人、律师、描述为会员专享`。拍卖会（`/fairs`）里的场地/拍卖官/银行是公开的，可以用那个对照。
 
+**不用会员，能不能从别处补出银行/拍卖官？**
+能补一部分：`auction fair-for 227984` 会去拍卖会页面反查这套房产属于哪场，然后给出该场的拍卖官、银行、场地。拍卖会页面每场只列十来套，命中率有限，没命中会直接说 `not listed in any indexed fair`。
+
 **我有会员账号，bot 能看全吗？**
 CLI 侧可以：`export AUCTIONNETWORK_COOKIE='laravel_session=...'` 后用 `auction show` / `auction docs`，解析器会读出 `dd` 里的真实值和 `/storage/...` 文件链接。bot 也会读 `AUCTIONNETWORK_COOKIE`，配上后点 `📄 文件` 就能收到 POS。
 

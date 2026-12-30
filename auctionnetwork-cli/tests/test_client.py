@@ -346,6 +346,17 @@ class ClientTest(unittest.TestCase):
         days = client.calendar()
         self.assertEqual(days[0]["date"], "2027-01-04")
 
+    def test_fair_index_maps_properties_and_is_cached(self):
+        client, http = self.make()
+        index = client.fair_index(months=["2027-01"])
+        entry = index["tropez-residence-jalan-persiaran-danga-perdana-80200-johor-bahru-johor-4"]
+        self.assertTrue(entry["fair"])
+        self.assertEqual(entry["auctioneer"], "Vision Skybidz Auction Centre Sdn Bhd 07-2763383")
+        self.assertIn("Hong Leong Bank", entry["bank"])
+        calls = len(http.calls)
+        self.assertEqual(client.fair_index(), index)
+        self.assertEqual(len(http.calls), calls)
+
     def test_fair(self):
         client, _http = self.make()
         fair = client.fair("f261223visionhlb1030am")

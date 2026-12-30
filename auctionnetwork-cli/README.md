@@ -152,6 +152,27 @@ DATE        RESERVE (RM)  CATEGORY                  ADDRESS
 2027-01-04  430,000       Apartment/ Condo/ SOHO    Tropez Residence, Jalan Persiaran Danga Perdana, ...
 ```
 
+### 反查：这套房产属于哪场拍卖会？（`fair-for`）
+
+```bash
+auction fair-for 227984                     # 用缓存的索引（默认扫「近期」那一页拍卖会）
+auction fair-for 227984 --month 2027-01     # 指定月份重扫
+auction fair-for 227984 --refresh --json    # 强制重建索引
+```
+
+```
+270120 - EAAMB  (270120-eaamb)
+
+  When         2027-01-20
+  Auctioneer   Ehsan Auctioneers Sdn. Bhd. 03-21616649/016-2161047
+  Bank         Ambank (M) Berhad - AMB
+  Venue        Via Online Bidding at www.ehsanauctioneers.com
+```
+
+房产详情页并没有「本场拍卖会」链接，所以索引是走拍卖会页面反查：`/auction-fairs` 列表 → 每场详情 → 它列的房产。索引存在 `~/.cache/auctionnetwork-cli/fair-index.json`，TTL 一天，所以第一次会慢（每场一个请求，约 25 秒）。
+
+**覆盖有限**：拍卖会页面每场只列十来套房产（近期 36 场约 390 套），很多房产（尤其是没排拍卖会的银行个案）根本不在任何拍卖会页面里，这时 `fair-for` 会返回 `not listed in any indexed fair`。它补的是「这场拍卖会谁主拍、哪家银行、在哪里」，不是详情页会员区的那些字段。
+
 ### 5. Telegram 机器人
 
 > 从零上手（建 bot、拿 chat id、手机操作、systemd 常驻、排错）见 **[TUTORIAL.zh.md](TUTORIAL.zh.md)**，常用筛选/关注组合见 **[PRESETS.zh.md](PRESETS.zh.md)**。
@@ -264,7 +285,7 @@ PYTHONPATH=src python3 -m unittest discover -s tests -v
 src/auctionnetwork_cli/http.py    请求层（UA、gzip、重试、限速、二进制下载）
 src/auctionnetwork_cli/parse.py   HTML → 文本 / 金额 / 日期 / 面积 的小工具
 src/auctionnetwork_cli/client.py  列表、详情、拍卖会、日历的抓取与字段规范化
-src/auctionnetwork_cli/cli.py     命令行与输出格式（search/show/history/photos/docs/fairs/fair/calendar/lookups）
+src/auctionnetwork_cli/cli.py     命令行与输出格式（search/show/history/photos/docs/fairs/fair/fair-for/calendar/lookups）
 src/auctionnetwork_cli/tg/api.py  Telegram Bot API（getUpdates / sendMessage / sendPhoto / sendDocument）
 src/auctionnetwork_cli/tg/ui.py   消息文本与 inline keyboard
 src/auctionnetwork_cli/tg/store.py 搜索会话缓存（分页不重复抓）

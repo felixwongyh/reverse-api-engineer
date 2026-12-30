@@ -116,6 +116,17 @@ def build_parser() -> argparse.ArgumentParser:
     fair.add_argument("--timeout", type=float, default=30.0)
     fair.add_argument("--cookie", default=os.environ.get("AUCTIONNETWORK_COOKIE"))
 
+    fair_for = sub.add_parser(
+        "fair-for", help="find the auction fair (auctioneer, bank, venue) listing a property"
+    )
+    fair_for.add_argument("target", help="property URL, slug or numeric property id")
+    fair_for.add_argument("--month", action="append", help="only scan this month (repeatable, YYYY-MM)")
+    fair_for.add_argument("--refresh", action="store_true", help="rebuild the cached fair index")
+    fair_for.add_argument("--json", action="store_true")
+    fair_for.add_argument("--delay", type=float, default=0.4)
+    fair_for.add_argument("--timeout", type=float, default=30.0)
+    fair_for.add_argument("--cookie", default=os.environ.get("AUCTIONNETWORK_COOKIE"))
+
     calendar = sub.add_parser("calendar", help="auction fair counts per day")
     calendar.add_argument("--month", help="calendar month, YYYY-MM (default: current month)")
     calendar.add_argument("--json", action="store_true")
@@ -344,6 +355,30 @@ def cmd_fair(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_fair_for(args: argparse.Namespace) -> int:
+    client = make_client(args)
+    detail = client.detail(args.target)
+    index = client.fair_index(months=args.month, refresh=args.refresh)
+    entry = index.get(detail.get("slug") or "")
+    if args.json:
+        print(json.dumps(entry, indent=2, ensure_ascii=False))
+        return 0 if entry else 1
+    if not entry:
+        print("not listed in any indexed fair (try --month or --refresh)", file=sys.stderr)
+        return 1
+    when = " ".join(part for part in (entry.get("date"), entry.get("time")) if part)
+    lines = [
+        f"{entry.get('title')}  ({entry.get('fair')})",
+        "",
+        f"  When         {when or '-'}",
+        f"  Auctioneer   {entry.get('auctioneer') or '-'}",
+        f"  Bank         {entry.get('bank') or '-'}",
+        f"  Venue        {entry.get('venue') or '-'}",
+    ]
+    print("\n".join(lines))
+    return 0
+
+
 def cmd_calendar(args: argparse.Namespace) -> int:
     days = make_client(args).calendar(args.month)
     if args.json:
@@ -505,6 +540,7 @@ def main(argv: Iterable[str] | None = None) -> int:
             "docs": cmd_docs,
             "fairs": cmd_fairs,
             "fair": cmd_fair,
+            "fair-for": cmd_fair_for,
             "calendar": cmd_calendar,
             "lookups": cmd_lookups,
         }.get(args.command)

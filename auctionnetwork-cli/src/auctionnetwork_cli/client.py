@@ -64,6 +64,7 @@ CATEGORIES = [
     "Terrace / Link / Townhouse",
 ]
 LOOKUP_TTL = 7 * 24 * 3600
+FAIR_INDEX_TTL = 24 * 3600
 
 # `Full Auction Info` labels -> our field names. The block is members-only on
 # the public pages, so anonymous visits yield the upgrade prompt instead of a
@@ -437,7 +438,9 @@ class AuctionNetworkClient:
             or os.environ.get("AUCTIONNETWORK_CACHE_DIR")
             or (Path.home() / ".cache" / "auctionnetwork-cli")
         )
-        self._cache_file = Path(root) / "lookups.json"
+        self._cache_dir = Path(root)
+        self._cache_file = self._cache_dir / "lookups.json"
+        self._fair_index_file = self._cache_dir / "fair-index.json"
         self._lookups: dict[str, Any] | None = None
         self.last_total: int | None = None
 
@@ -511,6 +514,48 @@ class AuctionNetworkClient:
     def calendar(self, month: str | None = None) -> list[dict]:
         params = {"month": month} if month else None
         return parse_calendar(self.http.get(BASE + FAIRS_PATH, params))
+
+    def fair_index(self, months: list[str] | None = None, refresh: bool = False) -> dict:
+        """Map property slug -> the fair that lists it (auctioneer, bank, venue, date).
+
+        The detail page does not link to its fair, so the only public route is
+        walking the fair pages. Cached for a day because it costs one request
+        per fair.
+        """
+        if not refresh and self._fair_index_file.exists():
+            age = time.time() - self._fair_index_file.stat().st_mtime
+            if age < FAIR_INDEX_TTL:
+                try:
+                    return json.loads(self._fair_index_file.read_text(encoding="utf-8"))
+                except (OSError, ValueError):
+                    pass
+        index: dict[str, dict] = {}
+        for month in months or [None]:
+            for fair in self.fairs(month=month)["fairs"]:
+                if not fair.get("slug"):
+                    continue
+                try:
+                    detail = self.fair(fair["slug"])
+                except (HttpError, NotFound):
+                    continue
+                entry = {
+                    "fair": detail.get("slug"),
+                    "title": detail.get("title"),
+                    "date": detail.get("date"),
+                    "time": detail.get("time"),
+                    "auctioneer": detail.get("auctioneer"),
+                    "bank": detail.get("bank"),
+                    "venue": detail.get("venue"),
+                }
+                for prop in detail.get("properties") or []:
+                    if prop.get("slug"):
+                        index[prop["slug"]] = entry
+        self._cache_dir.mkdir(parents=True, exist_ok=True)
+        try:
+            self._fair_index_file.write_text(json.dumps(index, indent=1), encoding="utf-8")
+        except OSError:
+            pass
+        return index
 
     def fair(self, target: str) -> dict:
         target = target.strip()

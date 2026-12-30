@@ -114,6 +114,13 @@ class DetailTest(unittest.TestCase):
 
 
 class ParserTest(unittest.TestCase):
+    def test_fair_for_command_is_wired(self):
+        from auctionnetwork_cli.cli import build_parser
+
+        args = build_parser().parse_args(["fair-for", "227984", "--month", "2027-01"])
+        self.assertEqual(args.command, "fair-for")
+        self.assertEqual(args.month, ["2027-01"])
+
     def test_docs_command_is_wired(self):
         from auctionnetwork_cli.cli import build_parser
 
