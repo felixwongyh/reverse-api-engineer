@@ -18,6 +18,7 @@ from .arena import ArenaClient
 from .heritage import HeritageClient
 from .pah import PahClient, document_filename as pah_filename
 from .palma import PalmaClient
+from . import session as ncm_session
 from .ncm import NcmClient, SiteBlocked
 from .praise import PraiseClient
 from .leong import LeongClient
@@ -590,6 +591,16 @@ def build_parser() -> argparse.ArgumentParser:
         default=os.environ.get("AUCTIONNETWORK_COOKIE"),
         help="your own ngchanmau.com session cookie, for a signed-in read",
     )
+
+    ncm_login = ncm_sub.add_parser(
+        "login",
+        help="import the session cookie you copied from your own logged-in browser",
+    )
+    ncm_login.add_argument("--file", help="read the cookie from this file instead of stdin")
+    ncm_login.add_argument("--print", dest="show", action="store_true", help="show the masked cookie after saving")
+
+    ncm_sub.add_parser("logout", help="forget the stored session cookie")
+    ncm_sub.add_parser("session", help="show whether a session cookie is stored")
 
     ncm_find = ncm_sub.add_parser("find", help="their listing checked against one AuctionNetwork lot")
     ncm_find.add_argument("target", help="property URL, slug or numeric property id")
@@ -1583,10 +1594,14 @@ def cmd_pah(args: argparse.Namespace) -> int:
     return 0
 
 
+def _ncm_cookie(args: argparse.Namespace) -> str | None:
+    return getattr(args, "cookie", None) or ncm_session.load()
+
+
 def make_ncm(args: argparse.Namespace) -> NcmClient:
     return NcmClient(
         http=HttpClient(
-            cookie=getattr(args, "cookie", None),
+            cookie=_ncm_cookie(args),
             delay=args.delay,
             timeout=args.timeout,
         )
@@ -1635,6 +1650,8 @@ def cmd_ncm_show(args: argparse.Namespace) -> int:
             print(f"{label} {detail[key]}")
     if detail.get("gated"):
         print(f"🔒 {', '.join(detail['gated'])} 需登录他们网站才能看，本工具不代取")
+    if not detail.get("member_view") and ncm_session.load():
+        print("ℹ️ 页面是未登录视图：本地保存的 Cookie 可能已过期，auction ncm login 重新导入一次")
     if detail.get("member_view") and not detail.get("member_fields"):
         print("ℹ️ 会员字段已跳过（--no-member）：Reference No. / 银行 / 借款人 / 单位号不输出")
     if detail.get("unit_address"):
@@ -1698,14 +1715,64 @@ def cmd_ncm_find(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_ncm_login(args: argparse.Namespace) -> int:
+    if args.file:
+        try:
+            text = Path(args.file).read_text(encoding="utf-8")
+        except OSError as exc:
+            print(f"error: cannot read {args.file}: {exc}", file=sys.stderr)
+            return 1
+    elif sys.stdin.isatty():
+        print("把浏览器里的 Cookie 粘进来（F12 → Network → 任一请求 → Request Headers 的 Cookie 那行），回车结束：")
+        text = sys.stdin.readline()
+    else:
+        text = sys.stdin.read()
+    cookie = ncm_session.parse(text)
+    if not cookie:
+        print("error: 没解析出 Cookie。需要形如 `laravel_session=...; XSRF-TOKEN=...` 的 k=v 串（也接受 `Cookie:` 头或 cookies.txt）", file=sys.stderr)
+        return 2
+    path = ncm_session.save(cookie)
+    print(f"已保存 {len(ncm_session.names(cookie))} 个 Cookie 到 {path}（0600，只在你自己机器上）")
+    if ncm_session.looks_signed_in(cookie):
+        print("看起来像登录会话；试试 auction ncm show <id> 看有没有银行/借款人。")
+    else:
+        print("没看到常见的会话 Cookie 名（laravel_session 等），先试一次 auction ncm show <id> 确认。")
+    if args.show:
+        print(f"内容：{ncm_session.mask(cookie)}")
+    return 0
+
+
+def cmd_ncm_session(args: argparse.Namespace) -> int:
+    cookie = ncm_session.load()
+    path = ncm_session.store_path()
+    if not cookie:
+        print(f"没有保存的 Cookie（{path}）。用 auction ncm login 导入，或 --cookie / AUCTIONNETWORK_COOKIE 临时带。")
+        return 0
+    print(f"已保存：{path}")
+    print(f"内容：{ncm_session.mask(cookie)}")
+    return 0
+
+
+def cmd_ncm_logout(args: argparse.Namespace) -> int:
+    path = ncm_session.store_path()
+    print(f"已删除 {path}" if ncm_session.clear() else f"本来就没有保存的 Cookie（{path}）")
+    return 0
+
+
 def cmd_ncm(args: argparse.Namespace) -> int:
     sub = getattr(args, "ncm_command", None)
+    if sub == "login":
+        return cmd_ncm_login(args)
+    if sub == "logout":
+        return cmd_ncm_logout(args)
+    if sub == "session":
+        return cmd_ncm_session(args)
     if sub == "find":
         return cmd_ncm_find(args)
     if sub == "show":
         return cmd_ncm_show(args)
     if sub != "list":
-        print("usage: auction ncm {list,show,find} ...", file=sys.stderr)
+        print("usage: auction ncm {list,show,find,login,logout,session} ...", file=sys.stderr)
         return 2
     saved = Path(args.html).read_text(encoding="utf-8") if args.html else None
     data = make_ncm(args).listing(

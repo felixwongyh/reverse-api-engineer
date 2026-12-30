@@ -4,3 +4,7 @@ __pycache__/
 build/
 dist/
 .venv/
+
+# never commit a session cookie
+ncm-cookie
+cookies.txt
