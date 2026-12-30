@@ -310,6 +310,22 @@ bot：详情页 `🏠 PAH 核对` 按钮，命中行点 `📄 POS` 直接把 PDF
 
 ---
 
+## 配方 P：核对 Praise Million 的场次（古晋 / 东马房源）
+
+Praise Million 只在自家站开拍，而且把 `/properties`、`/events/<id>`、`/*.pdf` 全挡在 robots.txt 外（还要求 `Crawl-delay: 10`）。能读的只有 `/events` 场次表，但那张表信息密度不低：参考号 = 银行 + 日期 + 时间。
+
+```bash
+auction praise events                  # 在售房产场次（--type all 连车拍）
+auction praise show AMB-270106-1100    # 单场：时间 / 套数 / 银行 / eBidding / 场地
+auction praise find 227984             # AN 这套房落在哪一场（日期 + 时间对）
+```
+
+bot：详情页 `🔔 Praise 核对`，命中行点「链接」直接开他们的场次页（本工具不代下 PDF）。
+
+东马房源（古晋 / 美里 / 诗巫）在 AN 上的银行字段常年是空的，用这个场次表能补回「哪家银行在哪天几点开拍」。
+
+---
+
 ## 组合技巧
 
 - **先宽后窄**：先 `/search Selangor` 看总数（目前 956 条），再加 `--max-price` 收窄。

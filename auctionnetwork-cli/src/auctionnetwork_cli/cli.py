@@ -17,6 +17,7 @@ from .arena import ArenaClient
 from .heritage import HeritageClient
 from .pah import PahClient, document_filename as pah_filename
 from .palma import PalmaClient
+from .praise import PraiseClient
 from .leong import LeongClient
 from .leong import property_id as leong_id
 from .leong import property_type_id, state_id
@@ -79,6 +80,16 @@ PAH_COLUMNS = [
     ("bank", "BANK", 22),
     ("property_type", "TYPE", 16),
     ("address", "ADDRESS", 44),
+]
+
+PRAISE_COLUMNS = [
+    ("ref", "REF", 16),
+    ("date", "DATE", 11),
+    ("time", "TIME", 6),
+    ("lots", "LOTS", 4),
+    ("bank", "BANK", 22),
+    ("event_type", "EVENT", 22),
+    ("venue", "VENUE", 44),
 ]
 
 HERITAGE_COLUMNS = [
@@ -528,6 +539,36 @@ def build_parser() -> argparse.ArgumentParser:
     pah_match.add_argument("--delay", type=float, default=0.5)
     pah_match.add_argument("--timeout", type=float, default=40.0)
     pah_match.add_argument("--cookie", default=os.environ.get("AUCTIONNETWORK_COOKIE"))
+
+    praise = sub.add_parser(
+        "praise", help="cross-check Praise Million (their own event list: ref, date/time, lot count)"
+    )
+    praise_sub = praise.add_subparsers(dest="praise_command")
+
+    praise_events = praise_sub.add_parser(
+        "events", help="their upcoming auction events (the only page their robots.txt lets us read)"
+    )
+    praise_events.add_argument("--type", dest="event_kind", choices=("property", "vehicle", "all"), default="property")
+    praise_events.add_argument("--refresh", action="store_true", help="ignore the in-process cache")
+    praise_events.add_argument("--json", action="store_true")
+    praise_events.add_argument("--delay", type=float, default=10.0, help="their robots.txt asks for Crawl-delay: 10")
+    praise_events.add_argument("--timeout", type=float, default=40.0)
+
+    praise_show = praise_sub.add_parser("show", help="one event by reference (AMB-270106-1100) or page id")
+    praise_show.add_argument("target", help="event reference like AMB-270106-1100, or the numeric event id")
+    praise_show.add_argument("--json", action="store_true")
+    praise_show.add_argument("--delay", type=float, default=10.0)
+    praise_show.add_argument("--timeout", type=float, default=40.0)
+
+    praise_find = praise_sub.add_parser(
+        "find", help="which Praise Million event an AuctionNetwork lot belongs to (same date + time)"
+    )
+    praise_find.add_argument("target", help="property URL, slug or numeric property id")
+    praise_find.add_argument("--limit", type=int, default=3)
+    praise_find.add_argument("--json", action="store_true")
+    praise_find.add_argument("--delay", type=float, default=10.0)
+    praise_find.add_argument("--timeout", type=float, default=40.0)
+    praise_find.add_argument("--cookie", default=os.environ.get("AUCTIONNETWORK_COOKIE"))
 
     arena_match = arena_sub.add_parser(
         "match", help="find the Arena lot behind an auctionnetwork property"
@@ -1475,6 +1516,92 @@ def cmd_pah(args: argparse.Namespace) -> int:
     return 0
 
 
+def make_praise(args: argparse.Namespace) -> PraiseClient:
+    return PraiseClient(http=HttpClient(delay=args.delay, timeout=args.timeout))
+
+
+def _praise_when(event: dict) -> str:
+    weekday = f"{event['weekday']}, " if event.get("weekday") else ""
+    when = " ".join(part for part in (event.get("date"), event.get("time")) if part)
+    return f"{weekday}{when}".strip() or "-"
+
+
+def print_praise(event: dict) -> None:
+    lines = [
+        f"{event.get('ref')}  ·  {event.get('event_type') or '-'}",
+        "",
+        f"  Date / Time  {_praise_when(event)}",
+        f"  Lots         {event.get('lots') if event.get('lots') is not None else '-'}",
+        f"  Bank         {event.get('bank') or event.get('bank_code') or '-'}",
+        f"  eBidding     {'yes' if event.get('ebidding') else 'no'}",
+        f"  Venue        {event.get('venue') or '-'}",
+        f"  Link         {event.get('url') or '-'}",
+        "",
+        "  Lot-level data (address / reserve / POS) is on /properties and /events/<id>,",
+        "  which praisemillion.com.my disallows in robots.txt - this client never fetches them.",
+    ]
+    print("\n".join(lines))
+
+
+def cmd_praise_find(args: argparse.Namespace) -> int:
+    property_detail = make_client(args).detail(args.target)
+    matches = make_praise(args).match(
+        property_detail.get("auction_date"),
+        property_detail.get("auction_time"),
+        limit=args.limit,
+    )
+    if args.json:
+        print(json.dumps({"property": property_detail, "matches": matches}, indent=2, ensure_ascii=False))
+        return 0 if matches else 1
+    when = " ".join(part for part in (property_detail.get("auction_date"), property_detail.get("auction_time")) if part)
+    print(property_detail.get("address") or "-")
+    print(f"AN 场次 {when or '-'} · 储备价 {'RM ' + money(property_detail.get('reserved_price')) if property_detail.get('reserved_price') else '-'}")
+    if not matches:
+        print("Praise Million 没有这一天的在售场次（/events 只列接下来几场）", file=sys.stderr)
+        return 1
+    print("\nPraise Million 场次（他们只公开到场次这一层）")
+    for entry in matches:
+        extra = entry.get("detail") or {}
+        lots = extra.get("lots")
+        print(f"  [{entry['score']:.2f}] {entry['ref']} · {lots if lots is not None else '-'} 套 · {extra.get('when') or '-'}")
+        if extra.get("bank"):
+            print(f"         银行 {extra['bank']}")
+        venue = extra.get("auction_venue") or (entry.get("event") or {}).get("venue")
+        print(f"         场地 {venue or '-'}")
+        print(f"         {entry.get('url') or '-'}")
+    print("\nLot 级明细（地址 / 储备价 / POS）在他们的 /properties 与 /events/<id> 下，robots.txt 禁止抓取，这里只给场次链接。")
+    return 0
+
+
+def cmd_praise(args: argparse.Namespace) -> int:
+    sub = getattr(args, "praise_command", None)
+    if sub == "find":
+        return cmd_praise_find(args)
+    if sub not in ("events", "show"):
+        print("usage: auction praise {events,show,find} ...", file=sys.stderr)
+        return 2
+    client = make_praise(args)
+    if sub == "show":
+        event = client.event(args.target)
+        if args.json:
+            print(json.dumps(event, indent=2, ensure_ascii=False))
+        else:
+            print_praise(event)
+        return 0
+    data = client.events(refresh=args.refresh)
+    kind = getattr(args, "event_kind", "property")
+    events = data["events"] if kind == "all" else [item for item in data["events"] if item["kind"] == kind]
+    if args.json:
+        print(json.dumps({"events": events, "count": len(events), "kind": kind}, indent=2, ensure_ascii=False))
+        return 0
+    if not events:
+        print("No events.")
+        return 0
+    print(render_table(PRAISE_COLUMNS, events))
+    print(f"{len(events)} events (source: praisemillion.com.my/events)")
+    return 0
+
+
 def cmd_arena(args: argparse.Namespace) -> int:
     sub = getattr(args, "arena_command", None)
     if sub == "match":
@@ -1958,6 +2085,7 @@ def main(argv: Iterable[str] | None = None) -> int:
             "heritage": cmd_heritage,
             "palma": cmd_palma,
             "pah": cmd_pah,
+            "praise": cmd_praise,
             "calendar": cmd_calendar,
             "lookups": cmd_lookups,
         }.get(args.command)

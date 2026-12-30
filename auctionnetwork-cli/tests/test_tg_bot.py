@@ -2,6 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from auctionnetwork_cli.tg import ui
 from auctionnetwork_cli.tg.bot import AuctionNetworkBot, _shift_month
 from auctionnetwork_cli.tg.watch import describe
 
@@ -200,6 +201,15 @@ def callback_data(markup):
         for row in (markup or {}).get("inline_keyboard", [])
         for button in row
         if "callback_data" in button
+    ]
+
+
+def url_data(markup):
+    return [
+        button["url"]
+        for row in (markup or {}).get("inline_keyboard", [])
+        for button in row
+        if "url" in button
     ]
 
 
@@ -853,6 +863,55 @@ class BotTest(unittest.TestCase):
 
     def test_pah_command_needs_target(self):
         self.message("/pah")
+        self.assertIn("用法", self.api.messages[-1]["text"])
+
+    def install_praise(self, matches):
+        class FakePraise:
+            def match(self, date, clock=None, limit=3):
+                return matches
+
+        self.bot.praise = FakePraise()
+
+    def test_praise_view_shows_the_event_and_a_link_only(self):
+        self.install_praise(
+            [
+                {
+                    "ref": "RHB-270105-1430",
+                    "url": "https://praisemillion.com.my/events/1278",
+                    "auction_date": "2027-01-05",
+                    "auction_time": "14:30",
+                    "title": "2 lots · Property Auction Event",
+                    "address": "https://praisemillion.com.my (ONLINE BIDDING ONLY)",
+                    "score": 1.0,
+                    "detail": {
+                        "bank": "RHB Bank Berhad",
+                        "auction_venue": "https://praisemillion.com.my (ONLINE BIDDING ONLY)",
+                        "lots": 2,
+                        "when": "2027-01-05 14:30",
+                    },
+                }
+            ]
+        )
+        self.message("/praise demo-property-0")
+        text = self.api.messages[-1]["text"]
+        self.assertIn("RHB-270105-1430", text)
+        self.assertIn("RHB Bank Berhad", text)
+        self.assertIn("2 lots", text)
+        urls = url_data(self.api.messages[-1]["markup"])
+        self.assertIn("https://praisemillion.com.my/events/1278", urls)
+        self.assertEqual(callback_data(self.api.messages[-1]["markup"]).count("xp:"), 0)
+
+    def test_praise_button_is_on_the_detail_page(self):
+        markup = ui.detail_markup(self.bot.detail_for("demo-property-0"), "tok")
+        self.assertIn("p:tok", callback_data(markup))
+
+    def test_praise_without_a_matching_event(self):
+        self.install_praise([])
+        self.message("/praise demo-property-0")
+        self.assertIn("没有匹配", self.api.messages[-1]["text"])
+
+    def test_praise_command_needs_target(self):
+        self.message("/praise")
         self.assertIn("用法", self.api.messages[-1]["text"])
 
     def test_fairs_flow(self):

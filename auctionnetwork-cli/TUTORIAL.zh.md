@@ -89,6 +89,7 @@ auction-telegram
 | 找某家拍卖行的原始资料 | 详情页各「核对」按钮：`🏛 Ehsan` / `🔨 Rajan` / `⚡ Vision` / `📋 Leong` / `🏟 Arena` / `📜 Heritage` / `🏷 Palma` |
 | 要 Palma 的 POS 原件 | `🏷 Palma 核对` → 点 `📄 POS`，PDF 直接发过来 |
 | 要 Property Auction House 的 POS 原件 | `🏠 PAH 核对` → 点 `📄 POS`，PDF 直接发过来 |
+| 想知道这套房在 Praise Million 的哪一场 | `🔔 Praise 核对` → 场次参考号（银行+日期+时间）、本场套数、场地 |
 | 关掉某个关注 | `/watches` → 点「🗑 删除」 |
 
 几个注意点：
@@ -98,6 +99,7 @@ auction-telegram
 - **带空格的文字值不用引号**，会一直读到下一个 `key=value`：`/watch type=Terrace / Link / Townhouse max=300000`。
 - 详情页的「完整拍卖资料」和文件是网站会员功能，bot 里会显示 `🔒 ... 会员专享`，点「打开网页」到站点看。
 - **核对按钮只是换一个公开来源看同一套房**，不是解锁会员内容。每家拍卖行公开到什么程度不一样：Arena / Palma / Rajan / Vision 的 POS 是公开文件（点了直接发 PDF），Leong 要填申请表，Heritage 的 POS 被它自己的 robots.txt 挡着（只给链接）。
+- **Praise Million 只公开到场次**：他们的 `/properties`、`/events/<id>`、`/*.pdf` 都在 robots.txt 的 `Disallow` 里（还有 `Crawl-delay: 10`），所以只读 `/events` 场次页，lot 明细和 POS 都没有。
 - **PAH 只列还在筹备中的场次**：eBid 的公开接口没有历史，场次一跑完 lot 就消失；要看历次请回 AuctionNetwork 的 `🕘 历史拍卖`。
 - Palma 的筛选值要写站点的原话（`--type "Link House / Townhouse / Terrace House"`），写错会被站点静默忽略，所以 CLI 先查 `auction palma lookups` 的字典，写错直接报错。
 

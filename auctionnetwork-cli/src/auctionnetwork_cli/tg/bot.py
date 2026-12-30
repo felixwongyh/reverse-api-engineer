@@ -26,6 +26,7 @@ from ..arena import ArenaClient, document_filename as arena_filename
 from ..heritage import HeritageClient
 from ..pah import PahClient, document_filename as pah_filename
 from ..palma import PalmaClient
+from ..praise import PraiseClient
 from ..leong import LeongClient
 from ..vision import VisionClient, document_filename as vision_document_filename
 from . import ui
@@ -61,6 +62,7 @@ class AuctionNetworkBot:
         self.heritage = HeritageClient()
         self.palma = PalmaClient(cache_dir=getattr(client, "_cache_dir", None))
         self.pah = PahClient()
+        self.praise = PraiseClient()
         self._filters: dict[Any, dict] = {}
         self._details: dict[str, tuple[dict, float]] = {}
         self._links: dict[str, tuple[str, str]] = {}
@@ -430,6 +432,16 @@ class AuctionNetworkBot:
                     slug = self._slug_for(chat_id, rest)
                     if slug:
                         self.show_pah(chat_id, slug)
+            elif command == "/praise":
+                if not rest:
+                    self.api.send_message(
+                        chat_id,
+                        "用法：<code>/praise 227984</code> — 用 Praise Million 自己的场次表核对这套房落在哪一场（参考号里就带银行 + 日期 + 时间，还有本场几套）",
+                    )
+                else:
+                    slug = self._slug_for(chat_id, rest)
+                    if slug:
+                        self.show_praise(chat_id, slug)
             elif command == "/leong":
                 if not rest:
                     self.api.send_message(
@@ -577,6 +589,21 @@ class AuctionNetworkBot:
         except TelegramError as exc:
             self._notify(chat_id, callback_id, f"发送文件失败: {exc}")
 
+    def show_praise(self, chat_id: Any, slug: str, message_id: int | None = None) -> None:
+        try:
+            detail = self.detail_for(slug)
+        except (HttpError, NotFound) as exc:
+            self.render(chat_id, message_id, f"⚠️ 获取详情失败: {ui.esc(exc)}", None)
+            return
+        try:
+            matches = self.praise.match(detail.get("auction_date"), detail.get("auction_time"), limit=3)
+        except (HttpError, OSError, ValueError) as exc:
+            self.render(chat_id, message_id, f"⚠️ Praise Million 查询失败: {ui.esc(exc)}", None)
+            return
+        back = [ui.button("« 返回详情", f"u:{self.token('property', detail.get('slug') or slug)}")]
+        body, markup = ui.praise_view(detail, matches, back)
+        self.render(chat_id, message_id, body, markup)
+
     def show_pah(self, chat_id: Any, slug: str, message_id: int | None = None) -> None:
         try:
             detail = self.detail_for(slug)
@@ -719,7 +746,7 @@ class AuctionNetworkBot:
             self.open_list(chat_id, parts[1], int(parts[2]), message_id)
         elif head == "d" and len(parts) == 4:
             self.open_search_item(chat_id, parts[1], int(parts[2]), int(parts[3]), message_id)
-        elif head in ("u", "h", "ph", "dc", "e", "r", "v", "l", "a", "g", "t", "k") and len(parts) == 2:
+        elif head in ("u", "h", "ph", "dc", "e", "r", "v", "l", "a", "g", "t", "k", "p") and len(parts) == 2:
             self.open_token(chat_id, head, parts[1], message_id, cq_id)
         elif head == "fa":
             self.handle_fairs(chat_id, parts, message_id)
@@ -801,6 +828,8 @@ class AuctionNetworkBot:
             self.show_palma(chat_id, slug, message_id)
         elif head == "k":
             self.show_pah(chat_id, slug, message_id)
+        elif head == "p":
+            self.show_praise(chat_id, slug, message_id)
         else:
             self.show_detail(chat_id, slug, message_id)
 

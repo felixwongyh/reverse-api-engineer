@@ -244,6 +244,7 @@ def detail_markup(detail: dict, token: str, back: list[dict] | None = None) -> d
     rows.append([button("🏟 Arena 核对", f"a:{token}")])
     rows.append([button("📜 Heritage 核对", f"g:{token}")])
     rows.append([button("🏷 Palma 核对", f"t:{token}"), button("🏠 PAH 核对", f"k:{token}")])
+    rows.append([button("🔔 Praise 核对", f"p:{token}")])
     rows.append([url_button("🔗 打开网页", detail["url"])])
     tail = [button("🏠 菜单", "m")]
     if back:
@@ -429,6 +430,19 @@ def pah_view(detail: dict, matches: list[dict], back: list[dict] | None = None) 
         "（eBid 只列还在筹备中的拍卖会，已结束的 lot 会从清单里消失）",
         "Property Auction House",
         footer="PAH 的 POS 挂在 eBid 的公开接口上（下载后的文件名就是 lot reference），点「📄 POS」直接把 PDF 发到聊天里。",
+    )
+
+
+def praise_view(detail: dict, matches: list[dict], back: list[dict] | None = None) -> tuple[str, dict]:
+    return crossref_view(
+        "🔔 Praise Million 公开数据",
+        detail,
+        matches,
+        back,
+        "xp",
+        "（Praise Million 只公开到场次这一层：他们的 /properties、/events/<id> 都在 robots.txt 的 Disallow 里）",
+        "Praise Million",
+        footer="场次参考号里就带银行 + 日期 + 时间（<code>AMB-270106-1100</code>）；lot 明细和 POS 在他们禁止抓取的页面里，这里只给场次链接。",
     )
 
 
