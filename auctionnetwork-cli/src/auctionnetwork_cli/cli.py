@@ -1610,6 +1610,8 @@ def cmd_ncm_show(args: argparse.Namespace) -> int:
             print(f"{label} {detail[key]}")
     if detail.get("gated"):
         print(f"🔒 {', '.join(detail['gated'])} 需登录他们网站才能看，本工具不代取")
+    if detail.get("member_view"):
+        print("ℹ️ 这份页面是登录后的会员视图：Reference No. / 银行 / 借款人 / 单位号 属会员字段，按项目规则不解析（地址取公开的 JSON-LD）")
     if detail.get("pos_request"):
         print("📄 POS 走他们的申请表单（不公开下载），要原件请在他们页面上操作")
     if detail.get("register_url"):

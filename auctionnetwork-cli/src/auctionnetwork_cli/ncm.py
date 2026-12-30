@@ -275,6 +275,7 @@ class NcmClient:
                         "register_url",
                         "posted",
                         "gated",
+                        "member_view",
                     )
                     if detail.get(key)
                 }
@@ -328,6 +329,7 @@ _SCHEDULE_LINE = re.compile(r'<span class="font-semibold">(Date|Time|Venue):</sp
 _BADGE_TEXT = re.compile(r'<span class="property-badge">(.*?)</span>', re.S)
 _QUICK_FACTS = re.compile(r"<b>Quick Facts</b>(.*?)</div>", re.S)
 _REGTB = re.compile(r'href="(https?://[^"]*/reg-to-bid/\d+)"')
+_UNIT_PREFIX = re.compile(r"^\s*Unit\s+No\.?\s*[^,]+,\s*", re.I)
 
 
 def _ld(html: str, kind: str) -> dict:
@@ -403,7 +405,12 @@ def parse_detail(html: str, now: dt.datetime | None = None) -> dict:
     bathrooms = rooms[1] if len(rooms) > 1 else None
 
     gated = sorted(name for name, entry in labels.items() if entry.get("gated"))
+    # A signed-in save shows `Reference No.`, the bank and the borrower; the public page
+    # says "Login to view". Those stay unread no matter which save we are handed.
+    member_view = bool(labels.get("Reference No.", {}).get("value")) or "Plaintiff / Assignee" not in gated
     address = (entity.get("address") or {}).get("streetAddress") or labels.get("Address", {}).get("value")
+    if address:
+        address = _UNIT_PREFIX.sub("", address)
     psf = None
     reserve_chunk = labels.get("Reserve Price", {}).get("value")
     psf_match = re.search(r"RM\s?([\d,.]+)\s*psf", html)
@@ -432,8 +439,10 @@ def parse_detail(html: str, now: dt.datetime | None = None) -> dict:
         "auction_label": _text(_SCHEDULE.search(html).group(1)) if _SCHEDULE.search(html) else None,
         "venue": _text(venue.get("name")) or labels.get("Auction Venue", {}).get("value"),
         "venue_address": _text(venue.get("address")) or labels.get("Auction Venue", {}).get("sub"),
-        "plaintiff": None if "Plaintiff / Assignee" in gated else labels.get("Plaintiff / Assignee", {}).get("value"),
-        "defendant": None if "Defendant / Assignor" in gated else labels.get("Defendant / Assignor", {}).get("value"),
+        "plaintiff": None if member_view else labels.get("Plaintiff / Assignee", {}).get("value"),
+        "defendant": None if member_view else labels.get("Defendant / Assignor", {}).get("value"),
+        "reference": None if member_view else labels.get("Reference No.", {}).get("value"),
+        "member_view": member_view,
         "gated": gated,
         "pos_request": "pos-request" in html,
         "register_url": (_REGTB.search(html).group(1) if _REGTB.search(html) else None),

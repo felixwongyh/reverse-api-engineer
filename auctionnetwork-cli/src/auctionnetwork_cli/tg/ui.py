@@ -478,6 +478,8 @@ def ncm_view(detail: dict, matches: list[dict], back: list[dict] | None = None) 
             lines.append("📄 有 POS（Auc Doc）· 原件走他们的申请表单")
         if extra.get("gated"):
             lines.append(f"🔒 {esc(', '.join(extra['gated']))} 需登录他们网站，本工具不代取")
+        elif extra.get("member_view"):
+            lines.append("ℹ️ 读到的是登录视图，会员字段不解析")
         matched = entry.get("address") or ""
         lines.append(f"匹配度 {entry.get('score', 0):.2f} · {esc(truncate(matched, 90))}")
         lines.append("")

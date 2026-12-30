@@ -319,6 +319,9 @@ class ParseDetailTest(unittest.TestCase):
         self.assertEqual(self.detail["area_unit"], "sq.ft")
         self.assertEqual(self.detail["area_kind"], "Built Up")
 
+    def test_anonymous_save_is_not_a_member_view(self):
+        self.assertFalse(self.detail["member_view"])
+
     def test_login_only_parties_stay_empty(self):
         self.assertIsNone(self.detail["plaintiff"])
         self.assertIsNone(self.detail["defendant"])
@@ -347,6 +350,41 @@ class ParseDetailTest(unittest.TestCase):
         )
         self.assertEqual(detail_url("155336"), f"{BASE}/property/155336")
         self.assertEqual(detail_url(f"{BASE}/property/1/x"), f"{BASE}/property/1/x")
+
+
+MEMBER_VIEW = """<html><head>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"RealEstateListing","name":"Demo Walk-Up",
+ "url":"https://www.ngchanmau.com/property/9/Demo-Walk-Up",
+ "mainEntity":{"floorSize":{"value":900,"unitCode":"FTK"}},
+ "offers":{"price":300000}}
+</script></head><body>
+<p class="text-[#535353]">Reference No.</p><p class="font-semibold text-[#414141]">PTC1</p>
+<p class="text-[#535353]">Plaintiff / Assignee</p><p class="font-semibold text-[#414141]">Some Bank Berhad</p>
+<p class="text-[#535353]">Defendant / Assignor</p><p class="font-semibold text-[#414141]">Someone</p>
+<p class="text-[#535353]">Address</p><p class="font-semibold text-[#414141]">Unit No. B-1-2, Jalan A, 43200 Cheras</p>
+</body></html>"""
+
+
+class MemberViewTest(unittest.TestCase):
+    def setUp(self):
+        self.detail = parse_detail(MEMBER_VIEW)
+
+    def test_signed_in_save_is_detected(self):
+        self.assertTrue(self.detail["member_view"])
+        self.assertEqual(self.detail["gated"], [])
+
+    def test_member_fields_stay_unread(self):
+        self.assertIsNone(self.detail["plaintiff"])
+        self.assertIsNone(self.detail["defendant"])
+        self.assertIsNone(self.detail["reference"])
+
+    def test_unit_number_is_not_kept(self):
+        self.assertEqual(self.detail["address"], "Jalan A, 43200 Cheras")
+
+    def test_public_fields_still_parse(self):
+        self.assertEqual(self.detail["reserve_price"], 300000.0)
+        self.assertEqual(self.detail["area"], 900)
 
 
 class DetailClientTest(unittest.TestCase):
