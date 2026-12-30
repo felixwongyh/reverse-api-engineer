@@ -15,6 +15,7 @@ from .ehsan import SOURCES as EHSAN_SOURCES
 from .ehsan import EhsanClient
 from .rajan import SOURCES as RAJAN_SOURCES
 from .rajan import RajanClient
+from .vision import VisionClient
 from .http import HttpClient, HttpError
 
 ITEM_COLUMNS = [
@@ -42,6 +43,15 @@ RAJAN_COLUMNS = [
     ("property_type", "TYPE", 22),
     ("status", "STATUS", 10),
     ("address", "ADDRESS", 56),
+]
+
+VISION_COLUMNS = [
+    ("ref", "REF", 6),
+    ("auction_date", "DATE", 11),
+    ("auction_time", "TIME", 6),
+    ("reserve_price", "RESERVE (RM)", 13),
+    ("title", "TITLE", 26),
+    ("address", "ADDRESS", 52),
 ]
 
 FAIR_COLUMNS = [
@@ -201,6 +211,43 @@ def build_parser() -> argparse.ArgumentParser:
     rajan_match.add_argument("--delay", type=float, default=0.5)
     rajan_match.add_argument("--timeout", type=float, default=40.0)
     rajan_match.add_argument("--cookie", default=os.environ.get("AUCTIONNETWORK_COOKIE"))
+
+    vision = sub.add_parser("vision", help="cross-check Vision Skybidz (bank, borrower, POS PDF)")
+    vision_sub = vision.add_subparsers(dest="vision_command")
+
+    vision_list = vision_sub.add_parser("list", help="browse Vision Skybidz e-bidding listings")
+    vision_list.add_argument("--keyword", help="their search box: area / district / title")
+    vision_list.add_argument("--state", help="e.g. Johor")
+    vision_list.add_argument("--type", dest="property_type", help="e.g. TERRACE/TOWNHOUSE")
+    vision_list.add_argument("--price-max", dest="price_to", type=int, help="upper bound in RM")
+    vision_list.add_argument("--page", type=int, default=1)
+    vision_list.add_argument("--json", action="store_true")
+    vision_list.add_argument("--delay", type=float, default=0.5)
+    vision_list.add_argument("--timeout", type=float, default=40.0)
+
+    vision_show = vision_sub.add_parser("show", help="Vision Skybidz lot detail by id or URL")
+    vision_show.add_argument("target", help="listing id like 3134 or a details.php URL")
+    vision_show.add_argument("--json", action="store_true")
+    vision_show.add_argument("--delay", type=float, default=0.5)
+    vision_show.add_argument("--timeout", type=float, default=40.0)
+
+    vision_pos = vision_sub.add_parser("pos", help="download the POS PDF")
+    vision_pos.add_argument("target", help="listing id like 3134 or a details.php URL")
+    vision_pos.add_argument("-o", "--out", default=".")
+    vision_pos.add_argument("--force", action="store_true")
+    vision_pos.add_argument("--json", action="store_true")
+    vision_pos.add_argument("--delay", type=float, default=0.5)
+    vision_pos.add_argument("--timeout", type=float, default=40.0)
+
+    vision_match = vision_sub.add_parser(
+        "match", help="find the Vision Skybidz lot behind an auctionnetwork property"
+    )
+    vision_match.add_argument("target", help="property URL, slug or numeric property id")
+    vision_match.add_argument("--limit", type=int, default=3)
+    vision_match.add_argument("--json", action="store_true")
+    vision_match.add_argument("--delay", type=float, default=0.5)
+    vision_match.add_argument("--timeout", type=float, default=40.0)
+    vision_match.add_argument("--cookie", default=os.environ.get("AUCTIONNETWORK_COOKIE"))
 
     fair_for = sub.add_parser(
         "fair-for", help="find the auction fair (auctioneer, bank, venue) listing a property"
@@ -651,6 +698,118 @@ def cmd_rajan(args: argparse.Namespace) -> int:
     return 2
 
 
+def make_vision(args: argparse.Namespace) -> VisionClient:
+    return VisionClient(http=HttpClient(delay=args.delay, timeout=args.timeout))
+
+
+def print_vision(detail: dict) -> None:
+    when = " ".join(part for part in (detail.get("auction_date"), detail.get("auction_time")) if part)
+    documents = detail.get("documents") or []
+    lines = [
+        f"{detail.get('ref')}  ·  {detail.get('property_type') or '-'}",
+        "",
+        f"  Title        {detail.get('title') or '-'}",
+        f"  Address      {detail.get('address') or '-'}",
+        f"  Lot          {detail.get('lot') or '-'}",
+        f"  Reserve      {'RM ' + money(detail.get('reserve_price')) if detail.get('reserve_price') else '-'}",
+        f"  Auction      {when or '-'}",
+        f"  Bank         {detail.get('bank') or '-'}",
+        f"  Borrower     {detail.get('borrower') or '-'}",
+        f"  Solicitor    {detail.get('solicitor') or '-'}",
+        f"  Deposit      {detail.get('deposit') or '-'}",
+        f"  Tenure       {detail.get('tenure') or '-'}",
+        f"  Restriction  {detail.get('restriction') or '-'}",
+        f"  Size         {detail.get('size') or '-'}",
+        f"  POS          {documents[0]['url'] if documents else 'not published'}",
+        f"  Link         {detail.get('url')}",
+    ]
+    print("\n".join(lines))
+
+
+def cmd_vision_match(args: argparse.Namespace) -> int:
+    property_detail = make_client(args).detail(args.target)
+    matches = make_vision(args).find(property_detail.get("address"), limit=args.limit)
+    if args.json:
+        print(json.dumps({"property": property_detail, "matches": matches}, indent=2, ensure_ascii=False))
+        return 0 if matches else 1
+    print(property_detail.get("address") or "-")
+    print(
+        f"  reserve RM {money(property_detail.get('reserved_price'))}"
+        f"  ·  auction {property_detail.get('auction_date') or '-'}"
+        f" {property_detail.get('auction_time') or ''}".rstrip()
+    )
+    if not matches:
+        print("no Vision Skybidz lot matched this address", file=sys.stderr)
+        return 1
+    print("\nVision Skybidz candidates")
+    for entry in matches:
+        detail = entry.get("detail") or {}
+        when = " ".join(part for part in (entry.get("auction_date"), entry.get("auction_time")) if part)
+        print(f"  [{entry['score']:.2f}] {entry['ref']}  {entry.get('property_type') or detail.get('property_type') or ''}")
+        print(f"         {entry.get('address')}")
+        print(
+            f"         reserve RM {money(entry.get('reserve_price'))}"
+            f" · {when or '-'} · bank {detail.get('bank') or '-'}"
+        )
+        print(f"         {entry.get('url')}")
+    print("\nNext: `auction vision pos <id>` for the POS PDF.")
+    return 0
+
+
+def cmd_vision(args: argparse.Namespace) -> int:
+    sub = getattr(args, "vision_command", None)
+    if sub == "match":
+        return cmd_vision_match(args)
+    if sub not in ("list", "show", "pos"):
+        print("usage: auction vision {list,show,pos,match} ...", file=sys.stderr)
+        return 2
+    client = make_vision(args)
+    if sub == "list":
+        try:
+            result = client.listing(
+                page=args.page,
+                keyword=args.keyword,
+                state=args.state,
+                property_type=args.property_type,
+                price_to=args.price_to,
+            )
+        except (HttpError, OSError, ValueError) as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 1
+        if args.json:
+            print(json.dumps(result, indent=2, ensure_ascii=False))
+            return 0
+        items = result["items"]
+        if not items:
+            print("No listings.")
+            return 0
+        print(render_table(VISION_COLUMNS, items))
+        print(f"{len(items)} listings on page {args.page}")
+        return 0
+    if sub == "show":
+        try:
+            detail = client.property(args.target)
+        except (NotFound, HttpError, OSError) as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 1
+        if args.json:
+            print(json.dumps(detail, indent=2, ensure_ascii=False))
+        else:
+            print_vision(detail)
+        return 0
+    try:
+        saved = client.download_documents(args.target, args.out, force=args.force)
+    except (NotFound, HttpError, OSError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    if args.json:
+        print(json.dumps(saved, indent=2, ensure_ascii=False))
+    else:
+        for entry in saved:
+            print(f"{'saved ' if entry['downloaded'] else 'exists'} {entry['file']}")
+    return 0
+
+
 def cmd_fair_for(args: argparse.Namespace) -> int:
     client = make_client(args)
     detail = client.detail(args.target)
@@ -839,6 +998,7 @@ def main(argv: Iterable[str] | None = None) -> int:
             "fair-for": cmd_fair_for,
             "ehsan": cmd_ehsan,
             "rajan": cmd_rajan,
+            "vision": cmd_vision,
             "calendar": cmd_calendar,
             "lookups": cmd_lookups,
         }.get(args.command)

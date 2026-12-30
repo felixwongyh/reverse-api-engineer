@@ -222,7 +222,7 @@ Ehsan candidates
 
 ### 交叉核对 Rajan Auctioneers（银行 + 借款人 + POS 原件）
 
-Rajan 自己的 PHP 站是三家拍卖行里最敞开的：详情页不但有银行、借款人（Defendant / Assignors）、押金、储备价、日期时间、场地，**还直接给 Proclamation of Sale 的 PDF 下载**——也就是 AuctionNetwork 拿会员墙挡住的同一份文件。
+Rajan 自己的 PHP 站很敞开：详情页不但有银行、借款人（Defendant / Assignors）、押金、储备价、日期时间、场地，**还直接给 Proclamation of Sale 的 PDF 下载**——也就是 AuctionNetwork 拿会员墙挡住的同一份文件。
 
 ```bash
 auction rajan list                       # 首页精选 + 在售 + 已结束，去重
@@ -258,6 +258,54 @@ auction rajan match 227984               # 拿 AuctionNetwork 地址反查 Rajan
 
 还有一个可以对照的例子：同一套 Semenyih 的房子，AuctionNetwork 上 `Jalan Eco Forest 1/1B` 只显示储备价 650,000，Rajan 的 `3928` 号页面则给出 RHB 银行、借款人、场地，外加 POS。
 
+### 交叉核对 Vision Skybidz（银行 + 借款人 + 律师 + POS 原件）
+
+第三家（Johor 的 Vision Skybidz Auction Centre）。它的详情页比 Rajan 还全：银行、借款人、**律师行（Solicitor）**、押金、地契限制（Restriction）、Tenure、储备价、日期，POS 是一个按钮直链 PDF。和 Rajan 不同的是，**它的站内搜索是真的能用**——州、房产类型、日期区间、价格区间、关键词都有效，所以 `match` 是「先搜再打分」，不用靠猜。
+
+```bash
+auction vision list                               # 9 套/页
+auction vision list --keyword "Tropez"            # 关键词（他们自己的搜索框）
+auction vision list --state Johor --type TERRACE/TOWNHOUSE --price-max 750000
+auction vision show 3134                          # 全部字段 + POS 链接
+auction vision pos 3134 -o ./pos                  # 下载 POS PDF
+auction vision match 227984                       # 拿 AuctionNetwork 地址反查
+```
+
+`auction vision show 3134`：
+
+```
+3134  ·  TERRACE/TOWNHOUSE
+
+  Title        HLB LACA (LOT 001) - JB
+  Address      No. 75, Jalan Eko Botani 1/8, Taman Eko Botani, 79100 Iskandar Puteri, Johor.
+  Lot          LOT 001
+  Reserve      RM 1,500,000
+  Auction      2027-01-04
+  Bank         Hong Leong Bank Berhad
+  Borrower     Feng, Yong & Gai, Jiaxing
+  Solicitor    Messrs Manjit Singh Sachdev, Mohammad Radzi & Partners
+  Deposit      10%
+  Tenure       Freehold
+  Restriction  0
+  Size         195.08 Square Metres (2,099.82 Square Feet)
+  POS          https://www.vsauction.com.my/upload/8ce6f49e....pdf
+  Link         https://www.vsauction.com.my/details.php?id=3134
+```
+
+那份 POS 是 16 页、547 KB，文本层里写着 `PROCLAMATION OF SALE`、`HONG LEONG BERHAD`、`EKO BOTANI`，与页面字段对得上。列表卡片上的地址在 ~80 字符处就被截断了，所以 `match` 会先按关键词搜出候选、再逐个拉详情页用完整地址打分（候选通常只有几条，多花一两次请求而已）。
+
+Telegram：详情页的 `⚡ Vision 核对` 按钮，或 `/vision 227984`；命中后 `📄 POS` 直接把 PDF 发到聊天里。
+
+一个可以对照的例子（同一套 Tropez Residence）：
+
+```
+AuctionNetwork: premium_gated=true，银行/借款人/文件都不可见，储备价 RM430,000
+Vision 3135   : Hong Leong Bank Berhad · Zheng, Dongyu & Huang, Meizhu
+                Messrs Faizal Siow Brockett & Cho · 10% · 2027-01-04 10:30 · POS PDF 562 KB
+```
+
+边界：Vision 的线上出价要注册 e-bidder（`register_option.php`，会进到账号流程），本工具只读公开页面，不代注册、不代出价。
+
 ### 5. Telegram 机器人
 
 > 从零上手（建 bot、拿 chat id、手机操作、systemd 常驻、排错）见 **[TUTORIAL.zh.md](TUTORIAL.zh.md)**，常用筛选/关注组合见 **[PRESETS.zh.md](PRESETS.zh.md)**。
@@ -288,6 +336,8 @@ nohup auction-telegram > auction-bot.log 2>&1 &    # 后台常驻
 | 详情页 `🏛 Ehsan 核对` / `/ehsan 227984` | 用 Ehsan 公开页面补银行、借款人、场地 |
 | 详情页 `🔨 Rajan 核对` / `/rajan 227984` | 用 Rajan 公开页面补银行、借款人、场地，并取 POS |
 | Rajan 核对页 `📄 POS` | 把 Rajan 公开的 POS PDF 直接发到聊天里 |
+| 详情页 `⚡ Vision 核对` / `/vision 227984` | 用 Vision Skybidz 公开页面补银行、借款人、律师，并取 POS |
+| Vision 核对页 `📄 POS` | 把 Vision Skybidz 公开的 POS PDF 直接发到聊天里 |
 | `/watch state=Selangor type=Terrace max=300000` | 关注条件，有新上架 / 降价 / 改期就推送 |
 | `/watches` / `/unwatch 1` / `/unwatch all` | 管理关注 |
 
@@ -356,6 +406,8 @@ auction lookups --refresh   # 重新从站点抓州属/类别
 | Rajan 在售 / 精选 | `https://www.rajanauctioneers.com/search.php?state=<州>`、`/index.php` | 三种卡片模板：`row list-box`（schema 微数据）、`agile_top_brands_grids`、`details-grid-w3lsagile` |
 | Rajan 已结束 | `https://www.rajanauctioneers.com/completed.php` | `agile_top_brands_grids` 卡片，状态写在 `<i class="btn btn-primary">Sold Out</i>` |
 | Rajan 单套详情 | `https://www.rajanauctioneers.com/viewdetails.php?Id=<id>` | `<h3 class="page-header">` 类型、`<td>字段</td><th>值</th>` 表格、`a.dl-pos` 指向 POS PDF |
+| Vision Skybidz 列表 | `https://www.vsauction.com.my/bidding.php?state=…&property_type=…&keyword=…&p=N` | `div.news-left`（`onclick` 带 id）、`<h4>` 标题/价格、`<li><span>日期/时间/面积` |
+| Vision Skybidz 详情 | `https://www.vsauction.com.my/details.php?id=<id>` | `<strong>字段</strong><br>值 行、POS 按钮 `onclick="location.href='upload/….pdf'"` |
 
 筛选参数（`/explore`）：`q`、`state`、`category`、`min_price`、`max_price`、`listing_type`、`auction_fair`、`sort`（`latest_auction` / `latest_listing` / `lowest_price` / `highest_price`）、`page`。
 
@@ -381,7 +433,8 @@ src/auctionnetwork_cli/client.py  列表、详情、拍卖会、日历的抓取�
 src/auctionnetwork_cli/match.py   地址分词与匹配打分（各拍卖行模块共用）
 src/auctionnetwork_cli/ehsan.py   Ehsan 拍卖行：公开列表 / 详情解析
 src/auctionnetwork_cli/rajan.py   Rajan 拍卖行：列表 / 详情 / POS 下载
-src/auctionnetwork_cli/cli.py     命令行与输出格式（search/show/history/photos/docs/fairs/fair/fair-for/calendar/lookups/ehsan/rajan）
+src/auctionnetwork_cli/vision.py  Vision Skybidz：带筛选的列表 / 详情 / POS 下载
+src/auctionnetwork_cli/cli.py     命令行与输出格式（search/show/history/photos/docs/fairs/fair/fair-for/calendar/lookups/ehsan/rajan/vision）
 src/auctionnetwork_cli/tg/api.py  Telegram Bot API（getUpdates / sendMessage / sendPhoto / sendDocument）
 src/auctionnetwork_cli/tg/ui.py   消息文本与 inline keyboard
 src/auctionnetwork_cli/tg/store.py 搜索会话缓存（分页不重复抓）

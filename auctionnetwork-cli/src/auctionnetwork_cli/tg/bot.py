@@ -22,6 +22,7 @@ from ..client import (
 from ..ehsan import EhsanClient
 from ..http import HttpClient, HttpError
 from ..rajan import RajanClient, pos_filename as rajan_pos_filename
+from ..vision import VisionClient, document_filename as vision_document_filename
 from . import ui
 from .api import DEFAULT_BASE, TelegramApi, TelegramError
 from .store import SearchStore
@@ -49,6 +50,7 @@ class AuctionNetworkBot:
         self.watch_delay = watch_delay
         self.ehsan = EhsanClient(cache_dir=getattr(client, "_cache_dir", None))
         self.rajan = RajanClient(cache_dir=getattr(client, "_cache_dir", None))
+        self.vision = VisionClient(cache_dir=getattr(client, "_cache_dir", None))
         self._filters: dict[Any, dict] = {}
         self._details: dict[str, tuple[dict, float]] = {}
         self._links: dict[str, tuple[str, str]] = {}
@@ -368,6 +370,16 @@ class AuctionNetworkBot:
                     slug = self._slug_for(chat_id, rest)
                     if slug:
                         self.show_rajan(chat_id, slug)
+            elif command == "/vision":
+                if not rest:
+                    self.api.send_message(
+                        chat_id,
+                        "用法：<code>/vision 227984</code> — 用 Vision Skybidz 的公开页面核对银行、借款人、律师，并可下载 POS",
+                    )
+                else:
+                    slug = self._slug_for(chat_id, rest)
+                    if slug:
+                        self.show_vision(chat_id, slug)
             elif command == "/history":
                 if not rest:
                     self.api.send_message(
@@ -430,6 +442,41 @@ class AuctionNetworkBot:
         body, markup = ui.rajan_view(detail, matches, back)
         self.render(chat_id, message_id, body, markup)
 
+    def show_vision(self, chat_id: Any, slug: str, message_id: int | None = None) -> None:
+        try:
+            detail = self.detail_for(slug)
+        except (HttpError, NotFound) as exc:
+            self.render(chat_id, message_id, f"⚠️ 获取详情失败: {ui.esc(exc)}", None)
+            return
+        try:
+            matches = self.vision.find(detail.get("address"), limit=3)
+        except (HttpError, OSError, ValueError) as exc:
+            self.render(chat_id, message_id, f"⚠️ Vision Skybidz 查询失败: {ui.esc(exc)}", None)
+            return
+        back = [ui.button("« 返回详情", f"u:{self.token('property', detail.get('slug') or slug)}")]
+        body, markup = ui.vision_view(detail, matches, back)
+        self.render(chat_id, message_id, body, markup)
+
+    def send_vision_pos(self, chat_id: Any, ref: str, callback_id: str | None = None) -> None:
+        try:
+            detail = self.vision.property(ref)
+        except (HttpError, NotFound) as exc:
+            self._notify(chat_id, callback_id, f"获取 POS 失败: {exc}")
+            return
+        caption = f"📄 Vision {ref} · {ui.esc(ui.truncate(detail.get('address'), 160))}"
+        for index, document in enumerate((detail.get("documents") or [])[:3], start=1):
+            try:
+                data = self.vision.http.get_bytes(document["url"])
+                self.api.send_document(
+                    chat_id,
+                    vision_document_filename(document, detail.get("ref")),
+                    data,
+                    caption=caption if index == 1 else None,
+                )
+            except (TelegramError, HttpError) as exc:
+                self._notify(chat_id, callback_id, f"发送文件失败: {exc}")
+                return
+
     def send_rajan_pos(self, chat_id: Any, ref: str, callback_id: str | None = None) -> None:
         try:
             detail = self.rajan.property(ref)
@@ -491,7 +538,7 @@ class AuctionNetworkBot:
             self.open_list(chat_id, parts[1], int(parts[2]), message_id)
         elif head == "d" and len(parts) == 4:
             self.open_search_item(chat_id, parts[1], int(parts[2]), int(parts[3]), message_id)
-        elif head in ("u", "h", "ph", "dc", "e", "r") and len(parts) == 2:
+        elif head in ("u", "h", "ph", "dc", "e", "r", "v") and len(parts) == 2:
             self.open_token(chat_id, head, parts[1], message_id, cq_id)
         elif head == "fa":
             self.handle_fairs(chat_id, parts, message_id)
@@ -499,6 +546,8 @@ class AuctionNetworkBot:
             self.show_fair(chat_id, parts[1], message_id)
         elif head == "rp" and len(parts) == 2:
             self.send_rajan_pos(chat_id, parts[1], cq_id)
+        elif head == "vp" and len(parts) == 2:
+            self.send_vision_pos(chat_id, parts[1], cq_id)
         elif head == "ff" and len(parts) == 2:
             self.send_flyer(chat_id, parts[1], cq_id)
         elif head == "fp" and len(parts) == 3:
@@ -553,6 +602,8 @@ class AuctionNetworkBot:
             self.show_ehsan(chat_id, slug, message_id)
         elif head == "r":
             self.show_rajan(chat_id, slug, message_id)
+        elif head == "v":
+            self.show_vision(chat_id, slug, message_id)
         else:
             self.show_detail(chat_id, slug, message_id)
 

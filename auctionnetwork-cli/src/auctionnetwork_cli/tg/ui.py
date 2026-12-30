@@ -233,7 +233,13 @@ def detail_markup(detail: dict, token: str, back: list[dict] | None = None) -> d
         rows.append([button("🕘 历史拍卖", f"h:{token}")])
     if detail.get("documents"):
         rows.append([button("📄 文件", f"dc:{token}")])
-    rows.append([button("🏛 Ehsan 核对", f"e:{token}"), button("🔨 Rajan 核对", f"r:{token}")])
+    rows.append(
+        [
+            button("🏛 Ehsan 核对", f"e:{token}"),
+            button("🔨 Rajan 核对", f"r:{token}"),
+            button("⚡ Vision 核对", f"v:{token}"),
+        ]
+    )
     rows.append([url_button("🔗 打开网页", detail["url"])])
     tail = [button("🏠 菜单", "m")]
     if back:
@@ -274,44 +280,83 @@ def ehsan_view(detail: dict, matches: list[dict], back: list[dict] | None = None
     return "\n".join(lines), {"inline_keyboard": rows}
 
 
-def rajan_view(detail: dict, matches: list[dict], back: list[dict] | None = None) -> tuple[str, dict]:
-    lines = [
-        "<b>🔨 Rajan 公开数据</b>",
-        esc(truncate(detail.get("address") or "—", 120)),
-        "",
-    ]
-    rows: list[list[dict]] = []
+def crossref_view(
+    heading: str,
+    detail: dict,
+    matches: list[dict],
+    back: list[dict] | None,
+    pos_prefix: str,
+    empty_hint: str,
+    source: str,
+) -> tuple[str, dict]:
+    lines = [f"<b>{heading}</b>", esc(truncate(detail.get("address") or "—", 120)), ""]
     if not matches:
-        lines.append("Rajan 的清单里没有匹配到这套房产。")
-        lines.append("（他们的站内搜索忽略关键词，只能索引首页/在售/已结束三个页面）")
+        lines.append(f"{source} 的清单里没有匹配到这套房产。")
+        lines.append(empty_hint)
         return "\n".join(lines), {"inline_keyboard": [_tail_rows(back)]}
 
+    rows: list[list[dict]] = []
     for position, entry in enumerate(matches):
         extra = entry.get("detail") or {}
         ref = entry.get("ref") or "—"
         price = entry.get("reserve_price") or extra.get("reserve_price")
-        lines.append(f"<b>{esc(ref)}</b> · {esc(entry.get('property_type') or extra.get('property_type') or '—')}"
-                     + (f" · RM {price:,.0f}" if price else ""))
-        when = " ".join(part for part in (entry.get("auction_date") or extra.get("auction_date"),
-                                          entry.get("auction_time") or extra.get("auction_time")) if part)
+        kind = entry.get("title") or entry.get("property_type") or extra.get("property_type") or "—"
+        lines.append(f"<b>{esc(ref)}</b> · {esc(truncate(kind, 40))}" + (f" · RM {price:,.0f}" if price else ""))
+        when = " ".join(
+            part
+            for part in (
+                entry.get("auction_date") or extra.get("auction_date"),
+                entry.get("auction_time") or extra.get("auction_time"),
+            )
+            if part
+        )
         if when:
             lines.append(f"🗓 {esc(when)}")
         for label, value in (
             ("🏦", extra.get("bank")),
             ("👤", extra.get("borrower")),
             ("📍", extra.get("auction_venue")),
+            ("🧾", extra.get("solicitor")),
         ):
             if value:
                 lines.append(f"{label} {esc(truncate(value, 70))}")
         lines.append(f"匹配度 {entry.get('score', 0):.2f} · {esc(truncate(entry.get('address') or '', 90))}")
         lines.append("")
-        if position == 0 and extra.get("pos_url"):
-            rows.append([button(f"📄 POS {ref}", f"rp:{ref}"), url_button("🔗 网页", entry["url"])])
+        if position == 0 and _has_pos(extra):
+            rows.append([button(f"📄 POS {ref}", f"{pos_prefix}:{ref}"), url_button("🔗 网页", entry["url"])])
         else:
             rows.append([url_button(f"🔗 {ref}", entry["url"])])
-    lines.append("POS 由 Rajan 直接公开，点按钮即可下载 PDF。")
+    lines.append(f"POS 由 {source} 直接公开，点按钮即可下载 PDF。")
     rows.append(_tail_rows(back))
     return "\n".join(lines), {"inline_keyboard": rows}
+
+
+def _has_pos(detail: dict) -> bool:
+    return bool(detail.get("pos_url") or detail.get("documents"))
+
+
+def rajan_view(detail: dict, matches: list[dict], back: list[dict] | None = None) -> tuple[str, dict]:
+    return crossref_view(
+        "🔨 Rajan 公开数据",
+        detail,
+        matches,
+        back,
+        "rp",
+        "（他们的站内搜索忽略关键词，只能索引首页/在售/已结束三个页面）",
+        "Rajan",
+    )
+
+
+def vision_view(detail: dict, matches: list[dict], back: list[dict] | None = None) -> tuple[str, dict]:
+    return crossref_view(
+        "⚡ Vision Skybidz 公开数据",
+        detail,
+        matches,
+        back,
+        "vp",
+        "（试试 /show 后用地址关键词，或到 vsauction.com.my 按州/类型/价格筛选）",
+        "Vision Skybidz",
+    )
 
 
 def _tail_rows(back: list[dict] | None) -> list[dict]:

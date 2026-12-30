@@ -424,6 +424,91 @@ class BotTest(unittest.TestCase):
         self.message("/rajan")
         self.assertIn("用法", self.api.messages[-1]["text"])
 
+    def install_vision(self, matches, detail=None):
+        test = self
+
+        class FakeHttp:
+            def get_bytes(self, url):
+                test.vision_bytes = url
+                return b"%PDF-1.7 fake"
+
+        class FakeVision:
+            http = FakeHttp()
+
+            def find(self, address, limit=3):
+                return matches
+
+            def property(self, target):
+                if detail is None:
+                    from auctionnetwork_cli.client import NotFound
+
+                    raise NotFound("no detail")
+                return detail
+
+        self.bot.vision = FakeVision()
+
+    def vision_hit(self, **overrides):
+        entry = {
+            "ref": "3135",
+            "url": "https://www.vsauction.com.my/details.php?id=3135",
+            "address": "Unit No. #07-12, Block B, Tropez Residence, 80200 Johor Bahru, Johor.",
+            "reserve_price": 430000.0,
+            "auction_date": "2027-01-04",
+            "auction_time": "10:30",
+            "title": "HLB LACA (LOT 002) - JB",
+            "score": 1.0,
+        }
+        entry.update(overrides)
+        return entry
+
+    def test_vision_button_shows_bank_and_pos(self):
+        self.install_vision(
+            [
+                self.vision_hit(
+                    detail={
+                        "ref": "3135",
+                        "address": "Unit No. #07-12, Block B, Tropez Residence",
+                        "bank": "Hong Leong Bank Berhad",
+                        "borrower": "Tan Ah Kow",
+                        "solicitor": "Messrs Foo & Partners",
+                        "documents": [{"url": "https://www.vsauction.com.my/upload/x.pdf", "name": "x.pdf"}],
+                    }
+                )
+            ]
+        )
+        self.message("/show demo-property-0")
+        datas = callback_data(self.api.messages[-1]["markup"])
+        self.assertTrue(any(data.startswith("v:") for data in datas))
+        token = [data for data in datas if data.startswith("v:")][0].split(":")[1]
+        self.callback(f"v:{token}")
+        text = self.api.edits[-1]["text"]
+        self.assertIn("Hong Leong Bank Berhad", text)
+        self.assertIn("Messrs Foo &amp; Partners", text)
+        self.assertIn("vp:3135", callback_data(self.api.edits[-1]["markup"]))
+
+    def test_vision_pos_button_sends_pdf(self):
+        self.install_vision(
+            [self.vision_hit()],
+            detail={
+                "ref": "3135",
+                "address": "Tropez Residence",
+                "documents": [{"url": "https://www.vsauction.com.my/upload/x.pdf", "name": "x.pdf"}],
+            },
+        )
+        self.callback("vp:3135")
+        self.assertEqual(len(self.api.documents), 1)
+        self.assertTrue(self.api.documents[0]["filename"].startswith("vision-3135-"))
+        self.assertEqual(self.api.documents[0]["content_type"], "application/pdf")
+
+    def test_vision_command_without_match(self):
+        self.install_vision([])
+        self.message("/vision demo-property-0")
+        self.assertIn("没有匹配", self.api.messages[-1]["text"])
+
+    def test_vision_command_needs_target(self):
+        self.message("/vision")
+        self.assertIn("用法", self.api.messages[-1]["text"])
+
     def test_fairs_flow(self):
         self.message("/fairs")
         self.assertIn("Rajan", self.api.messages[-1]["text"])
