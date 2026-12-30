@@ -508,6 +508,9 @@ def cmd_ehsan(args: argparse.Namespace) -> int:
     sub = getattr(args, "ehsan_command", None)
     if sub == "match":
         return cmd_ehsan_match(args)
+    if sub not in ("list", "show"):
+        print("usage: auction ehsan {list,show,match} ...", file=sys.stderr)
+        return 2
     client = make_ehsan(args)
     if sub == "list":
         result = client.listing(page=args.page, source=args.source)
@@ -525,7 +528,11 @@ def cmd_ehsan(args: argparse.Namespace) -> int:
         )
         return 0
     if sub == "show":
-        detail = client.property(args.target)
+        try:
+            detail = client.property(args.target)
+        except (NotFound, HttpError, OSError) as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 1
         if args.json:
             print(json.dumps(detail, indent=2, ensure_ascii=False))
         else:
@@ -594,13 +601,20 @@ def cmd_rajan(args: argparse.Namespace) -> int:
     sub = getattr(args, "rajan_command", None)
     if sub == "match":
         return cmd_rajan_match(args)
+    if sub not in ("list", "show", "pos"):
+        print("usage: auction rajan {list,show,pos,match} ...", file=sys.stderr)
+        return 2
     client = make_rajan(args)
     if sub == "list":
-        if args.source == "all":
-            items = list(client.iter_listings())
-            result = {"items": items, "source": "all", "count": len(items)}
-        else:
-            result = client.listing(source=args.source, state=args.state)
+        try:
+            if args.source == "all":
+                items = list(client.iter_listings())
+                result = {"items": items, "source": "all", "count": len(items)}
+            else:
+                result = client.listing(source=args.source, state=args.state)
+        except (HttpError, OSError, ValueError) as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 1
         if args.json:
             print(json.dumps(result, indent=2, ensure_ascii=False))
             return 0
@@ -612,7 +626,11 @@ def cmd_rajan(args: argparse.Namespace) -> int:
         print(f"{len(items)} listings (source: {result['source']})")
         return 0
     if sub == "show":
-        detail = client.property(args.target)
+        try:
+            detail = client.property(args.target)
+        except (NotFound, HttpError, OSError) as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 1
         if args.json:
             print(json.dumps(detail, indent=2, ensure_ascii=False))
         else:

@@ -236,5 +236,13 @@ class CliTest(unittest.TestCase):
         self.assertIn("rajan-3919-", out)
 
     def test_no_subcommand(self):
-        code, _ = self.run_cli(["rajan"], None)
+        with contextlib.redirect_stderr(io.StringIO()):
+            code = cli.main(["rajan"])
         self.assertEqual(code, 2)
+
+    def test_show_failure_is_reported(self):
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            code, _ = self.run_cli(["rajan", "show", "123"], self.client())
+        self.assertEqual(code, 1)
+        self.assertIn("error:", err.getvalue())
