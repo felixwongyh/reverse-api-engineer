@@ -339,6 +339,36 @@ Leong   14888   No. 6, Jalan Eco Forest 2/2A, 43500 Semenyih
 
 Telegram：详情页 `📋 Leong 核对` 按钮或 `/leong 227984`；命中的是公开链接 + `📄 POS 申请` 按钮（不是发文件，因为他们不发文件）。
 
+### 交叉核对 Arena Auctioneers（银行 + 律师行 + 市场价 + POS PDF）
+
+Arena（`arenaauctioneers.com`，Shah Alam）是目前字段最全的一家，而且**POS 直接公开**（带水印）：
+
+- `GET /properties/?addr=<地址片段>` 的地址筛选真的能用（`keywords=` 那个框反而被忽略），州/类型/价格也走同一套 GET 参数；他们自己的 `states=` 偶尔会漏进别州的房子（Arena 数据本身的问题），要精确就再加 `--addr`
+- `GET /property/<id>` 用 `<dt>/<dd>` 给出：`Bank / Plaintiff`、`Auction Date`（含时间）、`Firm`（律师行）、`Reserve Price`、`Market Price`、`Type`、`POS`，另有 `LACA` / `1st AUCTION` 之类的标签
+- `/pos/<id>` 是段 JS 跳转，落到 `/pos-pdf?bank=<银行>&lotid=<id>&type=none&watermark=true`，**任何人可下载**，PDF 里直接写着借款人姓名和 NRIC
+
+```bash
+auction arena list --addr "Residensi Encorp"      # 他们的 addr 搜索是子串匹配
+auction arena list --state Johor --bank AMBANK --max-price 400000
+auction arena show 100807                          # 银行 / 律师行 / 储备价 / 市场价 / POS 状态
+auction arena pos 100807 -o ./pos                  # 存 POS PDF（默认不发到邮箱，直接下载）
+auction arena match 227984                         # 按地址反查 Arena 的 lot
+```
+
+同一套 Residensi Encorp 的对照：
+
+```
+AuctionNetwork  residensi-encorp-...-johor-5   premium_gated=true，RM330,000
+Arena   100807  AMBANK (M) BERHAD (P) · NOR DING & CO (JOHOR BAHRU)
+                8 Jan 2027, 11:30 AM · LACA · 1st AUCTION
+                Reserve RM330,000 · Market RM396,000
+                POS PDF：公开（watermark=true），内含借款人姓名与 NRIC
+```
+
+`match` 会先拿整段地址去 `addr=` 搜，搜不到再逐步放宽成两个最长词、单个最长词，最后按地址打分，并顺手把命中 lot 的详情页补上（律师行、市场价、POS 状态）。
+
+Telegram：详情页 `🏟 Arena 核对` 按钮或 `/arena 227984`；命中行有 `📄 POS` 按钮，点了直接把 PDF 发到聊天里。
+
 ### 5. Telegram 机器人
 
 > 从零上手（建 bot、拿 chat id、手机操作、systemd 常驻、排错）见 **[TUTORIAL.zh.md](TUTORIAL.zh.md)**，常用筛选/关注组合见 **[PRESETS.zh.md](PRESETS.zh.md)**。
@@ -373,6 +403,8 @@ nohup auction-telegram > auction-bot.log 2>&1 &    # 后台常驻
 | Vision 核对页 `📄 POS` | 把 Vision Skybidz 公开的 POS PDF 直接发到聊天里 |
 | 详情页 `📋 Leong 核对` / `/leong 227984` | 用 Leong 公开清单补储备价、面积、银行编号、批次 |
 | Leong 核对页 `📄 POS 申请` | 打开 Leong 的 POS 申请表（他们的 POS 不公开下载） |
+| 详情页 `🏟 Arena 核对` / `/arena 227984` | 用 Arena 公开页面补银行全名、律师行、市场价 |
+| Arena 核对页 `📄 POS` | 直接把 Arena 公开的 POS PDF 发到聊天里 |
 | `/watch state=Selangor type=Terrace max=300000` | 关注条件，有新上架 / 降价 / 改期就推送 |
 | `/watches` / `/unwatch 1` / `/unwatch all` | 管理关注 |
 
@@ -446,6 +478,9 @@ auction lookups --refresh   # 重新从站点抓州属/类别
 | Leong 拍卖日程 | `https://leongauctioneer.com/Listing/GetMyAuctionData` | JSON：`Id` / `BankCode` / `AuctionDateFormatFullCalendar` |
 | Leong 列表 | `https://leongauctioneer.com/property-for-auction/IndexLink?page=N&state=&propertyType=&type=` | `a.media-heading` 卡片、`<h5>` 类型、`<p><strong>字段 : </strong>值` |
 | Leong POS | `https://leongauctioneer.com/PosRequests/Create/<id>` | 申请表单（姓名/联系），PDF 由对方邮件发送——只给链接 |
+| Arena 列表 | `https://arenaauctioneers.com/properties/?addr=&states=&general_type=&bank=&minprice=&maxprice=&page=properties&pg=N` | `a.prc-card-link` 卡片、`span.prc-price`、`span.prc-chip`（日期/银行/LACA） |
+| Arena 详情 | `https://arenaauctioneers.com/property/<id>` | `<dt>字段</dt><dd>值</dd>`（Bank / Plaintiff、Firm、Reserve、Market）、`span.pd-tag` |
+| Arena POS | `/pos/<id>` → JS 跳到 `/pos-pdf?bank=…&lotid=…&type=none&watermark=true` | 公开 PDF，含借款人姓名 + NRIC |
 
 筛选参数（`/explore`）：`q`、`state`、`category`、`min_price`、`max_price`、`listing_type`、`auction_fair`、`sort`（`latest_auction` / `latest_listing` / `lowest_price` / `highest_price`）、`page`。
 
@@ -473,7 +508,8 @@ src/auctionnetwork_cli/ehsan.py   Ehsan 拍卖行：公开列表 / 详情解析
 src/auctionnetwork_cli/rajan.py   Rajan 拍卖行：列表 / 详情 / POS 下载
 src/auctionnetwork_cli/vision.py  Vision Skybidz：带筛选的列表 / 详情 / POS 下载
 src/auctionnetwork_cli/leong.py   Leong：拍卖日程 JSON / 列表 / POS 申请链接
-src/auctionnetwork_cli/cli.py     命令行与输出格式（search/show/history/photos/docs/fairs/fair/fair-for/calendar/lookups/ehsan/rajan/vision/leong）
+src/auctionnetwork_cli/arena.py   Arena：addr 搜索 / 详情 / 公开 POS PDF
+src/auctionnetwork_cli/cli.py     命令行与输出格式（search/show/history/photos/docs/fairs/fair/fair-for/calendar/lookups/ehsan/rajan/vision/leong/arena）
 src/auctionnetwork_cli/tg/api.py  Telegram Bot API（getUpdates / sendMessage / sendPhoto / sendDocument）
 src/auctionnetwork_cli/tg/ui.py   消息文本与 inline keyboard
 src/auctionnetwork_cli/tg/store.py 搜索会话缓存（分页不重复抓）

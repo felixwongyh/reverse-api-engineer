@@ -13,6 +13,7 @@ from typing import Any, Iterable
 from .client import LISTING_TYPES, SORT_KEYS, AuctionNetworkClient, NotFound
 from .ehsan import SOURCES as EHSAN_SOURCES
 from .ehsan import EhsanClient
+from .arena import ArenaClient
 from .leong import LeongClient
 from .leong import property_id as leong_id
 from .leong import property_type_id, state_id
@@ -46,6 +47,15 @@ RAJAN_COLUMNS = [
     ("property_type", "TYPE", 22),
     ("status", "STATUS", 10),
     ("address", "ADDRESS", 56),
+]
+
+ARENA_COLUMNS = [
+    ("ref", "LOT", 8),
+    ("auction_date", "DATE", 11),
+    ("auction_time", "TIME", 8),
+    ("reserve_price", "RESERVE (RM)", 13),
+    ("bank", "BANK", 12),
+    ("address", "ADDRESS", 52),
 ]
 
 LEONG_COLUMNS = [
@@ -306,6 +316,45 @@ def build_parser() -> argparse.ArgumentParser:
     leong_match.add_argument("--delay", type=float, default=0.5)
     leong_match.add_argument("--timeout", type=float, default=40.0)
     leong_match.add_argument("--cookie", default=os.environ.get("AUCTIONNETWORK_COOKIE"))
+
+    arena = sub.add_parser("arena", help="cross-check Arena Auctioneers (bank, firm, reserve, POS PDF)")
+    arena_sub = arena.add_subparsers(dest="arena_command")
+
+    arena_list = arena_sub.add_parser("list", help="browse Arena listings (their addr filter works)")
+    arena_list.add_argument("--addr", help="address substring, e.g. 'Residensi Encorp'")
+    arena_list.add_argument("--state", help="state name, e.g. Johor")
+    arena_list.add_argument("--type", dest="general_type", help="general type, e.g. Terrace/Link/Townhouse/Cluster/Detached")
+    arena_list.add_argument("--bank", help="bank name substring, e.g. AMBANK")
+    arena_list.add_argument("--min-price", help="minimum reserve price")
+    arena_list.add_argument("--max-price", help="maximum reserve price")
+    arena_list.add_argument("--page", type=int, default=1)
+    arena_list.add_argument("--json", action="store_true")
+    arena_list.add_argument("--delay", type=float, default=0.5)
+    arena_list.add_argument("--timeout", type=float, default=40.0)
+
+    arena_show = arena_sub.add_parser("show", help="one Arena lot by id or URL")
+    arena_show.add_argument("target", help="lot id like 100807 or a property URL")
+    arena_show.add_argument("--json", action="store_true")
+    arena_show.add_argument("--delay", type=float, default=0.5)
+    arena_show.add_argument("--timeout", type=float, default=40.0)
+
+    arena_pos = arena_sub.add_parser("pos", help="download the public (watermarked) POS PDF")
+    arena_pos.add_argument("target", help="lot id like 100807 or a property URL")
+    arena_pos.add_argument("-o", "--out", default=".", help="directory to save into")
+    arena_pos.add_argument("--force", action="store_true", help="overwrite an existing file")
+    arena_pos.add_argument("--json", action="store_true")
+    arena_pos.add_argument("--delay", type=float, default=0.5)
+    arena_pos.add_argument("--timeout", type=float, default=60.0)
+
+    arena_match = arena_sub.add_parser(
+        "match", help="find the Arena lot behind an auctionnetwork property"
+    )
+    arena_match.add_argument("target", help="property URL, slug or numeric property id")
+    arena_match.add_argument("--limit", type=int, default=3)
+    arena_match.add_argument("--json", action="store_true")
+    arena_match.add_argument("--delay", type=float, default=0.5)
+    arena_match.add_argument("--timeout", type=float, default=40.0)
+    arena_match.add_argument("--cookie", default=os.environ.get("AUCTIONNETWORK_COOKIE"))
 
     fair_for = sub.add_parser(
         "fair-for", help="find the auction fair (auctioneer, bank, venue) listing a property"
@@ -756,6 +805,103 @@ def cmd_rajan(args: argparse.Namespace) -> int:
     return 2
 
 
+def make_arena(args: argparse.Namespace) -> ArenaClient:
+    return ArenaClient(http=HttpClient(delay=args.delay, timeout=args.timeout))
+
+
+def print_arena(detail: dict) -> None:
+    when = " ".join(part for part in (detail.get("auction_date"), detail.get("auction_time")) if part)
+    lines = [
+        f"{detail.get('ref')}  ·  {detail.get('property_type') or '-'}",
+        "",
+        f"  Address      {detail.get('address') or '-'}",
+        f"  Bank         {detail.get('bank') or '-'}",
+        f"  Firm         {detail.get('firm') or '-'}",
+        f"  Auction      {when or '-'}",
+        f"  Reserve      {'RM ' + money(detail.get('reserve_price')) if detail.get('reserve_price') else '-'}",
+        f"  Market       {'RM ' + money(detail.get('market_price')) if detail.get('market_price') else '-'}",
+        f"  POS          {detail.get('pos_status') or '-'}",
+        f"  Tags         {', '.join(detail.get('tags') or []) or '-'}",
+        f"  Link         {detail.get('url')}",
+    ]
+    print("\n".join(lines))
+
+
+def cmd_arena_match(args: argparse.Namespace) -> int:
+    property_detail = make_client(args).detail(args.target)
+    matches = make_arena(args).find(property_detail.get("address"), limit=args.limit)
+    if args.json:
+        print(json.dumps({"property": property_detail, "matches": matches}, indent=2, ensure_ascii=False))
+        return 0 if matches else 1
+    print(property_detail.get("address") or "-")
+    if not matches:
+        print("no Arena lot matched this address", file=sys.stderr)
+        return 1
+    print("\nArena Auctioneers candidates")
+    for entry in matches:
+        print(f"  [{entry['score']:.2f}] {entry['ref']}  {entry.get('bank') or ''}  RM {money(entry.get('reserve_price'))}")
+        print(f"         {entry.get('address')}")
+        print(f"         {entry.get('auction_when') or '-'} · LACA={entry.get('laca')}")
+        print(f"         {entry.get('url')}")
+    print("\nNext: `auction arena show <lot>` for the firm, `auction arena pos <lot> -o ./pos` for the POS PDF.")
+    return 0
+
+
+def cmd_arena(args: argparse.Namespace) -> int:
+    sub = getattr(args, "arena_command", None)
+    if sub == "match":
+        return cmd_arena_match(args)
+    if sub not in ("list", "show", "pos"):
+        print("usage: auction arena {list,show,pos,match} ...", file=sys.stderr)
+        return 2
+    client = make_arena(args)
+    if sub == "list":
+        try:
+            result = client.search(
+                addr=args.addr,
+                state=args.state,
+                general_type=args.general_type,
+                bank=args.bank,
+                min_price=args.min_price,
+                max_price=args.max_price,
+                page=args.page,
+            )
+        except (HttpError, OSError, ValueError) as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 1
+        if args.json:
+            print(json.dumps(result, indent=2, ensure_ascii=False))
+            return 0
+        if not result["items"]:
+            print("No listings.")
+            return 0
+        print(render_table(ARENA_COLUMNS, result["items"]))
+        print(f"{len(result['items'])} lots on page {args.page}")
+        return 0
+    if sub == "show":
+        try:
+            detail = client.property(args.target)
+        except (NotFound, HttpError, OSError) as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 1
+        if args.json:
+            print(json.dumps(detail, indent=2, ensure_ascii=False))
+        else:
+            print_arena(detail)
+        return 0
+    try:
+        saved = client.download_pos(args.target, directory=args.out, force=args.force)
+    except (NotFound, HttpError, OSError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    if args.json:
+        print(json.dumps(saved, indent=2, ensure_ascii=False))
+    else:
+        print(f"{'saved ' if saved['downloaded'] else 'exists'} {saved['file']}")
+        print(f"source  {saved['url']}")
+    return 0
+
+
 def make_leong(args: argparse.Namespace) -> LeongClient:
     return LeongClient(http=HttpClient(delay=args.delay, timeout=args.timeout))
 
@@ -1167,6 +1313,7 @@ def main(argv: Iterable[str] | None = None) -> int:
             "rajan": cmd_rajan,
             "vision": cmd_vision,
             "leong": cmd_leong,
+            "arena": cmd_arena,
             "calendar": cmd_calendar,
             "lookups": cmd_lookups,
         }.get(args.command)

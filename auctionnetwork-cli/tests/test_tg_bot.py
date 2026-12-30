@@ -560,6 +560,80 @@ class BotTest(unittest.TestCase):
         self.message("/leong")
         self.assertIn("用法", self.api.messages[-1]["text"])
 
+    def install_arena(self, matches, pdf=b"%PDF-1.7 arena"):
+        class FakeArena:
+            def __init__(self):
+                self.http = self
+
+            def find(self, address, limit=3):
+                return matches
+
+            def property(self, ref):
+                return {
+                    "ref": ref,
+                    "address": "NO. T1-L29-08, RESIDENSI ENCORP, PUTERI HARBOUR, JOHOR",
+                    "pos_available": True,
+                }
+
+            def pos_pdf(self, detail):
+                return {"ref": detail["ref"], "url": "https://arenaauctioneers.com/pos-pdf?lotid=100807"}
+
+            def get_bytes(self, url):
+                return pdf
+
+        self.bot.arena = FakeArena()
+
+    def test_arena_button_sends_pos_pdf(self):
+        self.install_arena(
+            [
+                {
+                    "ref": "100807",
+                    "url": "https://arenaauctioneers.com/property/100807",
+                    "address": "NO. T1-L29-08 RESIDENSI ENCORP PERSIARAN DATO` SERI AMAR DIRAJA PUTERI HARBOUR",
+                    "property_type": "A Service Apartment Unit",
+                    "reserve_price": 330000.0,
+                    "auction_date": "2027-01-08",
+                    "auction_time": "11:30 AM",
+                    "bank": "AMBANK",
+                    "laca": True,
+                    "score": 0.61,
+                    "detail": {
+                        "ref": "100807",
+                        "bank": "AMBANK (M) BERHAD (P)",
+                        "firm": "NOR DING & CO (JOHOR BAHRU)",
+                        "market_price": 396000.0,
+                        "pos_available": True,
+                    },
+                }
+            ]
+        )
+        self.message("/show demo-property-0")
+        datas = callback_data(self.api.messages[-1]["markup"])
+        self.assertTrue(any(data.startswith("a:") for data in datas))
+        token = [data for data in datas if data.startswith("a:")][0].split(":")[1]
+        self.callback(f"a:{token}")
+        text = self.api.edits[-1]["text"]
+        self.assertIn("AMBANK (M) BERHAD (P)", text)
+        self.assertIn("NOR DING", text)
+        self.assertIn("396,000", text)
+        pos = [
+            data
+            for row in self.api.edits[-1]["markup"]["inline_keyboard"]
+            for data in callback_data({"inline_keyboard": [row]})
+        ]
+        self.assertIn("ap:100807", pos)
+        self.callback("ap:100807")
+        self.assertEqual(self.api.documents[-1]["filename"], "arena-100807-pos.pdf")
+
+    def test_arena_command_without_match(self):
+        self.install_arena([])
+        self.message("/arena demo-property-0")
+        self.assertIn("没有匹配", self.api.messages[-1]["text"])
+
+    def test_arena_command_needs_target(self):
+        self.message("/arena")
+        self.assertIn("用法", self.api.messages[-1]["text"])
+
     def test_fairs_flow(self):
         self.message("/fairs")
         self.assertIn("Rajan", self.api.messages[-1]["text"])

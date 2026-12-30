@@ -241,6 +241,7 @@ def detail_markup(detail: dict, token: str, back: list[dict] | None = None) -> d
         ]
     )
     rows.append([button("📋 Leong 核对", f"l:{token}")])
+    rows.append([button("🏟 Arena 核对", f"a:{token}")])
     rows.append([url_button("🔗 打开网页", detail["url"])])
     tail = [button("🏠 菜单", "m")]
     if back:
@@ -315,10 +316,11 @@ def crossref_view(
         if when:
             lines.append(f"🗓 {esc(when)}")
         for label, value in (
-            ("🏦", extra.get("bank")),
-            ("👤", extra.get("borrower")),
-            ("📍", extra.get("auction_venue")),
-            ("🧾", extra.get("solicitor")),
+            ("🏦", _first(extra, entry, "bank")),
+            ("👤", _first(extra, entry, "borrower")),
+            ("📍", _first(extra, entry, "auction_venue")),
+            ("🧾", _first(extra, entry, "solicitor", "firm")),
+            ("💹", _money_line(_first(extra, entry, "market_price"))),
         ):
             if value:
                 lines.append(f"{label} {esc(truncate(value, 70))}")
@@ -326,7 +328,7 @@ def crossref_view(
         lines.append("")
         if position == 0:
             buttons = [url_button("🔗 网页", entry["url"])]
-            if _has_pos(extra):
+            if _has_pos(extra) or _has_pos(entry):
                 buttons.insert(0, button(f"📄 POS {ref}", f"{pos_prefix}:{ref}"))
             elif entry.get("pos_request"):
                 buttons.insert(0, url_button("📄 POS 申请", entry["pos_request"]))
@@ -338,8 +340,20 @@ def crossref_view(
     return "\n".join(lines), {"inline_keyboard": rows}
 
 
+def _first(primary: dict, secondary: dict, *keys: str):
+    for source in (primary, secondary):
+        for key in keys:
+            if source.get(key):
+                return source[key]
+    return None
+
+
+def _money_line(value) -> str | None:
+    return f"市场价 RM {value:,.0f}" if value else None
+
+
 def _has_pos(detail: dict) -> bool:
-    return bool(detail.get("pos_url") or detail.get("documents"))
+    return bool(detail.get("pos_url") or detail.get("documents") or detail.get("pos_available"))
 
 
 def rajan_view(detail: dict, matches: list[dict], back: list[dict] | None = None) -> tuple[str, dict]:
@@ -351,6 +365,19 @@ def rajan_view(detail: dict, matches: list[dict], back: list[dict] | None = None
         "rp",
         "（他们的站内搜索忽略关键词，只能索引首页/在售/已结束三个页面）",
         "Rajan",
+    )
+
+
+def arena_view(detail: dict, matches: list[dict], back: list[dict] | None = None) -> tuple[str, dict]:
+    return crossref_view(
+        "🏟 Arena 公开数据",
+        detail,
+        matches,
+        back,
+        "ap",
+        "（Arena 的 addr 搜索只做子串匹配，这里用整段地址再逐步放宽）",
+        "Arena",
+        footer="Arena 的 POS 是公开的（带水印），点「📄 POS」直接把 PDF 发到聊天里。",
     )
 
 
