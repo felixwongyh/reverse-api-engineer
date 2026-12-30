@@ -375,32 +375,34 @@ class MemberViewTest(unittest.TestCase):
         self.assertTrue(self.detail["member_view"])
         self.assertEqual(self.detail["gated"], [])
 
-    def test_member_fields_stay_unread(self):
-        self.assertIsNone(self.detail["plaintiff"])
-        self.assertIsNone(self.detail["defendant"])
-        self.assertIsNone(self.detail["reference"])
+    def test_member_fields_are_read_by_default(self):
+        self.assertTrue(self.detail["member_fields"])
+        self.assertEqual(self.detail["plaintiff"], "Some Bank Berhad")
+        self.assertEqual(self.detail["defendant"], "Someone")
+        self.assertEqual(self.detail["reference"], "PTC1")
+        self.assertEqual(self.detail["unit_address"], "Unit No. B-1-2, Jalan A, 43200 Cheras")
 
-    def test_unit_number_is_not_kept(self):
+    def test_address_stays_public(self):
         self.assertEqual(self.detail["address"], "Jalan A, 43200 Cheras")
 
     def test_public_fields_still_parse(self):
         self.assertEqual(self.detail["reserve_price"], 300000.0)
         self.assertEqual(self.detail["area"], 900)
 
-    def test_opt_in_reads_the_member_fields(self):
-        parsed = parse_detail(MEMBER_VIEW, include_member=True)
-        self.assertTrue(parsed["member_fields"])
-        self.assertEqual(parsed["plaintiff"], "Some Bank Berhad")
-        self.assertEqual(parsed["defendant"], "Someone")
-        self.assertEqual(parsed["reference"], "PTC1")
-        self.assertEqual(parsed["unit_address"], "Unit No. B-1-2, Jalan A, 43200 Cheras")
-        self.assertEqual(parsed["address"], "Jalan A, 43200 Cheras")
-
-    def test_opt_in_does_nothing_on_the_anonymous_page(self):
-        parsed = parse_detail(detail(), include_member=True)
+    def test_opt_out_drops_the_member_fields(self):
+        parsed = parse_detail(MEMBER_VIEW, include_member=False)
         self.assertFalse(parsed["member_fields"])
         self.assertIsNone(parsed["plaintiff"])
+        self.assertIsNone(parsed["defendant"])
         self.assertIsNone(parsed["reference"])
+        self.assertIsNone(parsed["unit_address"])
+
+    def test_anonymous_page_has_no_member_fields_either_way(self):
+        for include in (True, False):
+            parsed = parse_detail(detail(), include_member=include)
+            self.assertFalse(parsed["member_view"])
+            self.assertIsNone(parsed["plaintiff"])
+            self.assertIsNone(parsed["reference"])
 
 
 class DetailClientTest(unittest.TestCase):
@@ -487,19 +489,19 @@ class CliDetailTest(unittest.TestCase):
         self.assertEqual(payload["id"], "155336")
         self.assertEqual(payload["reserve_price"], 261000.0)
 
-    def test_show_member_flag_reads_the_signed_in_save(self):
+    def test_show_reads_member_fields_and_can_skip_them(self):
         with tempfile.NamedTemporaryFile("w", suffix=".html", delete=False, encoding="utf-8") as handle:
             handle.write(MEMBER_VIEW)
             path = handle.name
         try:
-            _code, out, _err = self.run_cli(["ncm", "show", "9", "--html", path, "--member"], self.client())
+            _code, out, _err = self.run_cli(["ncm", "show", "9", "--html", path], self.client())
             self.assertIn("银行/原告 Some Bank Berhad", out)
             self.assertIn("参考号 PTC1", out)
             self.assertIn("门牌 Unit No. B-1-2", out)
 
-            _code, public, _err = self.run_cli(["ncm", "show", "9", "--html", path], self.client())
+            _code, public, _err = self.run_cli(["ncm", "show", "9", "--html", path, "--no-member"], self.client())
             self.assertNotIn("Some Bank Berhad", public)
-            self.assertIn("--member", public)
+            self.assertIn("--no-member", public)
         finally:
             Path(path).unlink()
 

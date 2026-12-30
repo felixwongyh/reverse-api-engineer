@@ -573,9 +573,10 @@ def build_parser() -> argparse.ArgumentParser:
     ncm_show.add_argument("--html", help="parse a detail page saved from a browser instead of fetching")
     ncm_show.add_argument("--json", action="store_true")
     ncm_show.add_argument(
-        "--member",
-        action="store_true",
-        help="also read the member-only fields (bank, borrower, reference no., unit no.) from a page you saved while signed in",
+        "--no-member",
+        dest="member",
+        action="store_false",
+        help="skip the member-only fields (bank, borrower, reference no., unit no.) of a page you saved while signed in",
     )
     ncm_show.add_argument("--delay", type=float, default=1.0)
     ncm_show.add_argument("--timeout", type=float, default=40.0)
@@ -1616,7 +1617,7 @@ def cmd_ncm_show(args: argparse.Namespace) -> int:
     if detail.get("gated"):
         print(f"🔒 {', '.join(detail['gated'])} 需登录他们网站才能看，本工具不代取")
     if detail.get("member_view") and not detail.get("member_fields"):
-        print("ℹ️ 这份页面是登录后的会员视图：加 --member 可读出 Reference No. / 银行 / 借款人 / 单位号（只解析你自己存的页面，网络抓取永远是匿名的）")
+        print("ℹ️ 会员字段已跳过（--no-member）：Reference No. / 银行 / 借款人 / 单位号不输出")
     if detail.get("unit_address"):
         print(f"门牌 {detail['unit_address']}")
     if detail.get("reference"):

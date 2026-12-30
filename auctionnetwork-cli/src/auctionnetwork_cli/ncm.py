@@ -282,10 +282,10 @@ class NcmClient:
             )
         return matches
 
-    def detail(self, target: str, html: str | None = None, include_member: bool = False) -> dict:
+    def detail(self, target: str, html: str | None = None, include_member: bool = True) -> dict:
         """One lot from `/property/<id>/<slug>`; card fields plus deposit, venue, parties.
 
-        Fetches are anonymous, so `include_member` only has an effect on a page you
+        Fetches are anonymous, so the member fields only ever appear for a page you
         saved yourself while signed in and passed through `html=`.
         """
         if html is None:
@@ -373,13 +373,13 @@ def _labels(html: str) -> dict[str, dict]:
     return pairs
 
 
-def parse_detail(html: str, now: dt.datetime | None = None, include_member: bool = False) -> dict:
+def parse_detail(html: str, now: dt.datetime | None = None, include_member: bool = True) -> dict:
     """`/property/<id>/<slug>`: reserve, deposit, auction date, venue, parties.
 
     The card fields are repeated here, so this returns the same key names where they
     overlap. The bank / borrower / reference no. / unit no. only exist in a page saved
     from a signed-in session: `member_view` reports which kind of page this is, and
-    those fields stay empty unless the caller opts in with `include_member`.
+    `include_member=False` drops those four for callers that want the public view only.
     """
     listing = _ld(html, "RealEstateListing")
     entity = listing.get("mainEntity") or {}
