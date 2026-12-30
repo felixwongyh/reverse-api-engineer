@@ -282,11 +282,15 @@ class NcmClient:
             )
         return matches
 
-    def detail(self, target: str, html: str | None = None) -> dict:
-        """One lot from `/property/<id>/<slug>`; card fields plus deposit, venue, gated parties."""
+    def detail(self, target: str, html: str | None = None, include_member: bool = False) -> dict:
+        """One lot from `/property/<id>/<slug>`; card fields plus deposit, venue, parties.
+
+        Fetches are anonymous, so `include_member` only has an effect on a page you
+        saved yourself while signed in and passed through `html=`.
+        """
         if html is None:
             html = self._fetch_page(detail_url(target))
-        data = parse_detail(html)
+        data = parse_detail(html, include_member=include_member)
         data["url"] = data.get("url") or detail_url(target)
         return data
 
@@ -369,12 +373,13 @@ def _labels(html: str) -> dict[str, dict]:
     return pairs
 
 
-def parse_detail(html: str, now: dt.datetime | None = None) -> dict:
-    """`/property/<id>/<slug>`: reserve, deposit, auction date, venue, gated parties.
+def parse_detail(html: str, now: dt.datetime | None = None, include_member: bool = False) -> dict:
+    """`/property/<id>/<slug>`: reserve, deposit, auction date, venue, parties.
 
     The card fields are repeated here, so this returns the same key names where they
-    overlap. `plaintiff` / `defendant` come back as None with `gated` naming them:
-    the site only shows them to signed-in members and we do not touch that.
+    overlap. The bank / borrower / reference no. / unit no. only exist in a page saved
+    from a signed-in session: `member_view` reports which kind of page this is, and
+    those fields stay empty unless the caller opts in with `include_member`.
     """
     listing = _ld(html, "RealEstateListing")
     entity = listing.get("mainEntity") or {}
@@ -408,7 +413,9 @@ def parse_detail(html: str, now: dt.datetime | None = None) -> dict:
     # A signed-in save shows `Reference No.`, the bank and the borrower; the public page
     # says "Login to view". Those stay unread no matter which save we are handed.
     member_view = bool(labels.get("Reference No.", {}).get("value")) or "Plaintiff / Assignee" not in gated
-    address = (entity.get("address") or {}).get("streetAddress") or labels.get("Address", {}).get("value")
+    member = member_view and include_member
+    grid_address = labels.get("Address", {}).get("value")
+    address = (entity.get("address") or {}).get("streetAddress") or grid_address
     if address:
         address = _UNIT_PREFIX.sub("", address)
     psf = None
@@ -439,10 +446,12 @@ def parse_detail(html: str, now: dt.datetime | None = None) -> dict:
         "auction_label": _text(_SCHEDULE.search(html).group(1)) if _SCHEDULE.search(html) else None,
         "venue": _text(venue.get("name")) or labels.get("Auction Venue", {}).get("value"),
         "venue_address": _text(venue.get("address")) or labels.get("Auction Venue", {}).get("sub"),
-        "plaintiff": None if member_view else labels.get("Plaintiff / Assignee", {}).get("value"),
-        "defendant": None if member_view else labels.get("Defendant / Assignor", {}).get("value"),
-        "reference": None if member_view else labels.get("Reference No.", {}).get("value"),
+        "plaintiff": labels.get("Plaintiff / Assignee", {}).get("value") if member else None,
+        "defendant": labels.get("Defendant / Assignor", {}).get("value") if member else None,
+        "reference": labels.get("Reference No.", {}).get("value") if member else None,
+        "unit_address": grid_address if member else None,
         "member_view": member_view,
+        "member_fields": member,
         "gated": gated,
         "pos_request": "pos-request" in html,
         "register_url": (_REGTB.search(html).group(1) if _REGTB.search(html) else None),

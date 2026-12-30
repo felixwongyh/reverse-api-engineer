@@ -338,9 +338,12 @@ auction ncm find 227984                 # 拿 AN 的地址当关键词，按整�
 auction ncm show 155336/Suria-Residence-Cheras-Selangor   # 单套：定金 / 场地 / 房卫 / 项目资料
 auction ncm find 227984 --detail        # 命中后打开他们的详情页
 auction ncm list --html saved.html      # 被 WAF 挡住时：解析浏览器里存下来的页面
+auction ncm show 155336 --html 登录后另存.html --member   # 你自己登录的页面：银行 / 借款人 / 参考号 / 门牌
 ```
 
 bot：详情页 `🏦 NCM 核对`，命中行点「网页」开他们的详情页（POS 在他们页面上，本工具不代下）。
+
+会员字段（银行 / 借款人 / `Reference No.` / 门牌号）只在你**自己登录后另存**的页面上存在：加 `--member` 才读，网络抓取永远匿名、不登录。`Defendant / Assignor` 是个人姓名，别外传。
 
 用法要点：AN 的储备价是「这场拍卖的底价」，NCM 卡片上的原价是「他们自己上一轮挂的价」，两个并排就知道这套被砍了几轮。卡片上出现 `Auc Doc` 只说明有 POS，文件本身要点进他们的详情页看。
 

@@ -2,6 +2,7 @@ import contextlib
 import datetime as dt
 import io
 import json
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -386,6 +387,21 @@ class MemberViewTest(unittest.TestCase):
         self.assertEqual(self.detail["reserve_price"], 300000.0)
         self.assertEqual(self.detail["area"], 900)
 
+    def test_opt_in_reads_the_member_fields(self):
+        parsed = parse_detail(MEMBER_VIEW, include_member=True)
+        self.assertTrue(parsed["member_fields"])
+        self.assertEqual(parsed["plaintiff"], "Some Bank Berhad")
+        self.assertEqual(parsed["defendant"], "Someone")
+        self.assertEqual(parsed["reference"], "PTC1")
+        self.assertEqual(parsed["unit_address"], "Unit No. B-1-2, Jalan A, 43200 Cheras")
+        self.assertEqual(parsed["address"], "Jalan A, 43200 Cheras")
+
+    def test_opt_in_does_nothing_on_the_anonymous_page(self):
+        parsed = parse_detail(detail(), include_member=True)
+        self.assertFalse(parsed["member_fields"])
+        self.assertIsNone(parsed["plaintiff"])
+        self.assertIsNone(parsed["reference"])
+
 
 class DetailClientTest(unittest.TestCase):
     def test_detail_fetches_the_property_page(self):
@@ -470,6 +486,22 @@ class CliDetailTest(unittest.TestCase):
         payload = json.loads(out)
         self.assertEqual(payload["id"], "155336")
         self.assertEqual(payload["reserve_price"], 261000.0)
+
+    def test_show_member_flag_reads_the_signed_in_save(self):
+        with tempfile.NamedTemporaryFile("w", suffix=".html", delete=False, encoding="utf-8") as handle:
+            handle.write(MEMBER_VIEW)
+            path = handle.name
+        try:
+            _code, out, _err = self.run_cli(["ncm", "show", "9", "--html", path, "--member"], self.client())
+            self.assertIn("银行/原告 Some Bank Berhad", out)
+            self.assertIn("参考号 PTC1", out)
+            self.assertIn("门牌 Unit No. B-1-2", out)
+
+            _code, public, _err = self.run_cli(["ncm", "show", "9", "--html", path], self.client())
+            self.assertNotIn("Some Bank Berhad", public)
+            self.assertIn("--member", public)
+        finally:
+            Path(path).unlink()
 
     def test_usage_mentions_show(self):
         code, _out, err = self.run_cli(["ncm"], self.client())

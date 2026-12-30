@@ -572,6 +572,11 @@ def build_parser() -> argparse.ArgumentParser:
     ncm_show.add_argument("target", help="property URL, or <id>/<slug>, or the numeric id")
     ncm_show.add_argument("--html", help="parse a detail page saved from a browser instead of fetching")
     ncm_show.add_argument("--json", action="store_true")
+    ncm_show.add_argument(
+        "--member",
+        action="store_true",
+        help="also read the member-only fields (bank, borrower, reference no., unit no.) from a page you saved while signed in",
+    )
     ncm_show.add_argument("--delay", type=float, default=1.0)
     ncm_show.add_argument("--timeout", type=float, default=40.0)
     ncm_show.add_argument("--cookie", default=os.environ.get("AUCTIONNETWORK_COOKIE"))
@@ -1579,7 +1584,7 @@ def _ncm_rows(items: list[dict]) -> list[dict]:
 
 def cmd_ncm_show(args: argparse.Namespace) -> int:
     saved = Path(args.html).read_text(encoding="utf-8") if args.html else None
-    detail = make_ncm(args).detail(args.target, html=saved)
+    detail = make_ncm(args).detail(args.target, html=saved, include_member=args.member)
     if args.json:
         print(json.dumps(detail, indent=2, ensure_ascii=False))
         return 0
@@ -1610,8 +1615,12 @@ def cmd_ncm_show(args: argparse.Namespace) -> int:
             print(f"{label} {detail[key]}")
     if detail.get("gated"):
         print(f"🔒 {', '.join(detail['gated'])} 需登录他们网站才能看，本工具不代取")
-    if detail.get("member_view"):
-        print("ℹ️ 这份页面是登录后的会员视图：Reference No. / 银行 / 借款人 / 单位号 属会员字段，按项目规则不解析（地址取公开的 JSON-LD）")
+    if detail.get("member_view") and not detail.get("member_fields"):
+        print("ℹ️ 这份页面是登录后的会员视图：加 --member 可读出 Reference No. / 银行 / 借款人 / 单位号（只解析你自己存的页面，网络抓取永远是匿名的）")
+    if detail.get("unit_address"):
+        print(f"门牌 {detail['unit_address']}")
+    if detail.get("reference"):
+        print(f"参考号 {detail['reference']}")
     if detail.get("pos_request"):
         print("📄 POS 走他们的申请表单（不公开下载），要原件请在他们页面上操作")
     if detail.get("register_url"):
