@@ -505,6 +505,15 @@ class CliDetailTest(unittest.TestCase):
         finally:
             Path(path).unlink()
 
+    def test_cookie_reaches_the_http_client(self):
+        parser = cli.build_parser()
+        args = parser.parse_args(["ncm", "show", "155336", "--cookie", "laravel_session=abc"])
+        client = cli.make_ncm(args)
+        self.assertEqual(client.http._cookie, "laravel_session=abc")
+
+        args = parser.parse_args(["ncm", "list"])
+        self.assertIsNone(cli.make_ncm(args).http._cookie or None)
+
     def test_usage_mentions_show(self):
         code, _out, err = self.run_cli(["ncm"], self.client())
         self.assertEqual(code, 2)

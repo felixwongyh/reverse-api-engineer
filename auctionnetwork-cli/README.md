@@ -626,6 +626,28 @@ Suria Residence, Jalan Residence, Bandar Mahkota Cheras, 43200 Cheras, Selangor
 
 - **银行/原告、借款人/被告是会员字段**：匿名页面上写的是 `Login to view`，在线抓取时 CLI 就只打 `🔒 ... 需登录他们网站`。登录后的页面会多出 `Reference No.`、银行、借款人，地址前还多一段 `Unit No. ...`；把这种页面另存下来喂给 `--html`，工具**默认就把它们读出来**（`--no-member` 可跳过）。网络请求永远匿名 —— 不登录、不带 Cookie、不伪造会话、不解任何 challenge，所以在线时这几个字段本来就取不到。`address` 仍是公开地址（取页面 JSON-LD），带门牌号的那行放在 `unit_address`。
 - **别把会员字段外传**：`Defendant / Assignor` 是个人姓名，含这些字段的输出（含 CSV/JSON）请只留在自己机器上。
+
+#### 怎么带上你自己的登录态（两条路，都不用把密码交给工具）
+
+**A. 另存页面 —— 最省事，推荐**
+
+1. 浏览器登录 `ngchanmau.com`，打开那套详情页；
+2. `Ctrl+S` → 保存类型选「网页，仅 HTML」；
+3. `auction ncm show 155336 --html 存下来的.html`（不联网、不发任何请求）。
+
+**B. 复用浏览器的会话 Cookie —— 想在线批量跑时用**
+
+1. 登录后按 `F12` → Application / Storage → Cookies → `https://www.ngchanmau.com`；
+2. 把该域下的 Cookie 拼成 `k=v; k=v`（Laravel 站一般是 `laravel_session` 与 `XSRF-TOKEN`；Cloudflare 的 `__cf_bm` 可带可不带，过期很快）；
+3. `export AUCTIONNETWORK_COOKIE="laravel_session=...; XSRF-TOKEN=..."`，或直接 `--cookie "..."`；
+4. `auction ncm show 155336`、`auction ncm list`、`auction ncm find 227984 --detail` 都会带上这个会话。
+
+几条要注意：
+
+- Cookie 就是你自己的登录凭据：别提交进仓库、别贴到聊天里；过期（几天到几周）后重新复制一次。
+- 工具**不会替你登录**：不填账号密码、不提交登录表单、不解 challenge，只是把你自己的会话带上。
+- Cloudflare WAF 仍然在：机房 / 云主机 IP 会被 403（家用网络一般正常）。
+- 只用 `--html` 时完全不需要 Cookie，也不会发出请求。
 - **POS 不是公开文件**：「Download Auction Document」弹的是 `POST /property/pos-request` 的申请表（姓名/邮箱/手机），所以这里没有 `pos` 子命令，也不下任何 PDF。
 - **能看出被砍过多少**：他们保留上一口价并划线，AN 只给当前那一口；两边并排就知道这套降了几轮。
 - **`Auc Doc` 只是“有 POS”的标记**，不是文件本身：文件在他们详情页的申请表后面，`auction ncm show` 能读出定金、场地、房/卫、项目资料，POS 原件仍要人工申请。

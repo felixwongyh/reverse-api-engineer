@@ -567,6 +567,11 @@ def build_parser() -> argparse.ArgumentParser:
     ncm_list.add_argument("--json", action="store_true")
     ncm_list.add_argument("--delay", type=float, default=1.0)
     ncm_list.add_argument("--timeout", type=float, default=40.0)
+    ncm_list.add_argument(
+        "--cookie",
+        default=os.environ.get("AUCTIONNETWORK_COOKIE"),
+        help="your own ngchanmau.com session cookie, for a signed-in read",
+    )
 
     ncm_show = ncm_sub.add_parser("show", help="one lot from their detail page (reserve, deposit, venue, gated parties)")
     ncm_show.add_argument("target", help="property URL, or <id>/<slug>, or the numeric id")
@@ -580,7 +585,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     ncm_show.add_argument("--delay", type=float, default=1.0)
     ncm_show.add_argument("--timeout", type=float, default=40.0)
-    ncm_show.add_argument("--cookie", default=os.environ.get("AUCTIONNETWORK_COOKIE"))
+    ncm_show.add_argument(
+        "--cookie",
+        default=os.environ.get("AUCTIONNETWORK_COOKIE"),
+        help="your own ngchanmau.com session cookie, for a signed-in read",
+    )
 
     ncm_find = ncm_sub.add_parser("find", help="their listing checked against one AuctionNetwork lot")
     ncm_find.add_argument("target", help="property URL, slug or numeric property id")
@@ -592,7 +601,11 @@ def build_parser() -> argparse.ArgumentParser:
     ncm_find.add_argument("--json", action="store_true")
     ncm_find.add_argument("--delay", type=float, default=1.0)
     ncm_find.add_argument("--timeout", type=float, default=40.0)
-    ncm_find.add_argument("--cookie", default=os.environ.get("AUCTIONNETWORK_COOKIE"))
+    ncm_find.add_argument(
+        "--cookie",
+        default=os.environ.get("AUCTIONNETWORK_COOKIE"),
+        help="your own ngchanmau.com session cookie, for a signed-in read",
+    )
 
     praise = sub.add_parser(
         "praise", help="cross-check Praise Million (their own event list: ref, date/time, lot count)"
@@ -1571,7 +1584,13 @@ def cmd_pah(args: argparse.Namespace) -> int:
 
 
 def make_ncm(args: argparse.Namespace) -> NcmClient:
-    return NcmClient(http=HttpClient(delay=args.delay, timeout=args.timeout))
+    return NcmClient(
+        http=HttpClient(
+            cookie=getattr(args, "cookie", None),
+            delay=args.delay,
+            timeout=args.timeout,
+        )
+    )
 
 
 def _ncm_rows(items: list[dict]) -> list[dict]:
