@@ -1,0 +1,267 @@
+# 预设配置清单（`/filter` 点选版 + `/watch` 一句话版）
+
+挑一条复制进 Telegram 就能用。每条都给「一句话命令」「点选路径」「CLI 等价命令」三种写法。
+数量是 **2026-12-30** 在站点上跑出来的真实结果（`Auction` 类型），之后会变，只作参考。
+
+---
+
+## 先记住四件事
+
+1. **`/watch` 支持行内参数**，比 `/filter` 的固定档位精确：
+
+   ```
+   /watch state=Selangor type=Terrace / Link / Townhouse max=300000
+   ```
+
+   可用字段：`kw` `state` `type`（=类别）`min` `max` `listing` `fair` `sort`。
+   带空格的类别名不用加引号，会一直读到下一个 `key=value`。
+
+2. **行内参数会覆盖 `/filter`**；不带参数的 `/watch` 才用当前 `/filter` 条件。
+
+3. **类别名按站点的写法**（8 选 1）：
+
+   ```
+   Apartment/ Condo/ SOHO
+   Factory/ Warehouse/ Workshop
+   Flat
+   Hotel/ Resort/ Clubhouse
+   Land
+   Semi Detached/ Bungalow/ Villa
+   Shop/ Office/ Retail
+   Terrace / Link / Townhouse
+   ```
+
+   大小写不敏感，写一半（`type=Terrace`、`type=condo`）也能模糊匹配到唯一一项。
+
+4. **价格只写数字**：`max=300000`、`min=1000000`。`RM` 和逗号会被自动去掉。
+
+---
+
+## 配方 A：雪兰莪排屋 ≤ RM300k（自住找房主力）
+
+目前 **65 条**。
+
+```
+/watch state=Selangor type=Terrace / Link / Townhouse max=300000
+```
+
+点选路径：`/filter` → `📍 州属` 选 `Selangor` → `🏢 类别` 选 `Terrace / Link / Townhouse`
+→ `💰 价格` 选 `≤ RM300k` → `✅ 查看结果`。
+
+CLI：
+
+```bash
+auction search --state Selangor --category "Terrace / Link / Townhouse" \
+  --max-price 300000 --sort price-asc --limit 30
+```
+
+---
+
+## 配方 B：雪兰莪廉价屋 / 组屋 ≤ RM150k（预算更紧）
+
+目前 **7 条**。数量少但基本都是真便宜货，适合先看一圈再决定要不要盯。
+
+```
+/watch state=Selangor type=Flat max=150000
+```
+
+CLI：
+
+```bash
+auction search --state Selangor --category Flat --max-price 150000 --sort price-asc
+```
+
+---
+
+## 配方 C：雪兰莪公寓 ≤ RM500k（投资/出租）
+
+目前 **429 条**。条件宽，建议加 `--sort price-asc` 看最便宜的。
+
+```
+/watch state=Selangor type=Apartment/ Condo/ SOHO max=500000
+```
+
+CLI：
+
+```bash
+auction search --state Selangor --category "Apartment/ Condo/ SOHO" \
+  --max-price 500000 --sort price-asc --limit 40
+```
+
+---
+
+## 配方 D：吉隆坡公寓 ≤ RM1M
+
+目前 **210 条**。
+
+```
+/watch state=Kuala Lumpur type=Apartment/ Condo/ SOHO max=1000000
+```
+
+CLI：
+
+```bash
+auction search --state "Kuala Lumpur" --category "Apartment/ Condo/ SOHO" \
+  --max-price 1000000 --limit 40
+```
+
+---
+
+## 配方 E：槟城公寓 ≤ RM500k
+
+目前 **97 条**。
+
+```
+/watch state=Penang type=Apartment/ Condo/ SOHO max=500000
+```
+
+CLI：
+
+```bash
+auction search --state Penang --category "Apartment/ Condo/ SOHO" --max-price 500000
+```
+
+---
+
+## 配方 F：柔佛排屋 ≤ RM300k（新加坡通勤圈）
+
+目前 **54 条**。
+
+```
+/watch state=Johor type=Terrace / Link / Townhouse max=300000
+```
+
+CLI：
+
+```bash
+auction search --state Johor --category "Terrace / Link / Townhouse" --max-price 300000
+```
+
+---
+
+## 配方 G：雪兰莪土地（看地不看房）
+
+目前 **27 条**。
+
+```
+/watch state=Selangor type=Land
+```
+
+CLI：
+
+```bash
+auction search --state Selangor --category Land --csv > selangor-land.csv
+```
+
+土地卡片上的 `Land Area / Built Up` 前半段就是地契面积，`show` 里会分别列「土地 / 建筑」。
+
+---
+
+## 配方 H：雪兰莪店铺 / 办公室（收租）
+
+目前 **40 条**。
+
+```
+/watch state=Selangor type=Shop/ Office/ Retail
+```
+
+CLI：
+
+```bash
+auction search --state Selangor --category "Shop/ Office/ Retail" --sort price-desc --limit 20
+```
+
+---
+
+## 配方 I：雪兰莪半独立 / 洋房 ≥ RM1M（高端盘）
+
+目前 **47 条**。用 `min` 过滤，再用 `price-desc` 看天花板。
+
+```
+/watch state=Selangor type=Semi Detached/ Bungalow/ Villa min=1000000
+```
+
+CLI：
+
+```bash
+auction search --state Selangor --category "Semi Detached/ Bungalow/ Villa" \
+  --min-price 1000000 --sort price-desc --limit 20
+```
+
+---
+
+## 配方 J：雪兰莪厂房 / 仓库
+
+目前 **2 条**（货少，适合挂着等新盘）。
+
+```
+/watch state=Selangor type=Factory/ Warehouse/ Workshop
+```
+
+CLI：
+
+```bash
+auction search --state Selangor --category "Factory/ Warehouse/ Workshop"
+```
+
+---
+
+## 配方 K：盯某场拍卖会（同一个拍卖官/银行集中放盘）
+
+拍卖会 slug 在 `auction fairs --month 2027-01` 的 `fair` 列（或网站 URL）里，例如 `270111-rajanmbb`。
+
+```
+/watch fair=270111-rajanmbb
+```
+
+CLI：
+
+```bash
+auction fairs --month 2027-01                       # 找 slug
+auction fair 270111-rajanmbb                        # 场地 / 拍卖官 / 房产 / 传单
+auction search --fair 270111-rajanmbb --sort price-asc
+```
+
+想每天被告知“今天有几场、在哪里”，用 `/calendar`：
+
+```
+/calendar 2027-01
+```
+
+---
+
+## 配方 L：按房产编号直接查（别人发你一个编号）
+
+```
+/show 227984
+/history 227984
+```
+
+CLI：
+
+```bash
+auction show 227984
+auction history 227984
+auction photos 227984 -o ./photos
+```
+
+编号是网站详情页里的 `Property ID`，不是 URL 里的数字串（URL 用的是 slug）。
+
+---
+
+## 组合技巧
+
+- **先宽后窄**：先 `/search Selangor` 看总数（目前 956 条），再加 `--max-price` 收窄。
+- **价格排序**：`--sort price-asc` 找最便宜，`price-desc` 看高端。默认 `auction` 是按拍卖日期从近到远。
+- **CSV 落地**：`auction search ... --csv > out.csv`，字段是平的，可以直接丢进 Excel。
+- **批量下照片**：`auction search --state Penang --limit 10 --download-photos ./photos`（没有照片的房产会跳过，网站上大多数盘只有 1 张图）。
+- **批量下传单**：`auction fairs --month 2027-01 --download-flyers ./flyers`（会逐场进详情页，36 场大概要一两分钟）。
+
+---
+
+## 已知边界
+
+- 卡片上没有拍卖时间、类别、房号——进 `show` 才有（时间形如 `11.00AM`，CLI 会转成 `11:00`）。
+- 详情页的「完整拍卖资料」和文件是会员功能，匿名看不到；`show` 会明确提示。
+- 历次拍卖只公开日期，保留价显示为会员墙；`history` 里写的是「会员可见」。
+- 过滤参数里 `state` 在拍卖会列表页**不生效**（站点忽略它，返回全量），所以 `fairs` 没有 `--state`。

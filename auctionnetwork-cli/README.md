@@ -1,0 +1,246 @@
+# auctionnetwork-cli
+
+从命令行查询 [AuctionNetwork.com.my](https://www.auctionnetwork.com.my) 的拍卖房产、拍卖会（auction fair）日程与传单：搜索在售拍卖、看单个房产详情与历次拍卖记录、按月份列出拍卖会、批量下载照片和 flyer。
+
+零第三方依赖，只用 Python 标准库。
+
+## 安装
+
+```bash
+cd auctionnetwork-cli
+python3 -m pip install -e .
+auction --help
+```
+
+不想安装也可以直接跑：
+
+```bash
+PYTHONPATH=src python3 -m auctionnetwork_cli --help
+```
+
+## 命令
+
+### 1. 搜索在售拍卖
+
+```bash
+auction search                                      # 默认：按拍卖日期排序，共 3,500+ 条
+auction search --keyword "Mont Kiara"
+auction search --state Selangor --category "Terrace / Link / Townhouse" --max-price 300000
+auction search --min-price 200000 --max-price 400000 --sort price-asc --limit 20
+auction search --state Penang --pages 3 --csv > penang.csv
+auction search --fair 270111-rajanmbb               # 某场拍卖会的房产
+```
+
+输出示例：
+
+```
+DATE        TIME  RESERVE (RM)  TYPE                      TENURE    STATE     ADDRESS
+----------  ----  ------------  ------------------------  --------  --------  ------------------------------------------------
+2027-01-18  -     40,000        Flat                      Freehold  Selangor  Jalan RP 5, Taman Rawang Perdana, 48000 Rawang
+2027-01-07  -     48,000        Low Cost Apartment        -         Selangor  Apartment Kemuning, Taman Bunga Raya, 48300 Rawang
+```
+
+列表页只有 12 条/页，卡片上能看到的字段是：拍卖日期、保留价、房产小类（subtype）、地契（tenure）、地址（州属从地址末尾推断）。拍卖时间、类别、房号等要进详情页才有。
+
+### 2. 单个房产详情 + 历次拍卖
+
+```bash
+auction show 227984                                  # 用房产编号
+auction show <详情页 URL>
+auction show dataran-setia-5-taman-bemban-setia-31000-batu-gajah-perak-1
+auction history 227984                               # 只看 Previous Auctions
+auction photos 227984 -o ./photos                     # 下载房产照片（有就下）
+```
+
+`show` 输出示例：
+
+```
+Property #227984
+
+  Address      Dataran Setia 5, Taman Bemban Setia, 31000 Batu Gajah, Perak
+  Type         Single Storey Terrace House (Terrace / Link / Townhouse)
+  State        Perak | Tenure: Leasehold
+  Size         1,399 sq. ft. land | built-up -
+  Restriction  -
+
+  Reserve      RM 228,000
+  Auction      28th January 2027 (Thurs), 11.00AM (2027-01-28 11:00)
+  Listing      Auction / Active
+  Photos       0
+  Link         https://www.auctionnetwork.com.my/properties/dataran-setia-5-...
+
+Previous auctions (1)
+DATE        RESERVE (RM)
+----------  ------------
+2026-08-18  -
+(previous reserve prices are members-only on the site)
+```
+
+`Previous Auctions` 是同一房产此前的拍卖轮次——流拍后重新挂出，网站会在同一页追加一行。历次保留价在页面上是会员墙（Premium members only），匿名只看得到日期。
+
+同样，`Full Auction Info`（原告/银行、拍卖官、地点、借款人、律师、描述）和文件（POS / 房产报告）也是会员墙；`show` 会明确提示哪些字段被挡。
+
+### 3. 拍卖会（auction fair）
+
+```bash
+auction fairs                          # 近期拍卖会（网站默认视图，约 40 场）
+auction fairs --month 2027-01          # 指定月份，约 36 场
+auction fairs --day 2027-01-11         # 单日，3 场
+auction calendar --month 2027-01       # 日历：哪天有几场
+auction fair 270111-rajanmbb           # 某场拍卖会：场地、拍卖官、银行、房产清单、传单
+auction fair 270111-rajanmbb --download-flyers ./flyers
+auction fairs --month 2027-01 --download-flyers ./flyers   # 整月传单批量下（会逐场抓详情）
+```
+
+`fairs` 输出示例：
+
+```
+DATE        TIME   AUCTIONEER                        BANK                            VENUE
+----------  -----  --------------------------------  ------------------------------  -----------------------------------
+2027-01-11  11:00  Leong Auctioneer Sdn Bhd 03-795…  Malayan Banking Berhad - MBB …  Via Online Bidding at www.leong…
+2027-01-11  14:30  Rajan Auctioneers Sdn. Bhd. 03-…  Malayan Banking Berhad - MBB …  Via Online Bidding at www.rajan…
+```
+
+`fair` 输出示例：
+
+```
+F261223VISIONHLB(10.30am)  (f261223visionhlb1030am)
+
+  When         4th January 2027 (Mon), 10.30AM  (2027-01-04 10:30)
+  Venue        No. 20-04, Level 20, Menara Landmark, ... Johor
+  Auctioneer   Vision Skybidz Auction Centre Sdn Bhd 07-2763383
+  Bank         Hong Leong Bank Berhad - HLB / Hong Leong Islamic Bank Berhad - HLIB
+  Flyers       1
+
+Properties in this fair (2)
+DATE        RESERVE (RM)  CATEGORY                  ADDRESS
+----------  ------------  ------------------------  ------------------------------------------------
+2027-01-04  1,500,000     Terrace / Link / Townho…  Jalan Eko Botani 1/8, Taman Eko Botani, ...
+2027-01-04  430,000       Apartment/ Condo/ SOHO    Tropez Residence, Jalan Persiaran Danga Perdana, ...
+```
+
+### 4. Telegram 机器人
+
+> 从零上手（建 bot、拿 chat id、手机操作、systemd 常驻、排错）见 **[TUTORIAL.zh.md](TUTORIAL.zh.md)**，常用筛选/关注组合见 **[PRESETS.zh.md](PRESETS.zh.md)**。
+
+与 bidnow 版同样用标准库实现 Bot API（长轮询 + inline keyboard + 文件上传），跟 CLI 共用同一套抓取逻辑。机器人界面是中文。
+
+```bash
+export TELEGRAM_BOT_TOKEN=123456:ABC...
+auction-telegram --check        # 确认 token 有效，打印 @username
+auction-telegram                # 启动长轮询
+nohup auction-telegram > auction-bot.log 2>&1 &    # 后台常驻
+```
+
+| 操作 | 效果 |
+|---|---|
+| 直接发 `Mont Kiara` / `227984` | 按关键词（地名、楼盘、房产编号）搜在售 |
+| `/search [关键词]` | 搜索列表 |
+| `/filter` | 州属 / 类别 / 价格 / 类型 / 排序，按钮点选 |
+| 点列表编号按钮 | 打开房产详情 |
+| 详情页 `🖼 照片` | 把房产照片发到聊天里 |
+| 详情页 `🕘 历史拍卖` | 该房产历次拍卖日期（保留价会员可见） |
+| `/fairs [YYYY-MM]` | 拍卖会列表，可翻月 |
+| 点拍卖会按钮 | 场地、拍卖官、银行、本场房产 |
+| 拍卖会详情 `📄 下载传单` | 把 flyer（jpg）发到聊天里 |
+| `/calendar [YYYY-MM]` | 哪天有几场拍卖会 |
+| `/show 227984` / `/history 227984` | 不看列表直接查 |
+| `/watch state=Selangor type=Terrace max=300000` | 关注条件，有新上架 / 降价 / 改期就推送 |
+| `/watches` / `/unwatch 1` / `/unwatch all` | 管理关注 |
+
+列表每页 5 条，翻页复用已抓取的页面（搜索结果在内存缓存 15 分钟）；点开详情后可以「返回列表」回到原来的位置。
+
+**关注推送**：第一次 `/watch` 只记基线（告诉你当前匹配多少条），之后每轮检查（默认 30 分钟）只推变化：
+
+- 🆕 新上架 — 出现了新的房产页（新 slug）
+- 🔻 降价 — 同一房产页的保留价变低（流拍后重新挂出时网站沿用同一页，所以按 slug 就能串起来）
+- 📅 改期 — 同一房产页的拍卖日期变了
+
+推送里每条都能点进详情。关注状态存在 `~/.cache/auctionnetwork-cli/watches.json`，重启 bot 不丢。
+
+| 环境变量 | 说明 |
+|---|---|
+| `TELEGRAM_BOT_TOKEN` | 必填，@BotFather 给的 token |
+| `TELEGRAM_ALLOWED_CHATS` | 可选，逗号分隔的 chat id 白名单（私用 bot 建议设置） |
+| `AUCTIONNETWORK_TG_DELAY` | 抓站点的请求间隔，默认 `0.3` 秒 |
+| `AUCTIONNETWORK_WATCH_INTERVAL` | 关注检查间隔（秒），默认 `1800`；设为 `0` 关闭推送 |
+| `AUCTIONNETWORK_TG_STATE` | 关注状态文件，默认 `~/.cache/auctionnetwork-cli/watches.json` |
+| `AUCTIONNETWORK_CACHE_DIR` | 字典缓存目录，默认 `~/.cache/auctionnetwork-cli` |
+| `AUCTIONNETWORK_TG_LOG` | 日志级别，默认 `INFO` |
+
+bot 不落盘、不存用户数据，搜索上下文只在内存里；需要更严的权限就把 bot 设为私有并配白名单。
+
+### 5. 可用的筛选值
+
+```bash
+auction lookups          # 州属、类别、拍卖类型、排序方式
+auction lookups --refresh   # 重新从站点抓州属/类别
+```
+
+### 常用参数
+
+| 参数 | 说明 |
+|---|---|
+| `--keyword` / `-q` | 房产编号、地址或地点，如 `"Mont Kiara"`、`227984` |
+| `--state` | 州属，如 `Selangor`、`Kuala Lumpur` |
+| `--category` / `--type` | 类别，如 `"Terrace / Link / Townhouse"` |
+| `--min-price` / `--max-price` | 保留价区间（RM） |
+| `--listing-type` | `Auction` / `For Sale` / `Private Treaty` |
+| `--fair` | 拍卖会 slug，如 `270111-rajanmbb` |
+| `--sort` | `auction`（拍卖日期↓，默认）/ `listing`（最新上架）/ `price-asc` / `price-desc` |
+| `--page` | 直接看第 N 页（不能和 `--limit`/`--pages` 同用） |
+| `--limit` / `--pages` | 抓多少条 / 抓多少页 |
+| `--download-photos DIR` | 把每条结果的照片下到 DIR |
+| `--json` / `--csv` | 机器可读输出 |
+| `--delay` | 请求间隔秒数，默认 0.4 |
+| `--cookie` | 可选 Cookie（默认读 `AUCTIONNETWORK_COOKIE` 环境变量） |
+
+## 数据来源
+
+站点是 Laravel 服务端渲染，数据直接写在 HTML 里（没有内嵌 JSON），所以 CLI 用正则从页面抓字段：
+
+| 数据 | 地址 | 页面里的位置 |
+|---|---|---|
+| 在售拍卖列表 | `https://www.auctionnetwork.com.my/explore?page=N` | `<article class="listing-row">`，12 条/页 |
+| 房产详情 | `https://www.auctionnetwork.com.my/properties/<slug>` | `Property Basic Info` 的 `<dl>`、侧栏 `Auction summary` |
+| 历次拍卖 | 同上，`Previous Auctions` 区块 | `<table class="mini-table">`（保留价是会员墙） |
+| 拍卖会列表 | `https://www.auctionnetwork.com.my/auction-fairs?month=YYYY-MM&day=YYYY-MM-DD` | `<table class="fairs-table">` + 日历 `cal-cell` |
+| 拍卖会详情 | `https://www.auctionnetwork.com.my/auction-fairs/<slug>` | `<h1>`、`<dl class="fair-meta">`、`property-card`、`flyer-link` |
+| 照片 / 传单 | `/storage/properties/...`、`/storage/auction-fairs/...` | 静态文件，匿名可下 |
+
+筛选参数（`/explore`）：`q`、`state`、`category`、`min_price`、`max_price`、`listing_type`、`auction_fair`、`sort`（`latest_auction` / `latest_listing` / `lowest_price` / `highest_price`）、`page`。
+
+说明：
+
+- 详情页的「完整拍卖资料」（原告/银行、拍卖官、地点、借款人、律师、描述）与文件下载是会员功能，匿名的 `<dd>` 里只有升级链接，CLI 会把这些字段留空并在输出里提示。
+- 详情页 URL 用的是 slug，不是编号：`/properties/<slug>`。但页面里有 `Property ID`，`auction show 227984` 会先用关键词搜一次拿到 slug 再进详情。
+- 同一房产流拍重挂会沿用同一页（slug 不变，`Previous Auctions` 追加一行），所以关注功能按 slug 去重、按保留价/日期 diff。
+- 州属/类别字典缓存在 `~/.cache/auctionnetwork-cli/lookups.json`（7 天），可用 `--refresh` 刷新，或设置 `AUCTIONNETWORK_CACHE_DIR` 改位置。
+
+## 开发
+
+```bash
+PYTHONPATH=src python3 -m unittest discover -s tests -v
+```
+
+结构：
+
+```
+src/auctionnetwork_cli/http.py    请求层（UA、gzip、重试、限速、二进制下载）
+src/auctionnetwork_cli/parse.py   HTML → 文本 / 金额 / 日期 / 面积 的小工具
+src/auctionnetwork_cli/client.py  列表、详情、拍卖会、日历的抓取与字段规范化
+src/auctionnetwork_cli/cli.py     命令行与输出格式
+src/auctionnetwork_cli/tg/api.py  Telegram Bot API（getUpdates / sendMessage / sendPhoto / sendDocument）
+src/auctionnetwork_cli/tg/ui.py   消息文本与 inline keyboard
+src/auctionnetwork_cli/tg/store.py 搜索会话缓存（分页不重复抓）
+src/auctionnetwork_cli/tg/watch.py 关注订阅、快照 diff、状态持久化
+src/auctionnetwork_cli/tg/bot.py  命令与按钮的分发逻辑
+```
+
+测试里的 HTML fixture 是从真实页面截下来的（列表页、详情页、有历史的详情页、拍卖会表格、拍卖会详情），所以解析改动可以直接离线验证。
+
+## 注意
+
+- 请遵守站点条款与 `robots.txt`（站点允许抓取，只挡 AI 训练爬虫），保持默认请求间隔。
+- 数据仅作参考，实际以拍卖官、银行与 POS（Proclamation of Sale）为准。
+- 页面结构变化时解析会拿到空字段或直接报 `NotFound`，调整 `client.py` 里的正则即可（fixture 在 `tests/fixtures/`）。

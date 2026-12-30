@@ -1,0 +1,746 @@
+"""Telegram bot: long polling, commands and inline keyboard flows."""
+
+from __future__ import annotations
+
+import hashlib
+import logging
+import os
+import sys
+import threading
+import time
+from pathlib import Path
+from typing import Any
+
+from ..client import LISTING_TYPES as LISTING_TYPE_VALUES
+from ..client import AuctionNetworkClient, NotFound, flyer_filename, photo_filename
+from ..http import HttpClient, HttpError
+from . import ui
+from .api import DEFAULT_BASE, TelegramApi, TelegramError
+from .store import SearchStore
+from .watch import Watch, WatchStore, describe, diff_snapshot, parse_watch_args
+
+log = logging.getLogger("auctionnetwork.tg")
+
+
+class AuctionNetworkBot:
+    def __init__(
+        self,
+        api: TelegramApi,
+        client: AuctionNetworkClient,
+        allowed_chats: set[str] | None = None,
+        poll_timeout: int = 25,
+        state_path: str | os.PathLike | None = None,
+        watch_delay: float = 0.4,
+    ) -> None:
+        self.api = api
+        self.client = client
+        self.allowed_chats = allowed_chats or set()
+        self.poll_timeout = poll_timeout
+        self.store = SearchStore()
+        self.watches = WatchStore(state_path or default_state_path())
+        self.watch_delay = watch_delay
+        self._filters: dict[Any, dict] = {}
+        self._details: dict[str, tuple[dict, float]] = {}
+        self._links: dict[str, tuple[str, str]] = {}
+        self._fairs: dict[str, dict] = {}
+        self._fair_month: dict[Any, str | None] = {}
+        self._states: list[str] | None = None
+        self._categories: list[str] | None = None
+
+    # -- lookups ----------------------------------------------------------
+    def states(self) -> list[str]:
+        if self._states is None:
+            self._states = sorted(self.client.states())
+        return self._states
+
+    def categories(self) -> list[str]:
+        if self._categories is None:
+            self._categories = sorted(self.client.categories())
+        return self._categories
+
+    def filters_for(self, chat_id: Any) -> dict:
+        return self._filters.setdefault(chat_id, {})
+
+    # -- short callback tokens -------------------------------------------
+    def token(self, kind: str, slug: str) -> str:
+        value = hashlib.sha1(f"{kind}:{slug}".encode()).hexdigest()[:10]
+        self._links[value] = (kind, slug)
+        return value
+
+    def resolve(self, token: str) -> tuple[str, str] | None:
+        return self._links.get(token)
+
+    # -- rendering --------------------------------------------------------
+    def render(self, chat_id: Any, message_id: int | None, text: str, markup: dict | None) -> None:
+        if message_id:
+            try:
+                self.api.edit_message_text(chat_id, message_id, text, markup)
+                return
+            except TelegramError as exc:
+                if "not modified" in str(exc).lower():
+                    return
+                log.debug("edit failed, sending new message: %s", exc)
+        self.api.send_message(chat_id, text, markup)
+
+    def detail_for(self, slug: str) -> dict:
+        cached = self._details.get(slug)
+        if cached and time.time() - cached[1] < 300:
+            return cached[0]
+        detail = self.client.detail(slug)
+        self._details[slug] = (detail, time.time())
+        if len(self._details) > 200:
+            oldest = min(self._details, key=lambda key: self._details[key][1])
+            self._details.pop(oldest, None)
+        return detail
+
+    # -- flows ------------------------------------------------------------
+    def start_search(self, chat_id: Any, message_id: int | None = None) -> None:
+        search = self.store.create(self.filters_for(chat_id), self.client)
+        self.show_list(chat_id, search, 0, message_id)
+
+    def show_list(self, chat_id: Any, search: Any, offset: int, message_id: int | None = None) -> None:
+        try:
+            text, markup = ui.list_view(search, offset)
+        except (HttpError, NotFound) as exc:
+            text = f"⚠️ 抓取失败: {ui.esc(exc)}\n稍后再试，或换个关键词。"
+            markup = {"inline_keyboard": [[ui.button("🏠 菜单", "m")]]}
+        self.render(chat_id, message_id, text, markup)
+
+    def show_detail(self, chat_id: Any, slug: str, message_id: int | None = None, back: list[dict] | None = None) -> None:
+        try:
+            detail = self.detail_for(slug)
+        except (HttpError, NotFound) as exc:
+            self.render(chat_id, message_id, f"⚠️ 获取详情失败: {ui.esc(exc)}", None)
+            return
+        token = self.token("property", detail["slug"] or slug)
+        text, markup = ui.detail_view(detail, token, back)
+        self.render(chat_id, message_id, text, markup)
+
+    def show_history(self, chat_id: Any, slug: str, message_id: int | None = None, back: list[dict] | None = None) -> None:
+        try:
+            detail = self.detail_for(slug)
+        except (HttpError, NotFound) as exc:
+            self.render(chat_id, message_id, f"⚠️ 获取历史失败: {ui.esc(exc)}", None)
+            return
+        token = self.token("property", detail["slug"] or slug)
+        text, markup = ui.history_view(detail, token, back)
+        self.render(chat_id, message_id, text, markup)
+
+    def send_photos(self, chat_id: Any, slug: str, callback_id: str | None = None) -> None:
+        try:
+            detail = self.detail_for(slug)
+        except (HttpError, NotFound) as exc:
+            self._notify(chat_id, callback_id, f"获取详情失败: {exc}")
+            return
+        photos = detail.get("photos") or []
+        if not photos:
+            self._notify(chat_id, callback_id, "这套房产没有照片")
+            return
+        caption = f"🖼 {ui.esc(ui.truncate(detail.get('address'), 180))}"
+        for index, url in enumerate(photos[:10], start=1):
+            label = caption if index == 1 else None
+            try:
+                suffix = Path(url).suffix.lower()
+                if suffix in (".jpg", ".jpeg", ".png"):
+                    self.api.send_photo(chat_id, url, caption=label)
+                else:
+                    name = photo_filename(url, detail.get("slug") or "property", index)
+                    self.api.send_document(
+                        chat_id,
+                        name,
+                        self.client.http.get_bytes(url),
+                        caption=label,
+                        content_type=_image_type(name),
+                    )
+            except (TelegramError, HttpError) as exc:
+                self._notify(chat_id, callback_id, f"发送照片失败: {exc}")
+                return
+
+    def _notify(self, chat_id: Any, callback_id: str | None, text: str) -> None:
+        if callback_id:
+            try:
+                self.api.answer_callback(callback_id, text, alert=True)
+            except TelegramError:
+                pass
+        else:
+            self.api.send_message(chat_id, ui.esc(text))
+
+    def show_filter(self, chat_id: Any, message_id: int | None = None) -> None:
+        text, markup = ui.filter_view(self.filters_for(chat_id))
+        self.render(chat_id, message_id, text, markup)
+
+    def show_options(self, chat_id: Any, group: str, message_id: int | None = None) -> None:
+        filters = self.filters_for(chat_id)
+        if group == "s":
+            options = [(name, f"f:s:{i}", name) for i, name in enumerate(self.states())]
+            text, markup = ui.option_view("📍 选择州属", options, filters.get("state"))
+        elif group == "t":
+            options = [(name, f"f:t:{i}", name) for i, name in enumerate(self.categories())]
+            text, markup = ui.option_view("🏢 选择房产类别", options, filters.get("category"))
+        elif group == "p":
+            options = [(label, f"f:p:{i}", label) for i, (_l, _h, label) in enumerate(ui.PRICE_PRESETS)]
+            current = None
+            for low, high, label in ui.PRICE_PRESETS:
+                if filters.get("min_price") == low and filters.get("max_price") == high:
+                    current = label
+            text, markup = ui.option_view("💰 选择价格区间", options, current)
+        elif group == "l":
+            options = [(label, f"f:l:{i}", value or "") for i, (value, label) in enumerate(ui.LISTING_TYPES)]
+            text, markup = ui.option_view("🏷 选择拍卖类型", options, filters.get("listing_type") or "")
+        else:
+            options = [(label, f"f:o:{i}", value) for i, (value, label) in enumerate(ui.SORT_PRESETS)]
+            text, markup = ui.option_view("↕️ 选择排序", options, filters.get("sort") or "auction")
+        self.render(chat_id, message_id, text, markup)
+
+    # -- auction fairs ----------------------------------------------------
+    def show_fairs(self, chat_id: Any, month: str | None, offset: int, message_id: int | None = None) -> None:
+        try:
+            result = self.client.fairs(month=month)
+        except (HttpError, NotFound) as exc:
+            self.render(chat_id, message_id, f"⚠️ 抓取拍卖会失败: {ui.esc(exc)}", None)
+            return
+        fairs = result.get("fairs") or []
+        for fair in fairs:
+            if fair.get("slug"):
+                fair["token"] = self.token("fair", fair["slug"])
+                self._fairs[fair["token"]] = fair
+        self._fair_month[chat_id] = month
+        text, markup = ui.fairs_view(month, fairs, offset)
+        self.render(chat_id, message_id, text, markup)
+
+    def show_fair(self, chat_id: Any, target: str, message_id: int | None = None) -> None:
+        fair = self._fairs.get(target)
+        slug = fair.get("slug") if fair else None
+        if not slug:
+            slug = target
+        try:
+            detail = self.client.fair(slug)
+        except (HttpError, NotFound) as exc:
+            self.render(chat_id, message_id, f"⚠️ 获取拍卖会失败: {ui.esc(exc)}", None)
+            return
+        token = self.token("fair", detail["slug"] or slug)
+        detail["token"] = token
+        self._fairs[token] = {**(fair or {}), **detail}
+        text, markup = ui.fair_detail_view(self._fairs[token])
+        self.render(chat_id, message_id, text, markup)
+
+    def send_flyer(self, chat_id: Any, token: str, callback_id: str | None = None) -> None:
+        fair = self._fairs.get(token)
+        if not fair or not fair.get("slug"):
+            self._notify(chat_id, callback_id, "拍卖会信息已过期")
+            return
+        try:
+            detail = fair if fair.get("flyers") else self.client.fair(fair["slug"])
+        except (HttpError, NotFound) as exc:
+            self._notify(chat_id, callback_id, f"获取拍卖会失败: {exc}")
+            return
+        entries = detail.get("flyers") or []
+        if not entries:
+            self._notify(chat_id, callback_id, "这场拍卖会没有传单")
+            return
+        for entry in entries[:5]:
+            try:
+                content = self.client.http.get_bytes(entry["url"])
+            except HttpError as exc:
+                self._notify(chat_id, callback_id, f"下载失败: {exc}")
+                return
+            name = entry.get("name") or Path(entry["url"]).name
+            caption = (
+                f"📄 {ui.esc(detail.get('title') or fair['slug'])}\n"
+                f"🗓 {ui.esc(detail.get('date_label') or detail.get('date') or '—')}\n"
+                f"🔨 {ui.esc(ui.truncate(detail.get('auctioneer'), 90))}"
+            )
+            self.api.send_document(
+                chat_id,
+                flyer_filename(entry, detail.get("slug") or fair["slug"]),
+                content,
+                caption=caption,
+                content_type=_image_type(name),
+            )
+
+    # -- updates ----------------------------------------------------------
+    def handle_update(self, update: dict) -> None:
+        if "message" in update:
+            self.handle_message(update["message"])
+        elif "callback_query" in update:
+            self.handle_callback(update["callback_query"])
+
+    def allowed(self, chat_id: Any) -> bool:
+        return not self.allowed_chats or str(chat_id) in self.allowed_chats
+
+    def handle_message(self, message: dict) -> None:
+        chat_id = (message.get("chat") or {}).get("id")
+        if chat_id is None or not self.allowed(chat_id):
+            if chat_id is not None:
+                self.api.send_message(chat_id, "未授权的会话。")
+            return
+        text = (message.get("text") or "").strip()
+        if not text:
+            return
+
+        if text.startswith("/"):
+            command, _, rest = text.partition(" ")
+            command = command.split("@")[0].lower()
+            rest = rest.strip()
+            if command in ("/start", "/help", "/menu"):
+                body, markup = ui.main_menu()
+                self.api.send_message(chat_id, body, markup)
+            elif command == "/search":
+                if rest:
+                    self.filters_for(chat_id)["q"] = rest
+                self.start_search(chat_id)
+            elif command == "/filter":
+                self.show_filter(chat_id)
+            elif command == "/fairs":
+                self.show_fairs(chat_id, rest or None, 0)
+            elif command == "/fair":
+                if not rest:
+                    self.api.send_message(chat_id, "用法：<code>/fair 270111-rajanmbb</code>")
+                else:
+                    self.show_fair(chat_id, rest.split()[0], None)
+            elif command == "/calendar":
+                self.show_calendar(chat_id, rest or None)
+            elif command == "/watch":
+                self.add_watch(chat_id, rest)
+            elif command in ("/watches", "/watchlist"):
+                self.show_watches(chat_id)
+            elif command == "/unwatch":
+                self.remove_watch(chat_id, rest)
+            elif command == "/show":
+                if not rest:
+                    self.api.send_message(chat_id, "用法：<code>/show 227984</code> 或 <code>/show &lt;详情页链接&gt;</code>")
+                else:
+                    self.show_target(chat_id, rest)
+            elif command == "/history":
+                if not rest:
+                    self.api.send_message(
+                        chat_id, "用法：<code>/history 227984</code> 或 <code>/history &lt;详情页链接&gt;</code>"
+                    )
+                else:
+                    slug = self._slug_for(chat_id, rest)
+                    if slug:
+                        self.show_history(chat_id, slug)
+            else:
+                body, markup = ui.main_menu()
+                self.api.send_message(chat_id, body, markup)
+            return
+
+        self.filters_for(chat_id)["q"] = text
+        self.start_search(chat_id)
+
+    def _slug_for(self, chat_id: Any, target: str) -> str | None:
+        target = target.strip()
+        if target.startswith("http") or target.startswith("/") or "/" in target:
+            return target
+        try:
+            return self.client.resolve_url(target)
+        except (HttpError, NotFound) as exc:
+            self._notify(chat_id, None, f"找不到房产: {exc}")
+            return None
+
+    def show_target(self, chat_id: Any, target: str) -> None:
+        slug = self._slug_for(chat_id, target)
+        if slug:
+            self.show_detail(chat_id, slug)
+
+    def show_calendar(self, chat_id: Any, month: str | None) -> None:
+        try:
+            days = self.client.calendar(month)
+        except (HttpError, NotFound) as exc:
+            self.api.send_message(chat_id, f"⚠️ 抓取日历失败: {ui.esc(exc)}")
+            return
+        if not days:
+            self.api.send_message(chat_id, "这个月没有拍卖会。")
+            return
+        lines = [f"<b>🗓 拍卖会日历</b> · {month or '本月'}", ""]
+        for day in sorted(days, key=lambda row: row.get("date") or ""):
+            lines.append(f"<code>{day['date']}</code> · {day['count']} 场")
+        total = sum(day["count"] for day in days)
+        lines.append(f"\n共 {total} 场，分布在 {len(days)} 天。")
+        markup = {"inline_keyboard": [[ui.button("🎪 看全部拍卖会", "fa"), ui.button("🏠 菜单", "m")]]}
+        self.api.send_message(chat_id, "\n".join(lines), markup)
+
+    def handle_callback(self, cq: dict) -> None:
+        cq_id = cq.get("id")
+        message = cq.get("message") or {}
+        chat_id = (message.get("chat") or {}).get("id")
+        message_id = message.get("message_id")
+        data = cq.get("data") or ""
+        try:
+            self.api.answer_callback(cq_id)
+        except TelegramError:
+            pass
+
+        if chat_id is None or not self.allowed(chat_id):
+            return
+
+        parts = data.split(":")
+        head = parts[0]
+
+        if head == "m":
+            body, markup = ui.main_menu()
+            self.render(chat_id, message_id, body, markup)
+        elif head == "n":
+            self.start_search(chat_id, message_id)
+        elif head == "l" and len(parts) == 3:
+            self.open_list(chat_id, parts[1], int(parts[2]), message_id)
+        elif head == "d" and len(parts) == 4:
+            self.open_search_item(chat_id, parts[1], int(parts[2]), int(parts[3]), message_id)
+        elif head in ("u", "h", "ph") and len(parts) == 2:
+            self.open_token(chat_id, head, parts[1], message_id)
+        elif head == "fa":
+            self.handle_fairs(chat_id, parts, message_id)
+        elif head == "fd" and len(parts) == 2:
+            self.show_fair(chat_id, parts[1], message_id)
+        elif head == "ff" and len(parts) == 2:
+            self.send_flyer(chat_id, parts[1], cq_id)
+        elif head == "fp" and len(parts) == 3:
+            self.open_fair_item(chat_id, parts[1], int(parts[2]), message_id)
+        elif head == "f":
+            self.handle_filter(chat_id, parts, message_id)
+        elif head == "w":
+            self.handle_watch_callback(chat_id, parts, message_id)
+
+    def open_list(self, chat_id: Any, key: str, offset: int, message_id: int | None) -> None:
+        search = self.store.get(key)
+        if not search:
+            self.render(
+                chat_id,
+                message_id,
+                "⌛️ 这次搜索已过期，请重新搜索。",
+                {"inline_keyboard": [[ui.button("🏠 菜单", "m")]]},
+            )
+            return
+        self.show_list(chat_id, search, max(0, offset), message_id)
+
+    def open_search_item(self, chat_id: Any, key: str, index: int, offset: int, message_id: int | None) -> None:
+        search = self.store.get(key)
+        items = search.ensure(index + 1) if search else []
+        if not search or index >= len(items):
+            self.render(chat_id, message_id, "⌛️ 这次搜索结果已过期，请重新搜索。", None)
+            return
+        slug = items[index]["slug"]
+        back = [ui.button("« 返回列表", f"l:{key}:{offset}")]
+        self.show_detail(chat_id, slug, message_id, back=back)
+
+    def open_token(self, chat_id: Any, head: str, token: str, message_id: int | None) -> None:
+        target = self.resolve(token)
+        if not target:
+            self.render(chat_id, message_id, "⌛️ 这个按钮已过期，请重新搜索。", None)
+            return
+        _kind, slug = target
+        if head == "h":
+            self.show_history(chat_id, slug, message_id)
+        elif head == "ph":
+            self.send_photos(chat_id, slug)
+        else:
+            self.show_detail(chat_id, slug, message_id)
+
+    def open_fair_item(self, chat_id: Any, token: str, index: int, message_id: int | None) -> None:
+        fair = self._fairs.get(token)
+        if not fair:
+            self.render(chat_id, message_id, "⌛️ 这场拍卖会的信息已过期。", None)
+            return
+        properties = fair.get("properties") or []
+        if index >= len(properties) or not properties[index].get("slug"):
+            self.render(chat_id, message_id, "找不到这套房产。", None)
+            return
+        back = [ui.button("« 返回拍卖会", f"fd:{token}")]
+        self.show_detail(chat_id, properties[index]["slug"], message_id, back=back)
+
+    def handle_fairs(self, chat_id: Any, parts: list[str], message_id: int | None) -> None:
+        if len(parts) == 1:
+            self.show_fairs(chat_id, self._fair_month.get(chat_id), 0, message_id)
+        elif parts[1] == "m" and len(parts) == 3:
+            self.show_fairs(chat_id, parts[2], 0, message_id)
+        elif parts[1] == "n" and len(parts) == 3:
+            self.show_fairs(chat_id, _shift_month(self._fair_month.get(chat_id), int(parts[2])), 0, message_id)
+        else:
+            self.show_fairs(chat_id, self._fair_month.get(chat_id), int(parts[1]), message_id)
+
+    def handle_filter(self, chat_id: Any, parts: list[str], message_id: int | None) -> None:
+        filters = self.filters_for(chat_id)
+        if len(parts) == 1:
+            self.show_filter(chat_id, message_id)
+            return
+
+        action = parts[1]
+        if action in ("s", "t", "p", "l", "o"):
+            if len(parts) == 2:
+                self.show_options(chat_id, action, message_id)
+                return
+            index = int(parts[2])
+            if action == "s":
+                filters["state"] = self.states()[index]
+            elif action == "t":
+                filters["category"] = self.categories()[index]
+            elif action == "p":
+                low, high, _label = ui.PRICE_PRESETS[index]
+                filters.pop("min_price", None)
+                filters.pop("max_price", None)
+                if low is not None:
+                    filters["min_price"] = low
+                if high is not None:
+                    filters["max_price"] = high
+            elif action == "l":
+                value = ui.LISTING_TYPES[index][0]
+                if value:
+                    filters["listing_type"] = value
+                else:
+                    filters.pop("listing_type", None)
+            else:
+                filters["sort"] = ui.SORT_PRESETS[index][0]
+            self.show_filter(chat_id, message_id)
+        elif action == "c":
+            filters.clear()
+            self.show_filter(chat_id, message_id)
+        elif action == "go":
+            self.start_search(chat_id, message_id)
+
+    # -- watch ------------------------------------------------------------
+    def add_watch(self, chat_id: Any, args: str) -> None:
+        filters, error = parse_watch_args(args)
+        if error:
+            self.api.send_message(chat_id, f"⚠️ {ui.esc(error)}")
+            return
+
+        if filters:
+            filters, error = self.clean_watch_filters(filters)
+            if error:
+                self.api.send_message(chat_id, f"⚠️ {ui.esc(error)}")
+                return
+        else:
+            filters = {k: v for k, v in self.filters_for(chat_id).items() if v not in (None, "")}
+            if not filters:
+                self.api.send_message(chat_id, ui.WATCH_USAGE)
+                return
+        filters.setdefault("sort", "auction")
+
+        for existing in self.watches.for_chat(chat_id):
+            if existing.filters == filters:
+                self.api.send_message(chat_id, f"已经在关注「{ui.esc(describe(existing))}」了。")
+                return
+
+        watch = self.watches.add(chat_id, filters)
+        try:
+            self.check_watch(watch)
+        except (HttpError, NotFound) as exc:
+            log.warning("initial watch check failed: %s", exc)
+            self.api.send_message(chat_id, f"✅ 已关注「{ui.esc(describe(watch))}」，首次检查稍后自动进行。")
+
+    def clean_watch_filters(self, filters: dict) -> tuple[dict, str | None]:
+        if "sort" in filters:
+            labels = {label: value for value, label in ui.SORT_PRESETS}
+            raw = filters["sort"]
+            if raw in dict(ui.SORT_PRESETS):
+                pass
+            elif raw in labels:
+                filters["sort"] = labels[raw]
+            else:
+                return {}, f"排序可选：{' / '.join(label for _, label in ui.SORT_PRESETS)}"
+
+        try:
+            states, categories = self.states(), self.categories()
+        except (HttpError, NotFound) as exc:
+            log.warning("lookups unavailable while adding watch: %s", exc)
+            states, categories = [], []
+
+        for field, options, label in (("state", states, "州属"), ("category", categories, "类别")):
+            raw = filters.get(field)
+            if not raw or not options:
+                continue
+            match = next((option for option in options if option.lower() == raw.lower()), None)
+            if not match:
+                partial = [option for option in options if raw.lower() in option.lower()]
+                match = partial[0] if partial else None
+            if not match:
+                sample = "、".join(options[:6])
+                return {}, f"找不到{label}「{raw}」，可选例如：{sample}"
+            filters[field] = match
+
+        listing = filters.get("listing_type")
+        if listing:
+            match = next((value for value in LISTING_TYPE_VALUES if value.lower() == listing.lower()), None)
+            if not match:
+                return {}, f"类型可选：{' / '.join(LISTING_TYPE_VALUES)}"
+            filters["listing_type"] = match
+        return filters, None
+
+    def show_watches(self, chat_id: Any, message_id: int | None = None) -> None:
+        entries = [(watch, describe(watch)) for watch in self.watches.for_chat(chat_id)]
+        text, markup = ui.watch_list_view(entries)
+        self.render(chat_id, message_id, text, markup)
+
+    def remove_watch(self, chat_id: Any, target: str) -> None:
+        if target == "all":
+            count = self.watches.clear(chat_id)
+            self.api.send_message(chat_id, f"已删除 {count} 个关注。")
+            return
+        if not target:
+            self.api.send_message(chat_id, "用法：<code>/unwatch &lt;编号&gt;</code> 或 <code>/unwatch all</code>")
+            return
+        watch = None
+        if target.isdigit():
+            entries = self.watches.for_chat(chat_id)
+            index = int(target) - 1
+            if 0 <= index < len(entries):
+                watch = entries[index]
+        else:
+            watch = self.watches.get(target)
+        if not watch or watch.chat_id != chat_id:
+            self.api.send_message(chat_id, "没有找到这个关注。用 /watches 看看编号。")
+            return
+        self.watches.remove(watch.id)
+        self.api.send_message(chat_id, f"已删除「{ui.esc(describe(watch))}」。")
+
+    def handle_watch_callback(self, chat_id: Any, parts: list[str], message_id: int | None) -> None:
+        if parts[1] == "list":
+            self.show_watches(chat_id, message_id)
+        elif parts[1] == "del" and len(parts) == 3:
+            watch = self.watches.get(parts[2])
+            if watch and watch.chat_id == chat_id:
+                self.watches.remove(parts[2])
+            self.show_watches(chat_id, message_id)
+
+    def fetch_watch_items(self, watch: Watch) -> tuple[list[dict], int]:
+        items: list[dict] = []
+        total = 0
+        page = 1
+        while page <= watch.pages:
+            result = self.client.search(page=page, **watch.filters)
+            total = result.get("total") or total
+            batch = result.get("items") or []
+            if not batch:
+                break
+            items.extend(batch)
+            if page >= (result.get("last_page") or 1):
+                break
+            page += 1
+        return items, total or len(items)
+
+    def check_watch(self, watch: Watch, notify: bool = True) -> list[dict]:
+        items, total = self.fetch_watch_items(watch)
+        alerts, seen = diff_snapshot(watch.seen, items)
+        watch.seen = seen
+        watch.last_check = time.time()
+
+        if not watch.baseline:
+            watch.baseline = True
+            self.watches.save()
+            if notify:
+                self.api.send_message(watch.chat_id, ui.watch_added_view(describe(watch), total))
+            return []
+
+        self.watches.save()
+        if alerts and notify:
+            for alert in alerts:
+                alert["token"] = self.token("property", alert["item"]["slug"])
+            text, markup = ui.alert_view(describe(watch), alerts)
+            self.api.send_message(watch.chat_id, text, markup)
+        return alerts
+
+    def check_all_watches(self, notify: bool = True) -> int:
+        total = 0
+        for watch in self.watches.all():
+            try:
+                total += len(self.check_watch(watch, notify=notify))
+            except (HttpError, NotFound) as exc:
+                log.warning("watch %s failed: %s", watch.id, exc)
+            time.sleep(self.watch_delay)
+        return total
+
+    def watch_loop(self, interval: float) -> None:
+        log.info("watch loop every %ss", interval)
+        while True:
+            time.sleep(interval)
+            try:
+                self.check_all_watches()
+            except Exception:
+                log.exception("watch cycle failed")
+
+    # -- loop -------------------------------------------------------------
+    def run(self) -> None:
+        log.info("bot started, polling Telegram")
+        offset: int | None = None
+        while True:
+            try:
+                updates = self.api.get_updates(offset, timeout=self.poll_timeout)
+            except TelegramError as exc:
+                log.warning("getUpdates failed: %s", exc)
+                time.sleep(3)
+                continue
+            for update in updates:
+                offset = update["update_id"] + 1
+                try:
+                    self.handle_update(update)
+                except Exception:  # keep the bot alive on unexpected payloads
+                    log.exception("update %s failed", update.get("update_id"))
+
+    def poll_once(self) -> int:
+        updates = self.api.get_updates(None, timeout=0)
+        for update in updates:
+            self.handle_update(update)
+        return len(updates)
+
+
+def _image_type(filename: str) -> str:
+    suffix = Path(filename).suffix.lower()
+    return {".png": "image/png", ".webp": "image/webp", ".pdf": "application/pdf"}.get(
+        suffix, "image/jpeg"
+    )
+
+
+def _shift_month(month: str | None, delta: int) -> str:
+    if month:
+        year, _, number = month.partition("-")
+        year, number = int(year), int(number or 1)
+    else:
+        today = time.localtime()
+        year, number = today.tm_year, today.tm_mon
+    index = year * 12 + (number - 1) + delta
+    return f"{index // 12:04d}-{index % 12 + 1:02d}"
+
+
+def default_state_path() -> Path:
+    override = os.environ.get("AUCTIONNETWORK_TG_STATE")
+    if override:
+        return Path(override)
+    return Path(
+        os.environ.get("AUCTIONNETWORK_CACHE_DIR") or Path.home() / ".cache" / "auctionnetwork-cli"
+    ) / "watches.json"
+
+
+def main() -> int:
+    logging.basicConfig(level=os.environ.get("AUCTIONNETWORK_TG_LOG", "INFO"), stream=sys.stderr)
+    token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+    if not token:
+        print("error: set TELEGRAM_BOT_TOKEN (get one from @BotFather)", file=sys.stderr)
+        return 2
+    allowed = {
+        item.strip()
+        for item in os.environ.get("TELEGRAM_ALLOWED_CHATS", "").split(",")
+        if item.strip()
+    }
+    base = os.environ.get("AUCTIONNETWORK_TG_API", DEFAULT_BASE)
+    api = TelegramApi(token, base)
+    client = AuctionNetworkClient(
+        http=HttpClient(delay=float(os.environ.get("AUCTIONNETWORK_TG_DELAY", "0.3")))
+    )
+    if "--check" in sys.argv[1:]:
+        me = api.get_me()
+        print(f"ok: @{me.get('username')} (id {me.get('id')})")
+        return 0
+
+    bot = AuctionNetworkBot(api, client, allowed_chats=allowed)
+    interval = float(os.environ.get("AUCTIONNETWORK_WATCH_INTERVAL", "1800"))
+    if interval > 0:
+        threading.Thread(target=bot.watch_loop, args=(interval,), daemon=True).start()
+    try:
+        bot.run()
+    except KeyboardInterrupt:
+        print("bye", file=sys.stderr)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

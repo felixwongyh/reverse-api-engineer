@@ -1,0 +1,446 @@
+"""Message text and inline keyboard builders for the Telegram bot."""
+
+from __future__ import annotations
+
+import html
+import time
+from typing import Any
+
+PAGE_SIZE = 5
+FAIR_PAGE_SIZE = 8
+
+PRICE_PRESETS: list[tuple[int | None, int | None, str]] = [
+    (None, None, "不限"),
+    (None, 300_000, "≤ RM300k"),
+    (300_000, 500_000, "RM300k–500k"),
+    (500_000, 1_000_000, "RM500k–1M"),
+    (1_000_000, None, "≥ RM1M"),
+]
+
+SORT_PRESETS: list[tuple[str, str]] = [
+    ("auction", "拍卖日期↓"),
+    ("listing", "最新上架"),
+    ("price-asc", "价格↑"),
+    ("price-desc", "价格↓"),
+]
+
+LISTING_TYPES: list[tuple[str | None, str]] = [
+    (None, "不限"),
+    ("Auction", "Auction"),
+    ("For Sale", "For Sale"),
+    ("Private Treaty", "Private Treaty"),
+]
+
+ALERT_LIMIT = 6
+ALERT_ICON = {"new": "🆕", "price_drop": "🔻", "rescheduled": "📅"}
+ALERT_ORDER = {"price_drop": 0, "new": 1, "rescheduled": 2}
+
+
+def esc(text: Any) -> str:
+    return html.escape(str(text), quote=False)
+
+
+def money(value: Any) -> str:
+    if value is None:
+        return "—"
+    return f"RM {value:,.0f}"
+
+
+def short_money(value: Any) -> str:
+    if value is None:
+        return "—"
+    if value >= 1_000_000:
+        return f"RM{value / 1_000_000:.2f}M".replace(".00M", "M")
+    if value >= 1_000:
+        return f"RM{value / 1_000:.0f}k"
+    return f"RM{value:.0f}"
+
+
+def truncate(text: str | None, limit: int) -> str:
+    text = (text or "").strip()
+    return text if len(text) <= limit else text[: limit - 1] + "…"
+
+
+def size_line(item: dict) -> str | None:
+    parts = []
+    if item.get("land_area"):
+        parts.append(f"土地 {item['land_area']:,.0f} {item.get('land_area_unit') or ''}".strip())
+    if item.get("built_up"):
+        parts.append(f"建筑 {item['built_up']:,.0f} {item.get('built_up_unit') or ''}".strip())
+    return " · ".join(parts) or None
+
+
+def button(text: str, data: str) -> dict:
+    return {"text": text, "callback_data": data[:64]}
+
+
+def url_button(text: str, url: str) -> dict:
+    return {"text": text, "url": url}
+
+
+def filters_summary(filters: dict) -> str:
+    parts = []
+    if filters.get("q"):
+        parts.append(f"🔎 {filters['q']}")
+    if filters.get("state"):
+        parts.append(f"📍 {filters['state']}")
+    if filters.get("category"):
+        parts.append(f"🏢 {truncate(filters['category'], 24)}")
+    if filters.get("min_price") or filters.get("max_price"):
+        low = short_money(filters["min_price"]) if filters.get("min_price") else "0"
+        high = short_money(filters["max_price"]) if filters.get("max_price") else "∞"
+        parts.append(f"💰 {low}–{high}")
+    if filters.get("listing_type"):
+        parts.append(f"🏷 {filters['listing_type']}")
+    if filters.get("auction_fair"):
+        parts.append(f"🎪 {filters['auction_fair']}")
+    if filters.get("sort") and filters.get("sort") != "auction":
+        label = dict(SORT_PRESETS).get(filters["sort"], filters["sort"])
+        parts.append(f"↕️ {label}")
+    return " · ".join(parts)
+
+
+def main_menu() -> tuple[str, dict]:
+    text = (
+        "<b>Auction Network 拍卖助手</b>\n\n"
+        "直接发送地名、楼盘名或房产编号即可搜索，例如 <code>Mont Kiara</code>、<code>227984</code>。\n\n"
+        "/search [关键词] — 搜索在售拍卖\n"
+        "/filter — 州属 / 类别 / 价格 / 类型 / 排序\n"
+        "/fairs [YYYY-MM] — 拍卖会日历与拍卖官\n"
+        "/fair 270111-rajanmbb — 某场拍卖会的房产与传单\n"
+        "/show 227984 — 房产详情\n"
+        "/history 227984 — 历次拍卖日期\n"
+        "/watch 关键词 max=300000 — 关注新房源 / 降价 / 改期\n"
+        "/watches — 我的关注"
+    )
+    markup = {
+        "inline_keyboard": [
+            [button("🏠 搜索在售", "n:1"), button("⚙️ 筛选", "f")],
+            [button("🎪 拍卖会", "fa"), button("🔔 我的关注", "w:list")],
+        ]
+    }
+    return text, markup
+
+
+def list_view(search: Any, offset: int) -> tuple[str, dict]:
+    items = search.ensure(offset + PAGE_SIZE)
+    window = items[offset : offset + PAGE_SIZE]
+    total = search.total or len(items)
+
+    header = ["<b>🏠 在售拍卖</b>"]
+    summary = filters_summary(search.filters)
+    if summary:
+        header.append(summary)
+    if not window:
+        header.append("\n没有匹配的结果。换个关键词或放宽筛选试试。")
+        return "\n".join(header), {"inline_keyboard": [[button("🏠 菜单", "m"), button("⚙️ 筛选", "f")]]}
+
+    header.append(f"共 <b>{total:,}</b> 条 · 第 {offset + 1}–{offset + len(window)} 条\n")
+    lines = list(header)
+    rows = []
+    for step, item in enumerate(window):
+        index = offset + step
+        lines.append(f"{index + 1}. <b>{money(item['reserved_price'])}</b> · {item.get('auction_date') or '日期待定'}")
+        details = [esc(truncate(item.get("subtype"), 42))]
+        if item.get("state"):
+            details.append(esc(item["state"]))
+        if item.get("tenure"):
+            details.append(esc(item["tenure"]))
+        lines.append("   " + " · ".join(details))
+        lines.append(f"   {esc(truncate(item.get('address'), 110))}\n")
+        label = f"{index + 1}. {short_money(item['reserved_price'])} · {(item.get('auction_date') or '')[5:]}"
+        rows.append([button(label, f"d:{search.key}:{index}:{offset}")])
+
+    nav = []
+    if offset > 0:
+        nav.append(button("« 上一页", f"l:{search.key}:{max(0, offset - PAGE_SIZE)}"))
+    if offset + len(window) < total or not search.done:
+        nav.append(button("下一页 »", f"l:{search.key}:{offset + PAGE_SIZE}"))
+    if nav:
+        rows.append(nav)
+    rows.append([button("🏠 菜单", "m"), button("⚙️ 筛选", "f")])
+    return "\n".join(lines).strip(), {"inline_keyboard": rows}
+
+
+def detail_view(detail: dict, token: str, back: list[dict] | None = None) -> tuple[str, dict]:
+    lines = [f"<b>🏠 Property #{detail.get('property_id') or '—'}</b>", ""]
+    lines.append(f"📍 {esc(detail.get('address') or '—')}")
+    facts = [esc(detail.get("subtype") or "—")]
+    if detail.get("property_type"):
+        facts.append(esc(detail["property_type"]))
+    lines.append("🏢 " + " · ".join(facts))
+    if detail.get("state") or detail.get("tenure"):
+        lines.append(
+            f"🗺 {esc(detail.get('state') or '—')} · 地契 {esc(detail.get('tenure') or '—')}"
+        )
+    size = size_line(detail)
+    if size:
+        lines.append(f"📐 {esc(size)}")
+    if detail.get("restriction"):
+        lines.append(f"⚠️ 限制 {esc(detail['restriction'])}")
+
+    lines.append(f"\n💰 保留价 <b>{money(detail.get('reserved_price'))}</b>")
+    when = detail.get("auction_date_label") or detail.get("auction_date") or "—"
+    lines.append(f"🗓 {esc(when)}")
+    lines.append(
+        f"🏷 {esc(detail.get('listing_type') or '—')} · {esc(detail.get('status') or '—')}"
+    )
+    if detail.get("photos"):
+        lines.append(f"🖼 照片 {len(detail['photos'])} 张")
+
+    previous = detail.get("previous_auctions") or []
+    if previous:
+        latest = previous[0]
+        lines.append(
+            f"🕘 历史 {len(previous)} 轮 · 最近 {esc(latest.get('auction_date_label') or latest.get('auction_date') or '—')}"
+        )
+    else:
+        lines.append("🕘 历史: 无记录")
+    if detail.get("premium_gated"):
+        lines.append("🔒 银行、拍卖官、地点、借款人、律师、描述与文件为会员专享")
+
+    return "\n".join(lines), detail_markup(detail, token, back)
+
+
+def detail_markup(detail: dict, token: str, back: list[dict] | None = None) -> dict:
+    rows = []
+    if detail.get("photos"):
+        rows.append([button("🖼 照片", f"ph:{token}")])
+    if detail.get("previous_auctions"):
+        rows.append([button("🕘 历史拍卖", f"h:{token}")])
+    rows.append([url_button("🔗 打开网页", detail["url"])])
+    tail = [button("🏠 菜单", "m")]
+    if back:
+        tail.insert(0, *back)
+    rows.append(tail)
+    return {"inline_keyboard": rows}
+
+
+def history_view(detail: dict, token: str, back: list[dict] | None = None) -> tuple[str, dict]:
+    rows = detail.get("previous_auctions") or []
+    lines = [f"<b>🕘 历史拍卖 · #{detail.get('property_id') or '—'}</b>", ""]
+    if not rows:
+        lines.append("没有历史拍卖记录。")
+    else:
+        dates = [row.get("auction_date") for row in rows if row.get("auction_date")]
+        lines.append(f"共 <b>{len(rows)} 轮</b> · {min(dates) if dates else '—'} → {max(dates) if dates else '—'}")
+        if detail.get("auction_date"):
+            lines.append(f"当前一轮：{detail.get('auction_date')} {detail.get('auction_time') or ''}".rstrip())
+        lines.append("")
+        for row in rows:
+            price = money(row["reserved_price"]) if row.get("reserved_price") else "会员可见"
+            lines.append(f"• <code>{row.get('auction_date') or '—'}</code> · 保留价 {price}")
+        lines.append("\n历次保留价需要网站会员才能查看。")
+
+    markup = {
+        "inline_keyboard": [
+            [button("« 返回详情", f"u:{token}")],
+            [url_button("🔗 打开网页", detail["url"])],
+        ]
+    }
+    tail = [button("🏠 菜单", "m")]
+    if back:
+        tail.insert(0, *back)
+    markup["inline_keyboard"].append(tail)
+    return "\n".join(lines), markup
+
+
+def filter_view(filters: dict) -> tuple[str, dict]:
+    price = PRICE_PRESETS[0][2]
+    for low, high, label in PRICE_PRESETS:
+        if filters.get("min_price") == low and filters.get("max_price") == high:
+            price = label
+            break
+    sort = dict(SORT_PRESETS).get(filters.get("sort") or "auction", SORT_PRESETS[0][1])
+
+    text = (
+        "<b>⚙️ 搜索筛选</b>\n\n"
+        f"🔎 关键词：{esc(filters.get('q') or '不限')}\n"
+        f"📍 州属：{esc(filters.get('state') or '不限')}\n"
+        f"🏢 类别：{esc(filters.get('category') or '不限')}\n"
+        f"💰 价格：{price}\n"
+        f"🏷 类型：{esc(filters.get('listing_type') or '不限')}\n"
+        f"↕️ 排序：{sort}\n\n"
+        "直接发送文字可修改关键词，点按钮修改其他条件。"
+    )
+    markup = {
+        "inline_keyboard": [
+            [button("📍 州属", "f:s"), button("🏢 类别", "f:t")],
+            [button("💰 价格", "f:p"), button("🏷 类型", "f:l")],
+            [button("↕️ 排序", "f:o")],
+            [button("✅ 查看结果", "f:go"), button("♻️ 清除筛选", "f:c")],
+        ]
+    }
+    return text, markup
+
+
+def option_view(title: str, options: list[tuple[str, str, str]], current: str | None) -> tuple[str, dict]:
+    """options are (label, callback_data, value)."""
+    rows: list[list[dict]] = []
+    pair: list[dict] = []
+    for label, data, value in options:
+        pair.append(button(("✅ " if value == current else "") + label, data))
+        if len(pair) == 2:
+            rows.append(pair)
+            pair = []
+    if pair:
+        rows.append(pair)
+    rows.append([button("« 返回筛选", "f")])
+    return f"<b>{title}</b>", {"inline_keyboard": rows}
+
+
+def fairs_view(month: str | None, fairs: list[dict], offset: int) -> tuple[str, dict]:
+    window = fairs[offset : offset + FAIR_PAGE_SIZE]
+    title = "<b>🎪 拍卖会</b> · " + (month or "近期")
+    header = [title]
+    if not window:
+        header.append("\n这个时间段没有拍卖会。")
+        return "\n".join(header), {"inline_keyboard": [[button("🏠 菜单", "m")]]}
+    header.append(f"共 <b>{len(fairs)}</b> 场 · 第 {offset + 1}–{offset + len(window)} 场\n")
+
+    lines = list(header)
+    rows = []
+    for step, fair in enumerate(window):
+        index = offset + step
+        when = fair.get("date") or "日期待定"
+        if fair.get("time"):
+            when += f" {fair['time']}"
+        lines.append(f"{index + 1}. <b>{esc(when)}</b>")
+        lines.append(f"   🔨 {esc(truncate(fair.get('auctioneer'), 60))}")
+        lines.append(f"   🏦 {esc(truncate(fair.get('bank'), 60))}")
+        lines.append(f"   📍 {esc(truncate(fair.get('venue'), 80))}\n")
+        rows.append(
+            [
+                button(
+                    f"{index + 1}. {((fair.get('date') or '') or 'TBA')[5:]} · {truncate(fair.get('bank') or '—', 22)}",
+                    f"fd:{fair['token']}",
+                )
+            ]
+        )
+
+    nav = []
+    if offset > 0:
+        nav.append(button("« 上一页", f"fa:{max(0, offset - FAIR_PAGE_SIZE)}"))
+    if offset + len(window) < len(fairs):
+        nav.append(button("下一页 »", f"fa:{offset + FAIR_PAGE_SIZE}"))
+    if nav:
+        rows.append(nav)
+    rows.append([button("« 上月", "fa:n:-1"), button("本月", "fa"), button("下月 »", "fa:n:1")])
+    rows.append([button("🏠 菜单", "m")])
+    return "\n".join(lines).strip(), {"inline_keyboard": rows}
+
+
+def fair_detail_view(fair: dict) -> tuple[str, dict]:
+    lines = [f"<b>🎪 {esc(fair.get('title') or fair.get('slug') or '—')}</b>", ""]
+    lines.append(f"🗓 {esc(fair.get('date_label') or fair.get('date') or '—')}")
+    lines.append(f"📍 {esc(truncate(fair.get('venue'), 160))}")
+    lines.append(f"🔨 {esc(truncate(fair.get('auctioneer'), 90))}")
+    lines.append(f"🏦 {esc(truncate(fair.get('bank'), 90))}")
+    if fair.get("flyers"):
+        lines.append(f"📄 传单 {len(fair['flyers'])} 份")
+
+    properties = fair.get("properties") or []
+    lines.append(f"\n🏠 本场房产 <b>{len(properties)}</b> 套")
+    for index, item in enumerate(properties[:10], start=1):
+        lines.append(
+            f"{index}. {money(item.get('reserved_price'))} · {esc(truncate(item.get('property_type'), 28))}"
+        )
+        lines.append(f"   {esc(truncate(item.get('address'), 100))}")
+    if len(properties) > 10:
+        lines.append(f"…另有 {len(properties) - 10} 套，见网页。")
+
+    rows = []
+    if fair.get("properties"):
+        prop_buttons = [
+            button(f"🏠 {index}. {short_money(item.get('reserved_price'))}", f"fp:{fair['token']}:{index - 1}")
+            for index, item in enumerate(properties[:6], start=1)
+        ]
+        for start in range(0, len(prop_buttons), 2):
+            rows.append(prop_buttons[start : start + 2])
+    if fair.get("flyers"):
+        rows.append([button("📄 下载传单", f"ff:{fair['token']}")])
+    rows.append([url_button("🔗 打开网页", fair["url"]), button("« 拍卖会", "fa")])
+    rows.append([button("🏠 菜单", "m")])
+    return "\n".join(lines), {"inline_keyboard": rows}
+
+
+WATCH_USAGE = (
+    "用法：\n"
+    "<code>/watch Mont Kiara</code>\n"
+    "<code>/watch state=Selangor type=Terrace max=300000</code>\n"
+    "<code>/watch fair=270111-rajanmbb</code>\n"
+    "不带参数：关注当前 /filter 条件。"
+)
+
+
+def alert_view(label: str, alerts: list[dict]) -> tuple[str, dict]:
+    counts: dict[str, int] = {}
+    for alert in alerts:
+        counts[alert["type"]] = counts.get(alert["type"], 0) + 1
+    badge = " ".join(
+        f"{ALERT_ICON.get(kind, '•')}{count}"
+        for kind, count in sorted(counts.items(), key=lambda kv: ALERT_ORDER.get(kv[0], 9))
+    )
+    lines = [f"<b>🔔 关注「{esc(truncate(label, 40))}」</b> · {badge}", ""]
+
+    ordered = sorted(alerts, key=lambda a: ALERT_ORDER.get(a["type"], 9))
+    for alert in ordered[:ALERT_LIMIT]:
+        item = alert["item"]
+        price = item.get("reserved_price")
+        if alert["type"] == "price_drop":
+            old = alert.get("old_price") or 0
+            pct = (price - old) / old * 100 if old else 0
+            head = f"🔻 <b>{money(old)} → {money(price)}</b> ({pct:+.0f}%)"
+        elif alert["type"] == "rescheduled":
+            head = f"📅 改期 {alert.get('old_date') or '—'} → <b>{item.get('auction_date') or '—'}</b>"
+        else:
+            head = f"🆕 新上架 <b>{money(price)}</b>"
+        lines.append(head)
+        lines.append(
+            f"   {item.get('auction_date') or '—'} · {esc(truncate(item.get('state'), 16))}"
+            f" · {esc(truncate(item.get('subtype'), 30))}"
+        )
+        lines.append(f"   {esc(truncate(item.get('address'), 100))}\n")
+
+    hidden = len(ordered) - ALERT_LIMIT
+    if hidden > 0:
+        lines.append(f"…还有 {hidden} 条，可在列表里继续查看。")
+
+    rows = [
+        [
+            button(
+                f"{short_money(a['item'].get('reserved_price'))} · {(a['item'].get('auction_date') or '')[5:]}",
+                f"u:{a['token']}",
+            )
+        ]
+        for a in ordered[:ALERT_LIMIT]
+    ]
+    rows.append([button("🔔 我的关注", "w:list"), button("🏠 菜单", "m")])
+    return "\n".join(lines).strip(), {"inline_keyboard": rows}
+
+
+def watch_list_view(entries: list[tuple[Any, str]]) -> tuple[str, dict]:
+    if not entries:
+        text = (
+            "<b>🔔 我的关注</b>\n\n"
+            "还没有关注。\n"
+            "发送 <code>/watch Mont Kiara</code> 或先在 /filter 设好条件再发 <code>/watch</code>。"
+        )
+        return text, {"inline_keyboard": [[button("🏠 菜单", "m")]]}
+
+    lines = [f"<b>🔔 我的关注（{len(entries)}）</b>", ""]
+    rows = []
+    for index, (watch, label) in enumerate(entries, start=1):
+        when = "未检查" if not watch.last_check else time.strftime("%m-%d %H:%M", time.localtime(watch.last_check))
+        lines.append(f"{index}. {esc(truncate(label, 50))} · 检查于 {when}")
+        rows.append([button(f"🗑 删除 {index}. {truncate(label, 28)}", f"w:del:{watch.id}")])
+    rows.append([button("🏠 菜单", "m")])
+    return "\n".join(lines), {"inline_keyboard": rows}
+
+
+def watch_added_view(label: str, total: int) -> str:
+    return (
+        f"✅ 已关注「{esc(truncate(label, 50))}」\n"
+        f"当前匹配 {total:,} 条，已记为基线。\n"
+        "之后有新上架、降价或改期，我会主动推给你。"
+    )

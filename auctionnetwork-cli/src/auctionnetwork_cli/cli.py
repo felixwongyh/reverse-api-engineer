@@ -1,0 +1,461 @@
+"""Command line interface for auctionnetwork-cli."""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import os
+import shutil
+import sys
+from typing import Any, Iterable
+
+from .client import LISTING_TYPES, SORT_KEYS, AuctionNetworkClient, NotFound
+from .http import HttpClient, HttpError
+
+ITEM_COLUMNS = [
+    ("auction_date", "DATE", 10),
+    ("auction_time", "TIME", 7),
+    ("reserved_price", "RESERVE (RM)", 13),
+    ("subtype", "TYPE", 28),
+    ("tenure", "TENURE", 9),
+    ("state", "STATE", 14),
+    ("address", "ADDRESS", 44),
+]
+
+FAIR_COLUMNS = [
+    ("date", "DATE", 10),
+    ("time", "TIME", 7),
+    ("auctioneer", "AUCTIONEER", 32),
+    ("bank", "BANK", 30),
+    ("venue", "VENUE", 40),
+]
+
+
+def money(value: Any) -> str:
+    if value is None:
+        return "-"
+    return f"{value:,.0f}"
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="auction",
+        description="AuctionNetwork.com.my auction properties, fairs and flyers.",
+    )
+    sub = parser.add_subparsers(dest="command")
+
+    def add_filters(p: argparse.ArgumentParser) -> None:
+        p.add_argument("--keyword", "-q", help="property id, address or location")
+        p.add_argument("--state", help="state name, e.g. Selangor")
+        p.add_argument("--category", "--type", dest="category", help="property category")
+        p.add_argument("--min-price", help="minimum reserve price (RM)")
+        p.add_argument("--max-price", help="maximum reserve price (RM)")
+        p.add_argument("--listing-type", choices=LISTING_TYPES, help="Auction / For Sale / Private Treaty")
+        p.add_argument("--fair", dest="auction_fair", help="auction fair slug, e.g. 270111-rajanmbb")
+        p.add_argument("--sort", choices=sorted(SORT_KEYS), help="result order")
+        p.add_argument("--limit", type=int, help="stop after N results")
+        p.add_argument("--pages", type=int, help="stop after N result pages")
+        p.add_argument("--page", type=int, help="start at this result page")
+        p.add_argument("--json", action="store_true", help="print JSON instead of a table")
+        p.add_argument("--csv", action="store_true", help="print CSV instead of a table")
+        p.add_argument("--delay", type=float, default=0.4, help="seconds between requests (default 0.4)")
+        p.add_argument("--timeout", type=float, default=30.0, help="request timeout in seconds")
+        p.add_argument("--cookie", default=os.environ.get("AUCTIONNETWORK_COOKIE"), help="optional Cookie header")
+        p.add_argument("--download-photos", metavar="DIR", help="download each result's photos into DIR")
+
+    search = sub.add_parser("search", help="search active auction listings")
+    add_filters(search)
+
+    show = sub.add_parser("show", help="show one property with its previous auctions")
+    show.add_argument("target", help="property URL, slug or numeric property id")
+    show.add_argument("--json", action="store_true")
+    show.add_argument("--delay", type=float, default=0.4)
+    show.add_argument("--timeout", type=float, default=30.0)
+    show.add_argument("--cookie", default=os.environ.get("AUCTIONNETWORK_COOKIE"))
+
+    history = sub.add_parser("history", help="show only the previous auctions of a property")
+    history.add_argument("target", help="property URL, slug or numeric property id")
+    history.add_argument("--json", action="store_true")
+    history.add_argument("--delay", type=float, default=0.4)
+    history.add_argument("--timeout", type=float, default=30.0)
+    history.add_argument("--cookie", default=os.environ.get("AUCTIONNETWORK_COOKIE"))
+
+    photos = sub.add_parser("photos", help="download a property's gallery images")
+    photos.add_argument("target", help="property URL, slug or numeric property id")
+    photos.add_argument("-o", "--out", default=".", help="directory for the images (default: current directory)")
+    photos.add_argument("--force", action="store_true", help="overwrite existing files")
+    photos.add_argument("--json", action="store_true")
+    photos.add_argument("--delay", type=float, default=0.4)
+    photos.add_argument("--timeout", type=float, default=30.0)
+    photos.add_argument("--cookie", default=os.environ.get("AUCTIONNETWORK_COOKIE"))
+
+    fairs = sub.add_parser("fairs", help="list auction fairs")
+    fairs.add_argument("--month", help="calendar month, YYYY-MM (default: upcoming fairs)")
+    fairs.add_argument("--day", help="single day, YYYY-MM-DD")
+    fairs.add_argument("--download-flyers", metavar="DIR", help="download every flyer into DIR")
+    fairs.add_argument("--json", action="store_true")
+    fairs.add_argument("--delay", type=float, default=0.4)
+    fairs.add_argument("--timeout", type=float, default=30.0)
+    fairs.add_argument("--cookie", default=os.environ.get("AUCTIONNETWORK_COOKIE"))
+
+    fair = sub.add_parser("fair", help="show one auction fair with its properties and flyers")
+    fair.add_argument("target", help="fair slug or URL")
+    fair.add_argument("--download-flyers", metavar="DIR", help="download the flyers into DIR")
+    fair.add_argument("--json", action="store_true")
+    fair.add_argument("--delay", type=float, default=0.4)
+    fair.add_argument("--timeout", type=float, default=30.0)
+    fair.add_argument("--cookie", default=os.environ.get("AUCTIONNETWORK_COOKIE"))
+
+    calendar = sub.add_parser("calendar", help="auction fair counts per day")
+    calendar.add_argument("--month", help="calendar month, YYYY-MM (default: current month)")
+    calendar.add_argument("--json", action="store_true")
+    calendar.add_argument("--delay", type=float, default=0.4)
+    calendar.add_argument("--timeout", type=float, default=30.0)
+    calendar.add_argument("--cookie", default=os.environ.get("AUCTIONNETWORK_COOKIE"))
+
+    lookups = sub.add_parser("lookups", help="print valid state, category and sort values")
+    lookups.add_argument("--json", action="store_true")
+    lookups.add_argument("--refresh", action="store_true")
+    lookups.add_argument("--delay", type=float, default=0.4)
+    lookups.add_argument("--timeout", type=float, default=30.0)
+    lookups.add_argument("--cookie", default=os.environ.get("AUCTIONNETWORK_COOKIE"))
+
+    return parser
+
+
+def make_client(args: argparse.Namespace) -> AuctionNetworkClient:
+    http = HttpClient(cookie=args.cookie, timeout=args.timeout, delay=getattr(args, "delay", 0.4))
+    return AuctionNetworkClient(http=http)
+
+
+def filters_from(args: argparse.Namespace) -> dict:
+    return {
+        "q": args.keyword,
+        "state": args.state,
+        "category": args.category,
+        "min_price": args.min_price,
+        "max_price": args.max_price,
+        "listing_type": args.listing_type,
+        "sort": args.sort,
+        "auction_fair": args.auction_fair,
+    }
+
+
+def render_table(columns: list[tuple], rows: list[dict], width: int | None = None) -> str:
+    width = width or shutil.get_terminal_size((150, 24)).columns
+    headers = [header for _, header, _ in columns]
+    cells: list[list[str]] = []
+    for row in rows:
+        line = []
+        for key, _, _ in columns:
+            value = row.get(key)
+            if key in ("reserved_price", "sold_price"):
+                line.append(money(value))
+            elif value is None:
+                line.append("-")
+            else:
+                line.append(str(value))
+        cells.append(line)
+
+    widths = [len(h) for h in headers]
+    for line in cells:
+        for i, value in enumerate(line):
+            widths[i] = max(widths[i], min(len(value), columns[i][2]))
+
+    # Only the widest (free-text) column grows into leftover terminal width.
+    specs = [spec for _, _, spec in columns]
+    flexible = specs.index(max(specs))
+    if specs[flexible] >= 20:
+        used = sum(widths) + 2 * (len(widths) - 1)
+        widths[flexible] = max(widths[flexible], widths[flexible] + (width - used))
+
+    def clip(value: str, limit: int) -> str:
+        return value if len(value) <= limit else value[: max(0, limit - 1)] + "…"
+
+    out = ["  ".join(h.ljust(widths[i]) for i, h in enumerate(headers)).rstrip()]
+    out.append("  ".join("-" * w for w in widths))
+    for line in cells:
+        out.append("  ".join(clip(v, widths[i]).ljust(widths[i]) for i, v in enumerate(line)).rstrip())
+    return "\n".join(out)
+
+
+def emit(items: list[dict], args: argparse.Namespace, columns: list[tuple], total: int | None = None) -> None:
+    if args.json:
+        print(json.dumps(items, indent=2, ensure_ascii=False))
+        return
+    if args.csv:
+        flat = [flatten(item) for item in items]
+        writer = csv.DictWriter(sys.stdout, fieldnames=list(flat[0].keys()) if flat else [])
+        writer.writeheader()
+        writer.writerows(flat)
+        return
+    if not items:
+        print("No results.")
+        return
+    print(render_table(columns, items))
+    suffix = f" of {total:,} matching" if total and total > len(items) else ""
+    print(f"\n{len(items)} result(s){suffix}")
+
+
+def flatten(item: dict) -> dict:
+    return {
+        key: value
+        for key, value in item.items()
+        if not isinstance(value, (dict, list))
+    }
+
+
+def cmd_search(args: argparse.Namespace) -> int:
+    client = make_client(args)
+    if args.page and (args.limit or args.pages):
+        print("error: --page cannot be combined with --limit or --pages", file=sys.stderr)
+        return 2
+    if args.page:
+        result = client.search(page=args.page, **filters_from(args))
+        items, total = result["items"], result["total"]
+    else:
+        items = list(client.iter_items(limit=args.limit, pages=args.pages, **filters_from(args)))
+        total = client.last_total
+
+    if args.download_photos:
+        download_photos_for(items, client, args.download_photos)
+    emit(items, args, ITEM_COLUMNS, total=total)
+    return 0
+
+
+def download_photos_for(items: list[dict], client: AuctionNetworkClient, directory: str) -> None:
+    saved = 0
+    for item in items:
+        try:
+            detail = client.detail(item["slug"])
+        except (HttpError, NotFound) as exc:
+            print(f"  skip {item['slug']}: {exc}", file=sys.stderr)
+            continue
+        if not detail.get("photos"):
+            continue
+        files = client.download_photos(detail, directory)
+        item["photo_files"] = [entry["file"] for entry in files]
+        saved += len(files)
+        print(f"  saved {len(files)} photo(s) for {item['slug']}", file=sys.stderr)
+    print(f"photos: {saved} file(s) from {len(items)} result(s)", file=sys.stderr)
+
+
+def cmd_show(args: argparse.Namespace) -> int:
+    detail = make_client(args).detail(args.target)
+    if args.json:
+        print(json.dumps(detail, indent=2, ensure_ascii=False))
+        return 0
+    print_detail(detail)
+    return 0
+
+
+def cmd_history(args: argparse.Namespace) -> int:
+    rows = make_client(args).detail(args.target)["previous_auctions"]
+    if args.json:
+        print(json.dumps(rows, indent=2, ensure_ascii=False))
+        return 0
+    print_history(rows)
+    return 0
+
+
+def cmd_photos(args: argparse.Namespace) -> int:
+    client = make_client(args)
+    detail = client.detail(args.target)
+    if not detail.get("photos"):
+        print("No photos for this property.", file=sys.stderr)
+        return 1
+    files = client.download_photos(detail, args.out, force=args.force)
+    if args.json:
+        print(json.dumps(files, indent=2, ensure_ascii=False))
+        return 0
+    for entry in files:
+        print(f"{'saved ' if entry['downloaded'] else 'exists'} {entry['file']}")
+    return 0
+
+
+def cmd_fairs(args: argparse.Namespace) -> int:
+    client = make_client(args)
+    result = client.fairs(month=args.month, day=args.day)
+    fairs = result["fairs"]
+    if args.download_flyers:
+        saved = 0
+        for fair in fairs:
+            if not fair.get("slug") or not fair.get("flyers"):
+                continue
+            try:
+                detail = client.fair(fair["slug"])
+            except (HttpError, NotFound):
+                continue
+            files = client.download_flyers(detail, args.download_flyers)
+            fair["flyer_files"] = [entry["file"] for entry in files]
+            saved += len(files)
+        print(f"flyers: {saved} file(s)", file=sys.stderr)
+    if args.json:
+        print(json.dumps(fairs, indent=2, ensure_ascii=False))
+        return 0
+    if not fairs:
+        print("No auction fairs.")
+        return 0
+    print(render_table(FAIR_COLUMNS, fairs))
+    flyers = sum(1 for fair in fairs if fair.get("flyers"))
+    print(f"\n{len(fairs)} fair(s) · {flyers} with flyers")
+    return 0
+
+
+def cmd_fair(args: argparse.Namespace) -> int:
+    client = make_client(args)
+    fair = client.fair(args.target)
+    if args.download_flyers:
+        files = client.download_flyers(fair, args.download_flyers)
+        fair["flyer_files"] = [entry["file"] for entry in files]
+    if args.json:
+        print(json.dumps(fair, indent=2, ensure_ascii=False))
+        return 0
+    print_fair(fair)
+    return 0
+
+
+def cmd_calendar(args: argparse.Namespace) -> int:
+    days = make_client(args).calendar(args.month)
+    if args.json:
+        print(json.dumps(days, indent=2, ensure_ascii=False))
+        return 0
+    if not days:
+        print("No fairs in that month.")
+        return 0
+    for day in sorted(days, key=lambda row: row["date"] or ""):
+        print(f"{day['date']}  {day['count']:>2} fair(s)")
+    print(f"\n{sum(day['count'] for day in days)} fair(s) on {len(days)} day(s)")
+    return 0
+
+
+def cmd_lookups(args: argparse.Namespace) -> int:
+    client = make_client(args)
+    payload = {
+        "states": client.states(refresh=args.refresh),
+        "categories": client.categories(refresh=args.refresh),
+        "listing_types": LISTING_TYPES,
+        "sort": sorted(SORT_KEYS),
+    }
+    if args.json:
+        print(json.dumps(payload, indent=2, ensure_ascii=False))
+        return 0
+    for title, values in payload.items():
+        print(f"{title}:")
+        for value in values:
+            print(f"  {value}")
+        print()
+    return 0
+
+
+def print_detail(detail: dict) -> None:
+    lines = [
+        f"Property #{detail['property_id'] or '-'}",
+        "",
+        f"  Address      {detail['address'] or '-'}",
+        f"  Type         {detail['subtype'] or '-'} ({detail['property_type'] or '-'})",
+        f"  State        {detail['state'] or '-'} | Tenure: {detail['tenure'] or '-'}",
+        f"  Size         {fmt_size(detail['land_area'], detail['land_area_unit'], 'land')}"
+        f" | {fmt_size(detail['built_up'], detail['built_up_unit'], 'built-up')}",
+        f"  Restriction  {detail['restriction'] or '-'}",
+        "",
+        f"  Reserve      RM {money(detail['reserved_price'])}",
+        f"  Auction      {detail['auction_date_label'] or '-'}"
+        f" ({detail['auction_date'] or '-'} {detail['auction_time'] or ''})".rstrip(),
+        f"  Listing      {detail['listing_type'] or '-'} / {detail['status'] or '-'}",
+        f"  Photos       {len(detail['photos'])}",
+        f"  Link         {detail['url']}",
+        "",
+    ]
+    print("\n".join(lines))
+    print_history(detail["previous_auctions"])
+    if detail.get("premium_gated"):
+        print("\nFull auction info (plaintiff, auctioneer, venue, borrower, solicitor, description)"
+              " and documents are members-only on the site.")
+
+
+def print_history(rows: list[dict]) -> None:
+    if not rows:
+        print("Previous auctions: none recorded.")
+        return
+    print(f"Previous auctions ({len(rows)})")
+    columns = [("auction_date", "DATE", 10), ("reserved_price", "RESERVE (RM)", 13)]
+    prepared = [
+        {
+            "auction_date": row.get("auction_date") or row.get("auction_date_label") or "-",
+            "reserved_price": row.get("reserved_price"),
+        }
+        for row in rows
+    ]
+    print(render_table(columns, prepared))
+    if any(row["reserved_price"] is None for row in prepared):
+        print("(previous reserve prices are members-only on the site)")
+
+
+def print_fair(fair: dict) -> None:
+    lines = [
+        f"{fair['title']}  ({fair['slug']})",
+        "",
+        f"  When         {fair['date_label'] or '-'}  ({fair['date'] or '-'} {fair['time'] or ''})".rstrip(),
+        f"  Venue        {fair['venue'] or '-'}",
+        f"  Auctioneer   {fair['auctioneer'] or '-'}",
+        f"  Bank         {fair['bank'] or '-'}",
+        f"  Flyers       {len(fair['flyers'])}",
+        f"  Link         {fair['url']}",
+        "",
+    ]
+    print("\n".join(lines))
+    if not fair["properties"]:
+        print("No properties listed for this fair.")
+        return
+    print(f"Properties in this fair ({len(fair['properties'])})")
+    columns = [
+        ("auction_date", "DATE", 10),
+        ("reserved_price", "RESERVE (RM)", 13),
+        ("property_type", "CATEGORY", 24),
+        ("address", "ADDRESS", 50),
+    ]
+    print(render_table(columns, fair["properties"]))
+    if fair.get("flyer_files"):
+        print("\nDownloaded flyers:")
+        for path in fair["flyer_files"]:
+            print(f"  {path}")
+
+
+def fmt_size(value: Any, unit: Any, label: str) -> str:
+    if value is None:
+        return f"{label} -"
+    return f"{value:,.0f} {unit or ''} {label}".replace("  ", " ")
+
+
+def main(argv: Iterable[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(list(argv) if argv is not None else None)
+    if not args.command:
+        parser.print_help()
+        return 2
+    try:
+        handler = {
+            "search": cmd_search,
+            "show": cmd_show,
+            "history": cmd_history,
+            "photos": cmd_photos,
+            "fairs": cmd_fairs,
+            "fair": cmd_fair,
+            "calendar": cmd_calendar,
+            "lookups": cmd_lookups,
+        }.get(args.command)
+        if handler:
+            return handler(args)
+    except (HttpError, NotFound) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

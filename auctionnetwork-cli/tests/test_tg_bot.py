@@ -1,0 +1,358 @@
+import tempfile
+import unittest
+from pathlib import Path
+
+from auctionnetwork_cli.tg.bot import AuctionNetworkBot, _shift_month
+from auctionnetwork_cli.tg.watch import describe
+
+
+def make_item(index, price=250000.0, date="2027-01-28", **overrides):
+    item = {
+        "slug": f"demo-property-{index}",
+        "url": f"https://www.auctionnetwork.com.my/properties/demo-property-{index}",
+        "address": f"{index} Jalan Demo, 43000 Kajang, Selangor",
+        "subtype": "Double Storey Terrace House",
+        "reserved_price": price,
+        "auction_date": date,
+        "auction_date_label": "28th January 2027 (Thurs)",
+        "auction_time": "11:00",
+        "tenure": "Freehold",
+        "land_area": 1400.0,
+        "land_area_unit": "sq. ft.",
+        "state": "Selangor",
+        "status": "Active",
+        "photos": [],
+    }
+    item.update(overrides)
+    return item
+
+
+def make_detail(index=0, **overrides):
+    detail = make_item(index)
+    detail.update(
+        {
+            "property_id": 227984 + index,
+            "property_type": "Terrace / Link / Townhouse",
+            "listing_type": "Auction",
+            "photos": [f"https://example.test/{index}.jpg"],
+            "previous_auctions": [
+                {"auction_date": "2026-08-18", "auction_date_label": "18th August 2026 (Tues)", "reserved_price": None}
+            ],
+            "premium_gated": True,
+            "documents_gated": True,
+        }
+    )
+    detail.update(overrides)
+    return detail
+
+
+class FakeClient:
+    def __init__(self):
+        self.items = [make_item(index) for index in range(5)]
+        self.total = 7
+        self.search_calls = []
+        self.detail_calls = []
+        self.fair_calls = []
+        self.fair_months = []
+        self.photo_url = "https://example.test/0.jpg"
+        self.http = self
+
+    # search
+    def search(self, page=1, **filters):
+        self.search_calls.append((page, filters))
+        if page == 1:
+            items = self.items[:5]
+        elif page == 2:
+            items = self.items[5:]
+        else:
+            items = []
+        return {
+            "items": list(items),
+            "total": self.total,
+            "last_page": 2,
+            "current_page": page,
+        }
+
+    # detail
+    def detail(self, target):
+        self.detail_calls.append(target)
+        slug = target if isinstance(target, str) else str(target)
+        return make_detail(
+            0,
+            slug=slug,
+            url=f"https://www.auctionnetwork.com.my/properties/{slug}",
+            photos=[self.photo_url],
+        )
+
+    def resolve_url(self, target):
+        return f"https://www.auctionnetwork.com.my/properties/{target}"
+
+    # lookup
+    def states(self):
+        return ["Johor", "Penang", "Selangor"]
+
+    def categories(self):
+        return ["Apartment/ Condo/ SOHO", "Terrace / Link / Townhouse"]
+
+    # fairs
+    def fairs(self, month=None, day=None):
+        self.fair_months.append((month, day))
+        return {
+            "month": "January 2027" if month in (None, "2027-01") else "March 2027",
+            "fairs": [
+                {
+                    "slug": "270111-rajanmbb",
+                    "url": "https://www.auctionnetwork.com.my/auction-fairs/270111-rajanmbb",
+                    "date": "2027-01-11",
+                    "time": "14:30",
+                    "date_label": "11th January 2027 (Mon), 2.30PM",
+                    "venue": "Via Online Bidding at www.rajanauctioneers.com",
+                    "auctioneer": "Rajan Auctioneers Sdn. Bhd. 03-33749312/013-3040060",
+                    "bank": "Malayan Banking Berhad - MBB",
+                    "properties_url": "https://www.auctionnetwork.com.my/explore?auction_fair=270111-rajanmbb",
+                    "flyers": [{"url": "https://example.test/f.jpg", "name": "f.jpg"}],
+                }
+            ],
+        }
+
+    def fair(self, target):
+        self.fair_calls.append(target)
+        return {
+            "slug": "270111-rajanmbb",
+            "url": "https://www.auctionnetwork.com.my/auction-fairs/270111-rajanmbb",
+            "title": "270111 - RAJANMBB",
+            "date": "2027-01-11",
+            "time": "14:30",
+            "date_label": "11th January 2027 (Mon), 2.30PM",
+            "venue": "Via Online Bidding at www.rajanauctioneers.com",
+            "auctioneer": "Rajan Auctioneers Sdn. Bhd. 03-33749312/013-3040060",
+            "bank": "Malayan Banking Berhad - MBB",
+            "properties": [
+                {
+                    "slug": "demo-property-0",
+                    "url": "https://www.auctionnetwork.com.my/properties/demo-property-0",
+                    "address": "Arte Mont Kiara, Kuala Lumpur",
+                    "property_type": "Apartment/ Condo/ SOHO",
+                    "reserved_price": 580000.0,
+                    "auction_date": "2027-01-11",
+                }
+            ],
+            "flyers": [{"url": "https://example.test/f.jpg", "name": "f.jpg"}],
+        }
+
+    def calendar(self, month=None):
+        return [
+            {"date": "2027-01-04", "day": 4, "count": 2},
+            {"date": "2027-01-05", "day": 5, "count": 15},
+        ]
+
+    # download
+    def get_bytes(self, url, params=None):
+        return b"\xff\xd8fake"
+
+
+class FakeApi:
+    def __init__(self):
+        self.messages = []
+        self.edits = []
+        self.callbacks = []
+        self.documents = []
+        self.photos = []
+
+    def send_message(self, chat_id, text, markup=None, preview=False):
+        self.messages.append({"chat_id": chat_id, "text": text, "markup": markup})
+        return {"message_id": len(self.messages)}
+
+    def edit_message_text(self, chat_id, message_id, text, markup=None):
+        self.edits.append({"chat_id": chat_id, "message_id": message_id, "text": text, "markup": markup})
+        return True
+
+    def answer_callback(self, callback_id, text=None, alert=False):
+        self.callbacks.append({"id": callback_id, "text": text})
+        return True
+
+    def send_document(self, chat_id, filename, content, caption=None, markup=None, content_type="application/pdf"):
+        self.documents.append(
+            {"chat_id": chat_id, "filename": filename, "content": content, "caption": caption, "content_type": content_type}
+        )
+        return {"message_id": 99}
+
+    def send_photo(self, chat_id, photo, caption=None, markup=None):
+        self.photos.append({"chat_id": chat_id, "photo": photo, "caption": caption})
+        return {"message_id": 98}
+
+    def last_text(self):
+        return (self.edits or self.messages)[-1]["text"]
+
+    def last_markup(self):
+        return (self.edits or self.messages)[-1]["markup"]
+
+
+def callback_data(markup):
+    return [
+        button["callback_data"]
+        for row in (markup or {}).get("inline_keyboard", [])
+        for button in row
+        if "callback_data" in button
+    ]
+
+
+class BotTest(unittest.TestCase):
+    def setUp(self):
+        self.api = FakeApi()
+        self.client = FakeClient()
+        self.state = Path(tempfile.mkdtemp()) / "watches.json"
+        self.bot = AuctionNetworkBot(self.api, self.client, state_path=self.state)
+
+    def message(self, text, chat_id=42):
+        self.bot.handle_update({"update_id": 1, "message": {"chat": {"id": chat_id}, "text": text}})
+
+    def callback(self, data, chat_id=42, message_id=10):
+        self.bot.handle_update(
+            {
+                "update_id": 2,
+                "callback_query": {
+                    "id": "cb",
+                    "data": data,
+                    "message": {"message_id": message_id, "chat": {"id": chat_id}},
+                },
+            }
+        )
+
+    def test_start_shows_menu(self):
+        self.message("/start")
+        self.assertIn("Auction Network 拍卖助手", self.api.messages[-1]["text"])
+        self.assertIn("fa", callback_data(self.api.messages[-1]["markup"]))
+
+    def test_text_search_uses_keyword_filter(self):
+        self.message("Klang")
+        self.assertEqual(self.client.search_calls[0][1], {"q": "Klang"})
+        self.assertIn("共 <b>7</b> 条", self.api.messages[-1]["text"])
+
+    def test_search_paging(self):
+        self.message("/search Klang")
+        key = self.bot.store.create({}, self.client).key
+        # use the key of the search the bot actually created
+        key = next(iter(self.bot.store._searches))
+        self.callback(f"l:{key}:5")
+        self.assertEqual(self.client.search_calls[-1][0], 2)
+
+    def test_open_detail_from_list(self):
+        self.message("/search")
+        key = next(iter(self.bot.store._searches))
+        self.callback(f"d:{key}:0:0")
+        text = self.api.edits[-1]["text"]
+        self.assertIn("Property #227984", text)
+        datas = callback_data(self.api.edits[-1]["markup"])
+        self.assertTrue(any(data.startswith("ph:") for data in datas))
+        self.assertTrue(any(data.startswith("h:") for data in datas))
+        self.assertIn(f"l:{key}:0", datas)
+
+    def test_token_detail_and_history_and_photos(self):
+        self.message("/show demo-property-0")
+        token = callback_data(self.api.messages[-1]["markup"])[0].split(":")[1]
+        self.callback(f"u:{token}")
+        self.assertIn("Property #227984", self.api.edits[-1]["text"])
+        self.callback(f"h:{token}")
+        self.assertIn("历史拍卖", self.api.edits[-1]["text"])
+        self.callback(f"ph:{token}")
+        self.assertEqual(self.api.photos[-1]["photo"], "https://example.test/0.jpg")
+
+    def test_webp_photo_is_sent_as_document(self):
+        self.client.photo_url = "https://example.test/0.webp"
+        self.message("/show demo-property-0")
+        token = callback_data(self.api.messages[-1]["markup"])[0].split(":")[1]
+        self.callback(f"ph:{token}")
+        self.assertEqual(self.api.photos, [])
+        self.assertEqual(self.api.documents[-1]["content_type"], "image/webp")
+        self.assertTrue(self.api.documents[-1]["filename"].endswith(".webp"))
+
+    def test_fairs_flow(self):
+        self.message("/fairs")
+        self.assertIn("Rajan", self.api.messages[-1]["text"])
+        token = [data for data in callback_data(self.api.messages[-1]["markup"]) if data.startswith("fd:")][0].split(":")[1]
+        self.callback(f"fd:{token}")
+        self.assertIn("Arte Mont Kiara", self.api.edits[-1]["text"])
+        self.callback(f"ff:{token}")
+        self.assertEqual(self.api.documents[-1]["filename"], "270111-rajanmbb-f.jpg")
+        self.assertEqual(self.api.documents[-1]["content_type"], "image/jpeg")
+
+    def test_fair_property_button(self):
+        self.message("/fair 270111-rajanmbb")
+        token = [data for data in callback_data(self.api.messages[-1]["markup"]) if data.startswith("fp:")][0]
+        self.callback(token)
+        self.assertIn("Property #227984", self.api.edits[-1]["text"])
+
+    def test_month_navigation(self):
+        self.message("/fairs")
+        self.callback("fa:n:1")
+        self.assertTrue(self.client.fair_months[-1][0].endswith(("-01", "-02")))
+        self.assertIn("拍卖会", self.api.edits[-1]["text"])
+
+    def test_filter_flow_sets_state_and_runs(self):
+        self.message("/filter")
+        self.callback("f:s:2")
+        self.assertIn("Selangor", self.api.edits[-1]["text"])
+        self.callback("f:go")
+        self.assertEqual(self.client.search_calls[-1][1].get("state"), "Selangor")
+
+    def test_calendar_command(self):
+        self.message("/calendar 2027-01")
+        self.assertIn("2027-01-05", self.api.messages[-1]["text"])
+
+    def test_watch_baseline_then_price_drop_alert(self):
+        self.message("/watch state=Selangor max=300000")
+        self.assertIn("已关注", self.api.messages[-1]["text"])
+        self.assertEqual(len(self.bot.watches.all()), 1)
+
+        watch = self.bot.watches.all()[0]
+        self.assertTrue(watch.baseline)
+        self.client.items[0] = make_item(0, price=200000.0)
+        alerts = self.bot.check_watch(watch)
+        self.assertEqual([alert["type"] for alert in alerts], ["price_drop"])
+        self.assertIn("🔻", self.api.messages[-1]["text"])
+        self.assertTrue(any(data.startswith("u:") for data in callback_data(self.api.messages[-1]["markup"])))
+
+        self.message("/watches")
+        self.assertIn("Selangor", self.api.messages[-1]["text"])
+        self.message("/unwatch 1")
+        self.assertEqual(self.bot.watches.all(), [])
+
+    def test_watch_rejects_unknown_state(self):
+        self.message("/watch state=Atlantis")
+        self.assertIn("找不到州属", self.api.messages[-1]["text"])
+
+    def test_duplicate_watch_rejected(self):
+        self.message("/watch state=Selangor")
+        self.message("/watch state=Selangor")
+        self.assertIn("已经在关注", self.api.messages[-1]["text"])
+
+    def test_unauthorized_chat_is_ignored(self):
+        bot = AuctionNetworkBot(self.api, self.client, allowed_chats={"99"}, state_path=self.state)
+        bot.handle_update({"update_id": 1, "message": {"chat": {"id": 42}, "text": "/start"}})
+        self.assertIn("未授权", self.api.messages[-1]["text"])
+        self.assertEqual(self.client.search_calls, [])
+
+    def test_unknown_command_shows_menu(self):
+        self.message("/nonsense")
+        self.assertIn("Auction Network 拍卖助手", self.api.messages[-1]["text"])
+
+
+class ShiftMonthTest(unittest.TestCase):
+    def test_forward_across_year(self):
+        self.assertEqual(_shift_month("2027-01", 1), "2027-02")
+        self.assertEqual(_shift_month("2027-12", 1), "2028-01")
+        self.assertEqual(_shift_month("2027-01", -1), "2026-12")
+
+
+class DescribeTest(unittest.TestCase):
+    def test_label(self):
+        from auctionnetwork_cli.tg.watch import Watch
+
+        label = describe(Watch(id="x", chat_id=1, filters={"state": "Selangor", "max_price": 300000.0}))
+        self.assertIn("Selangor", label)
+        self.assertIn("RM0–300,000", label)
+
+
+if __name__ == "__main__":
+    unittest.main()
