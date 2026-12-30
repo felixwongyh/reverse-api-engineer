@@ -401,6 +401,49 @@ Heritage        NO. 10, JALAN BEETHOVEN 2A, SYMPHONY HILLS, CYBER 9, 63000 Sepan
 
 Telegram：详情页 `📜 Heritage 核对` 按钮或 `/heritage 227984`；命中行的 `📄 POS` 是**链接按钮**（点开由浏览器下载），不是在聊天里发文件。
 
+### 交叉核对 Palma Auctioneers（银行 + 借款人 + 律师行 + 场地 + POS PDF）
+
+Palma 自己在 **BidNow** 上开庭（`palma.bidnow.my`），所以数据结构和 bidnow.my 一样：整页数据塞在内联 JS 里 —— 列表页 `var aps = {...}`（12 条/页），详情页 `var ap = {...}` + `var property = {...}`。这里拿到的字段比 Palma 在 AuctionNetwork 上的挂牌多：
+
+- **本轮**：原告银行、借款人（`defendant_assignor`）、律师行、拍卖场地与时间、订金比例、储备价、Reference No.、POS / eFlyer / eNotice 的 PDF 直链
+- **历次**：`property.aps` 是同一套房产的每一轮拍卖，逐轮给日期、储备价、Reference No. 和**那一轮的 POS**（流拍重挂降价一目了然）
+
+两个坑：
+
+- 详情页 URL 里的 slug 是装饰品，`/auction-property/-/<id>` 会 302 到规范地址，所以只给 id 也能查；
+- 筛选值写错时服务端**静默忽略**（`state=Narnia` 照样返回全部 118 条），所以州属/类型/拍卖类型会先拿 BidNow 自己的 select2 字典核对，写错就报错并列出可选值，不会给你一份没过滤的清单。
+
+```bash
+auction palma list                                   # 在售 118 条，12 条/页
+auction palma list --state Penang --max-price 400000
+auction palma list --type "Link House / Townhouse / Terrace House" --sort price
+auction palma list --date 2027-01-20 --pages 2
+auction palma show 294224                            # 银行 / 借款人 / 律师行 / 场地 / 订金 / 轮次
+auction palma history 294224                         # 只列历次拍卖的日期、储备价与 Reference
+auction palma pos 294224 -o ./pos                    # 直接存 POS PDF（BidNow 公开下载）
+auction palma pos 294224 --link                      # 只看链接
+auction palma match 227984                           # 按地址反查 Palma 的 lot
+auction palma lookups                                # 州属 / 类型 / 年限 / 拍卖类型字典
+```
+
+`lookups` 用的是 BidNow 主站的 select2 接口（`www.bidnow.my/select2/auction_property/<kind>`，租户子域没有这个路由），结果缓存 7 天到 `~/.cache/auctionnetwork-cli/palma-lookups.json`。
+
+同一套实物的对照（Empire Damansara 那套）：
+
+```
+AuctionNetwork  empire-damansara-no-2-jalan-pju-88a-…   RM 250,000 · 8 Jan 2027
+Palma           294224  RM 250,000 · 8 Jan 2027 11:00 AM · LACA
+                No. C-03-3A, 3rd Floor, Block C, Empire Soho 1
+                Ambank(M) Berhad · Zain Megat & Murad (KL) · S3SK Properties Sdn Bhd
+                场地 palma.bidnow.my · 订金 10% · Reference SL26120904
+                历次：2024-10-02 RM 230,000（SL24091194）
+                POS：/files/upload/ap/294224/pos_file/…pdf（公开）
+```
+
+`match` 直接用清单卡片上的完整地址打分（不像 Heritage 只有类型+城镇），街道名与门牌号必须一致才算命中；命中的前几条会再抓详情页，把银行、律师行、场地和 POS 链接补上。
+
+Telegram：详情页 `🏷 Palma 核对` 按钮或 `/palma 227984`；命中行的 `📄 POS` 是回调按钮，点了直接把 PDF 发进聊天（文件公开、无水印）。
+
 ### 5. Telegram 机器人
 
 > 从零上手（建 bot、拿 chat id、手机操作、systemd 常驻、排错）见 **[TUTORIAL.zh.md](TUTORIAL.zh.md)**，常用筛选/关注组合见 **[PRESETS.zh.md](PRESETS.zh.md)**。
@@ -439,6 +482,8 @@ nohup auction-telegram > auction-bot.log 2>&1 &    # 后台常驻
 | Arena 核对页 `📄 POS` | 直接把 Arena 公开的 POS PDF 发到聊天里 |
 | 详情页 `📜 Heritage 核对` / `/heritage 227984` | 用 Heritage 公开页面补银行、借款人、拍卖场地与日期 |
 | Heritage 核对页 `📄 POS` | 给出 POS PDF 链接（他们的 robots.txt 挡 `/assets`，不代下） |
+| 详情页 `🏷 Palma 核对` / `/palma 227984` | 用 Palma 在 BidNow 上的公开页面补银行、借款人、律师行、场地、历次储备价 |
+| Palma 核对页 `📄 POS` | 直接把 Palma 公开的 POS PDF 发到聊天里 |
 | `/watch state=Selangor type=Terrace max=300000` | 关注条件，有新上架 / 降价 / 改期就推送 |
 | `/watches` / `/unwatch 1` / `/unwatch all` | 管理关注 |
 
@@ -519,6 +564,10 @@ auction lookups --refresh   # 重新从站点抓州属/类别
 | Heritage 存档清单 | `index.php?module=property&menu=list&address=&negeri=&jenis=&ms=N` | 5 张/页，700 页；卡片只有类型/城镇/面积/年限/储备价/浏览数 |
 | Heritage 详情 | `index.php?module=property&menu=detail&id=<加密串>` | `<h5>字段</h5><table>`（地址、Type、Tenure、Restriction、Lot No.）+ `Auction Details` 区块（银行、借款人、场地、律师行、订金、Reference No.） |
 | Heritage POS | `/assets/uploads/pos/<id>-<ts>.pdf` | robots.txt `Disallow: /assets/*`，只给链接 |
+| Palma 列表（BidNow 租户） | `https://palma.bidnow.my/properties/auction?state=&property_type=&auction_type=&price_min=&price_max=&auction_date=&property_title=&sort=&page=N` | 内联 JS `var aps = {...}`（`data[]` 里带 `property.full_address`），12 条/页 |
+| Palma 详情 | `https://palma.bidnow.my/auction-property/<slug>/<id>`（slug 可省，`/x/<id>` 会 302） | `var ap = {...}`（`plaintiff_assignee`、`ap_lawyer`、`defendant_assignor`、`ap_auction_venue`、`deposit_percent`、`pos_file_path`）+ `var property = {...}`（`full_address`、`market_value`、`aps[]`） |
+| Palma 字典 | `https://www.bidnow.my/select2/auction_property/<state\|property_type\|tenure\|auction_type>` | JSON `{results:[{id,text}], pagination:{more}}`，每类 1–2 页；租户子域没有这个路由（404） |
+| Palma POS / eFlyer | `https://palma.bidnow.my/files/upload/ap/<id>/…pdf` | 公开下载（HTTP 200，`application/pdf`，不需要登录） |
 
 筛选参数（`/explore`）：`q`、`state`、`category`、`min_price`、`max_price`、`listing_type`、`auction_fair`、`sort`（`latest_auction` / `latest_listing` / `lowest_price` / `highest_price`）、`page`。
 
@@ -548,7 +597,8 @@ src/auctionnetwork_cli/vision.py  Vision Skybidz：带筛选的列表 / 详情 /
 src/auctionnetwork_cli/leong.py   Leong：拍卖日程 JSON / 列表 / POS 申请链接
 src/auctionnetwork_cli/arena.py   Arena：addr 搜索 / 详情 / 公开 POS PDF
 src/auctionnetwork_cli/heritage.py Heritage：在售（首页）/ 存档清单 / 详情 / POS 链接
-src/auctionnetwork_cli/cli.py     命令行与输出格式（search/show/history/photos/docs/fairs/fair/fair-for/calendar/lookups/ehsan/rajan/vision/leong/arena/heritage）
+src/auctionnetwork_cli/palma.py   Palma（BidNow 租户）：列表 / 详情 / 历次轮次 / 公开 POS PDF
+src/auctionnetwork_cli/cli.py     命令行与输出格式（search/show/history/photos/docs/fairs/fair/fair-for/calendar/lookups/ehsan/rajan/vision/leong/arena/heritage/palma）
 src/auctionnetwork_cli/tg/api.py  Telegram Bot API（getUpdates / sendMessage / sendPhoto / sendDocument）
 src/auctionnetwork_cli/tg/ui.py   消息文本与 inline keyboard
 src/auctionnetwork_cli/tg/store.py 搜索会话缓存（分页不重复抓）
@@ -561,7 +611,7 @@ src/auctionnetwork_cli/tg/bot.py  命令与按钮的分发逻辑
 ## 注意
 
 - 请遵守站点条款与 `robots.txt`（站点允许抓取，只挡 AI 训练爬虫），保持默认请求间隔。
-- 七个来源的 `robots.txt` 我逐个查过，实际规则和本工具访问的路径对照如下（UA 是普通 Chrome，命中的是 `User-agent: *` 那组）：
+- 八个来源的 `robots.txt` 我逐个查过，实际规则和本工具访问的路径对照如下（UA 是普通 Chrome，命中的是 `User-agent: *` 那组）：
 
   | 站点 | robots.txt | 对 `*` 的规则 | 我们访问的路径 | 结论 |
   | --- | --- | --- | --- | --- |
@@ -572,10 +622,12 @@ src/auctionnetwork_cli/tg/bot.py  命令与按钮的分发逻辑
   | leongauctioneer.com | 404 | 无规则 | `/Listing/GetMyAuctionData`、`/property-for-auction/…` | 无限制 |
   | arenaauctioneers.com | 200 | 见下 | `/properties/`、`/property/<id>` | 允许 |
   | heritageauctioneers.com.my | 200 | `Disallow: /assets/*`（其余没有规则） | `index.php?module=property…`（列表/详情） | 允许；`/assets/uploads/pos/*.pdf` 在 `Disallow` 里，只给链接 |
+  | palma.bidnow.my | 200 | `Disallow: /beta/`（BidNow 自己的，其余全放） | `/properties/auction`、`/auction-property/…`、`/files/upload/ap/…pdf` | 允许 |
 
 - 关于 Arena：`robots.txt` 里**没有“路径级”的 AI 爬虫规则**。给 AI 爬虫的那 30 多组（GPTBot、ClaudeBot、CCBot、Bytespider、Google-Extended、MistralAI-Training 等）每组都是 `Disallow: /`，也就是**整站**，而且只约束这些具名 UA —— 本工具发的是普通 Chrome UA，不是这些产品 token，所以那 30 多组对我们不生效。约束本工具的是 `*` 那组：一段 Cloudflare 托管的 `Allow: /` + `Content-Signal`，另一段站点自己的白名单（`/properties`、`/property/`、`/listing`、各州 `*-listing`、`/media/property/` 等）+ `Disallow: /bid-register-lot` + 末尾 `Disallow: /`。
 - 按 RFC 9309 合并两组 `*` 后做最长匹配、平手时 allow 胜，`Allow: /` 与 `Disallow: /` 同长度 → `/pos/<id>`、`/pos-pdf` 对本工具是**允许**的；真正被挡的只有 `/bid-register-lot`，本工具从不请求它。所以 `auction arena pos <lot>` 默认直接把 PDF 下下来（`-o` 指定目录），bot 的 `📄 POS` 也直接把文件发到聊天里。想要“只看链接、由浏览器下载”的保守模式就加 `--link`。
 - 需要说明的是：robots.txt 判断的是**发请求的客户端**，不是“谁想读”。本工具是脚本发的 HTTP 请求（带普通浏览器 UA），属于 `*` 管辖；具名 AI 爬虫那 30 多组之所以不适用，是因为它们只匹配特定产品 token，而不是因为“读它的不是机器人”。另外站点把 `/pos-request` 特意 `Allow` 却没列 `/pos-pdf`，从白名单看像是只想公开申请页；这一层是站点自己的 robots 写得自相矛盾（`Allow: /` 与 `Disallow: /` 并存），按标准以最长匹配 + allow 优先为准，此处按标准执行。
+- 关于 Palma：`palma.bidnow.my` 的 `robots.txt` 就是 BidNow 主站那份 —— `User-agent: *` 只有 `Disallow: /beta/`，`/properties/auction`、`/auction-property/…` 和 `/files/upload/ap/…pdf` 都不在限制里，所以 POS 默认直接下载（`--link` 可只给链接）。POS 是公开文件（匿名 HTTP 200 `application/pdf`，没有水印），和 AuctionNetwork 上会员才能下载的原件是两回事 —— 本工具不碰拍卖行的会员内容，只读每家自己公开的那份。
 - 关于 Heritage：`robots.txt` 只有 `User-agent: *` 一组，`Disallow: /assets/*`，其余路径默认允许。POS PDF 全部落在 `/assets/uploads/pos/`，正好被挡，所以 `auction heritage pos` 只打印链接（由浏览器打开），bot 里也是 URL 按钮，不代下载。
 - `auctionfair.my` 和 Arena 一样是 Cloudflare 那套 `Content-Signal: search=yes,ai-train=no,use=reference` + 具名 AI 爬虫整站 `Disallow`。这个工具是查房用的：读公开页面、抽字段、给人看，不把内容拿去训练模型，所以跟 `ai-train=no` 不冲突；请求间隔默认 0.5s。
 - 数据仅作参考，实际以拍卖官、银行与 POS（Proclamation of Sale）为准。

@@ -24,6 +24,7 @@ from ..http import HttpClient, HttpError
 from ..rajan import RajanClient, pos_filename as rajan_pos_filename
 from ..arena import ArenaClient, document_filename as arena_filename
 from ..heritage import HeritageClient
+from ..palma import PalmaClient
 from ..leong import LeongClient
 from ..vision import VisionClient, document_filename as vision_document_filename
 from . import ui
@@ -57,6 +58,7 @@ class AuctionNetworkBot:
         self.leong = LeongClient()
         self.arena = ArenaClient()
         self.heritage = HeritageClient()
+        self.palma = PalmaClient(cache_dir=getattr(client, "_cache_dir", None))
         self._filters: dict[Any, dict] = {}
         self._details: dict[str, tuple[dict, float]] = {}
         self._links: dict[str, tuple[str, str]] = {}
@@ -406,6 +408,16 @@ class AuctionNetworkBot:
                     slug = self._slug_for(chat_id, rest)
                     if slug:
                         self.show_heritage(chat_id, slug)
+            elif command == "/palma":
+                if not rest:
+                    self.api.send_message(
+                        chat_id,
+                        "用法：<code>/palma 227984</code> — 用 Palma Auctioneers 在 BidNow 上的公开页面核对银行 / 律师行 / 场地 / 储备价，并直接把 POS PDF 发过来",
+                    )
+                else:
+                    slug = self._slug_for(chat_id, rest)
+                    if slug:
+                        self.show_palma(chat_id, slug)
             elif command == "/leong":
                 if not rest:
                     self.api.send_message(
@@ -522,6 +534,37 @@ class AuctionNetworkBot:
         except TelegramError as exc:
             self._notify(chat_id, callback_id, f"发送文件失败: {exc}")
 
+    def show_palma(self, chat_id: Any, slug: str, message_id: int | None = None) -> None:
+        try:
+            detail = self.detail_for(slug)
+        except (HttpError, NotFound) as exc:
+            self.render(chat_id, message_id, f"⚠️ 获取详情失败: {ui.esc(exc)}", None)
+            return
+        try:
+            matches = self.palma.find(detail.get("address"), limit=3)
+        except (HttpError, OSError, ValueError) as exc:
+            self.render(chat_id, message_id, f"⚠️ Palma 查询失败: {ui.esc(exc)}", None)
+            return
+        back = [ui.button("« 返回详情", f"u:{self.token('property', detail.get('slug') or slug)}")]
+        body, markup = ui.palma_view(detail, matches, back)
+        self.render(chat_id, message_id, body, markup)
+
+    def send_palma_pos(self, chat_id: Any, ref: str, callback_id: str | None = None) -> None:
+        try:
+            detail = self.palma.detail(ref)
+            link = self.palma.pos_link(detail)
+            if not link["url"]:
+                raise NotFound(f"Palma lot {ref} has no POS file")
+            data = self.palma.http.get_bytes(link["url"])
+        except (HttpError, NotFound, KeyError, TypeError) as exc:
+            self._notify(chat_id, callback_id, f"获取 POS 失败: {exc}")
+            return
+        caption = f"📄 Palma {ref} · {ui.esc(ui.truncate(detail.get('address'), 160))}"
+        try:
+            self.api.send_document(chat_id, f"palma-{ref}-pos.pdf", data, caption=caption)
+        except TelegramError as exc:
+            self._notify(chat_id, callback_id, f"发送文件失败: {exc}")
+
     def show_heritage(self, chat_id: Any, slug: str, message_id: int | None = None) -> None:
         try:
             detail = self.detail_for(slug)
@@ -633,7 +676,7 @@ class AuctionNetworkBot:
             self.open_list(chat_id, parts[1], int(parts[2]), message_id)
         elif head == "d" and len(parts) == 4:
             self.open_search_item(chat_id, parts[1], int(parts[2]), int(parts[3]), message_id)
-        elif head in ("u", "h", "ph", "dc", "e", "r", "v", "l", "a", "g") and len(parts) == 2:
+        elif head in ("u", "h", "ph", "dc", "e", "r", "v", "l", "a", "g", "t") and len(parts) == 2:
             self.open_token(chat_id, head, parts[1], message_id, cq_id)
         elif head == "fa":
             self.handle_fairs(chat_id, parts, message_id)
@@ -645,6 +688,8 @@ class AuctionNetworkBot:
             self.send_vision_pos(chat_id, parts[1], cq_id)
         elif head == "ap" and len(parts) == 2:
             self.send_arena_pos(chat_id, parts[1], cq_id)
+        elif head == "pp" and len(parts) == 2:
+            self.send_palma_pos(chat_id, parts[1], cq_id)
         elif head == "ff" and len(parts) == 2:
             self.send_flyer(chat_id, parts[1], cq_id)
         elif head == "fp" and len(parts) == 3:
@@ -707,6 +752,8 @@ class AuctionNetworkBot:
             self.show_arena(chat_id, slug, message_id)
         elif head == "g":
             self.show_heritage(chat_id, slug, message_id)
+        elif head == "t":
+            self.show_palma(chat_id, slug, message_id)
         else:
             self.show_detail(chat_id, slug, message_id)
 

@@ -86,6 +86,8 @@ auction-telegram
 | 某场拍卖会的房产和传单 | `/fairs` → 点那场 |
 | 看银行、拍卖官、地点、律师 | `/show 227984` → 详情页（匿名时这些行显示 🔒 会员专享） |
 | 下载 POS 等文件 | 详情页 `📄 文件`（有会员 Cookie 才有内容） |
+| 找某家拍卖行的原始资料 | 详情页各「核对」按钮：`🏛 Ehsan` / `🔨 Rajan` / `⚡ Vision` / `📋 Leong` / `🏟 Arena` / `📜 Heritage` / `🏷 Palma` |
+| 要 Palma 的 POS 原件 | `🏷 Palma 核对` → 点 `📄 POS`，PDF 直接发过来 |
 | 关掉某个关注 | `/watches` → 点「🗑 删除」 |
 
 几个注意点：
@@ -94,6 +96,8 @@ auction-telegram
 - **价格写数字**：`max=300000`。写成 `max=RM300,000` 也行，`RM` 和逗号会被去掉。
 - **带空格的文字值不用引号**，会一直读到下一个 `key=value`：`/watch type=Terrace / Link / Townhouse max=300000`。
 - 详情页的「完整拍卖资料」和文件是网站会员功能，bot 里会显示 `🔒 ... 会员专享`，点「打开网页」到站点看。
+- **核对按钮只是换一个公开来源看同一套房**，不是解锁会员内容。每家拍卖行公开到什么程度不一样：Arena / Palma / Rajan / Vision 的 POS 是公开文件（点了直接发 PDF），Leong 要填申请表，Heritage 的 POS 被它自己的 robots.txt 挡着（只给链接）。
+- Palma 的筛选值要写站点的原话（`--type "Link House / Townhouse / Terrace House"`），写错会被站点静默忽略，所以 CLI 先查 `auction palma lookups` 的字典，写错直接报错。
 
 ---
 

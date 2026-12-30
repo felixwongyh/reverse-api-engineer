@@ -6,6 +6,7 @@ from auctionnetwork_cli.tg.bot import AuctionNetworkBot, _shift_month
 from auctionnetwork_cli.tg.watch import describe
 
 HERITAGE_POS = "https://www.heritageauctioneers.my/assets/uploads/pos/2245-1796278534.pdf"
+PALMA_POS = "https://palma.bidnow.my/files/upload/ap/294224/pos_file/20261230_173906%2032992.pdf"
 
 
 def make_item(index, price=250000.0, date="2027-01-28", **overrides):
@@ -707,6 +708,80 @@ class BotTest(unittest.TestCase):
 
     def test_arena_command_needs_target(self):
         self.message("/arena")
+        self.assertIn("用法", self.api.messages[-1]["text"])
+
+    def install_palma(self, matches, pdf=b"%PDF-1.7 palma", pos_url=PALMA_POS):
+        class FakePalma:
+            def __init__(self):
+                self.http = self
+
+            def find(self, address, limit=3):
+                return matches
+
+            def detail(self, ref):
+                return {
+                    "ref": ref,
+                    "address": "NO. C-03-3A, EMPIRE SOHO 1, EMPIRE DAMANSARA, 47820 PETALING JAYA",
+                    "pos_url": pos_url,
+                }
+
+            def pos_link(self, detail):
+                return {"ref": detail["ref"], "url": detail.get("pos_url"), "available": bool(detail.get("pos_url"))}
+
+            def get_bytes(self, url):
+                return pdf
+
+        self.bot.palma = FakePalma()
+
+    def test_palma_button_sends_the_public_pos_pdf(self):
+        self.install_palma(
+            [
+                {
+                    "ref": "294224",
+                    "url": "https://palma.bidnow.my/auction-property/empire-soho/294224",
+                    "address": "No. C-03-3A, 3rd Floor, Block C, Empire Soho 1, Empire Damansara",
+                    "title": "3rd Floor, Block C, Empire Soho 1",
+                    "reserve_price": 250000.0,
+                    "auction_date": "2027-01-08",
+                    "auction_time": "11:00 AM",
+                    "score": 0.9,
+                    "detail": {
+                        "ref": "294224",
+                        "bank": "Ambank(M) Berhad",
+                        "solicitor": "ZAIN MEGAT & MURAD (KL)",
+                        "defendant": "EXAMPLE HOLDINGS SDN BHD",
+                        "borrower": "EXAMPLE HOLDINGS SDN BHD",
+                        "venue": "palma.bidnow.my",
+                        "pos_url": PALMA_POS,
+                        "pos_available": True,
+                    },
+                }
+            ]
+        )
+        self.message("/palma demo-property-0")
+        text = self.api.messages[-1]["text"]
+        self.assertIn("Ambank(M) Berhad", text)
+        self.assertIn("ZAIN MEGAT", text)
+        self.assertIn("EXAMPLE HOLDINGS", text)
+        datas = callback_data(self.api.messages[-1]["markup"])
+        self.assertIn("pp:294224", datas)
+        self.callback("pp:294224")
+        self.assertEqual(self.api.documents[-1]["filename"], "palma-294224-pos.pdf")
+        self.assertEqual(self.api.documents[-1]["content"], b"%PDF-1.7 palma")
+
+    def test_palma_pos_callback_reports_a_missing_file(self):
+        self.install_palma([], pos_url=None)
+        self.callback("pp:294224")
+        self.assertEqual(self.api.documents, [])
+        self.assertTrue(any("获取 POS 失败" in (entry.get("text") or "") for entry in self.api.callbacks))
+
+    def test_palma_button_without_matches(self):
+        self.install_palma([])
+        self.message("/palma demo-property-0")
+        self.assertIn("没有匹配", self.api.messages[-1]["text"])
+
+    def test_palma_command_needs_target(self):
+        self.message("/palma")
         self.assertIn("用法", self.api.messages[-1]["text"])
 
     def test_fairs_flow(self):

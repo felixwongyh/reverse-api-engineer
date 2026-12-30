@@ -267,6 +267,28 @@ bot：详情页 `📜 Heritage 核对` 按钮，命中行点 `📄 POS` 会打�
 
 ---
 
+## 配方 N：拿 Palma（BidNow 租户）的在售清单补银行 / 借款人 / 律师行 / POS
+
+Palma 自己在 BidNow 上开庭，公开数据比它在 AuctionNetwork 上的挂牌多：银行、借款人、律师行、场地、订金，还有历次每一轮的储备价和 POS PDF。
+
+```bash
+auction palma list                                   # 在售 118 条，12 条/页
+auction palma list --state Penang --max-price 400000  # 槟城 ≤ RM400k
+auction palma list --type "Link House / Townhouse / Terrace House" --sort price
+auction palma list --date 2027-01-20 --pages 2        # 某一天在拍的全部
+auction palma show 294224                            # 银行 / 借款人 / 律师行 / 场地 / 订金 / 轮次
+auction palma history 294224                         # 只列历次日期 + 储备价（看降价幅度）
+auction palma pos 294224 -o ./pos                    # POS PDF 直接存下来（公开文件）
+auction palma match 227984                           # 用 AN 这套房反查 Palma
+auction palma lookups                                # 州属 / 类型 / 年限 / 拍卖类型字典（写错值时也会列出来）
+```
+
+bot：详情页 `🏷 Palma 核对` 按钮，命中行点 `📄 POS` 直接把 PDF 发进聊天。
+
+筛选值必须用站点的原话（比如 `Terrace` 是 `Link House / Townhouse / Terrace House`）；写错时 BidNow 会**静默忽略**，CLI 会先核对字典并报错。
+
+---
+
 ## 组合技巧
 
 - **先宽后窄**：先 `/search Selangor` 看总数（目前 956 条），再加 `--max-price` 收窄。

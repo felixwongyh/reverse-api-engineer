@@ -15,6 +15,7 @@ from .ehsan import SOURCES as EHSAN_SOURCES
 from .ehsan import EhsanClient
 from .arena import ArenaClient
 from .heritage import HeritageClient
+from .palma import PalmaClient
 from .leong import LeongClient
 from .leong import property_id as leong_id
 from .leong import property_type_id, state_id
@@ -57,6 +58,16 @@ ARENA_COLUMNS = [
     ("reserve_price", "RESERVE (RM)", 13),
     ("bank", "BANK", 12),
     ("address", "ADDRESS", 52),
+]
+
+PALMA_COLUMNS = [
+    ("ref", "LOT", 8),
+    ("auction_date", "DATE", 11),
+    ("auction_time", "TIME", 9),
+    ("reserve_price", "RESERVE (RM)", 13),
+    ("state", "STATE", 14),
+    ("property_type", "TYPE", 30),
+    ("address", "ADDRESS", 44),
 ]
 
 HERITAGE_COLUMNS = [
@@ -399,6 +410,63 @@ def build_parser() -> argparse.ArgumentParser:
     heritage_match.add_argument("--delay", type=float, default=0.5)
     heritage_match.add_argument("--timeout", type=float, default=40.0)
     heritage_match.add_argument("--cookie", default=os.environ.get("AUCTIONNETWORK_COOKIE"))
+
+    palma = sub.add_parser(
+        "palma", help="cross-check Palma Auctioneers (their BidNow tenant: bank, firm, venue, POS PDF)"
+    )
+    palma_sub = palma.add_subparsers(dest="palma_command")
+
+    palma_list = palma_sub.add_parser("list", help="browse Palma listings (palma.bidnow.my)")
+    palma_list.add_argument("--state", help="state name, e.g. Penang")
+    palma_list.add_argument("--type", dest="property_type", help="property type, e.g. 'Link House / Townhouse / Terrace House'")
+    palma_list.add_argument("--min-price", help="minimum reserve price")
+    palma_list.add_argument("--max-price", help="maximum reserve price")
+    palma_list.add_argument("--date", dest="auction_date", help="auction date, YYYY-MM-DD")
+    palma_list.add_argument("--keyword", help="substring of the property title/address")
+    palma_list.add_argument("--auction-type", help="LACA / Non-LACA / JomBid")
+    palma_list.add_argument("--sort", help="new, date, date-desc, price, price-desc, bmv, bmv-desc")
+    palma_list.add_argument("--pages", type=int, default=1, help="how many pages to walk (12 lots per page)")
+    palma_list.add_argument("--page", type=int, default=1)
+    palma_list.add_argument("--json", action="store_true")
+    palma_list.add_argument("--delay", type=float, default=0.5)
+    palma_list.add_argument("--timeout", type=float, default=40.0)
+
+    palma_show = palma_sub.add_parser("show", help="one Palma lot by id or URL")
+    palma_show.add_argument("target", help="lot id like 294224 or an auction-property URL")
+    palma_show.add_argument("--json", action="store_true")
+    palma_show.add_argument("--delay", type=float, default=0.5)
+    palma_show.add_argument("--timeout", type=float, default=40.0)
+
+    palma_history = palma_sub.add_parser("history", help="earlier rounds of the same property (reserve + POS per round)")
+    palma_history.add_argument("target", help="lot id like 294224 or an auction-property URL")
+    palma_history.add_argument("--json", action="store_true")
+    palma_history.add_argument("--delay", type=float, default=0.5)
+    palma_history.add_argument("--timeout", type=float, default=40.0)
+
+    palma_pos = palma_sub.add_parser("pos", help="download the POS PDF (public on BidNow)")
+    palma_pos.add_argument("target", help="lot id like 294224 or an auction-property URL")
+    palma_pos.add_argument(
+        "--link", action="store_true", help="only print the PDF URL, do not download"
+    )
+    palma_pos.add_argument("-o", "--out", default=".", help="directory to save into")
+    palma_pos.add_argument("--force", action="store_true", help="overwrite an existing file")
+    palma_pos.add_argument("--json", action="store_true")
+    palma_pos.add_argument("--delay", type=float, default=0.5)
+    palma_pos.add_argument("--timeout", type=float, default=60.0)
+
+    palma_match = palma_sub.add_parser("match", help="match an AuctionNetwork property against Palma")
+    palma_match.add_argument("target", help="property URL, slug or numeric property id")
+    palma_match.add_argument("--limit", type=int, default=3)
+    palma_match.add_argument("--json", action="store_true")
+    palma_match.add_argument("--delay", type=float, default=0.5)
+    palma_match.add_argument("--timeout", type=float, default=40.0)
+    palma_match.add_argument("--cookie", default=os.environ.get("AUCTIONNETWORK_COOKIE"))
+
+    palma_lookups = palma_sub.add_parser("lookups", help="Palma/BidNow filter vocabulary")
+    palma_lookups.add_argument("--refresh", action="store_true")
+    palma_lookups.add_argument("--json", action="store_true")
+    palma_lookups.add_argument("--delay", type=float, default=0.3)
+    palma_lookups.add_argument("--timeout", type=float, default=30.0)
 
     arena_match = arena_sub.add_parser(
         "match", help="find the Arena lot behind an auctionnetwork property"
@@ -1037,6 +1105,168 @@ def cmd_heritage(args: argparse.Namespace) -> int:
     return 0
 
 
+def make_palma(args: argparse.Namespace) -> PalmaClient:
+    return PalmaClient(http=HttpClient(delay=args.delay, timeout=args.timeout))
+
+
+def print_palma(detail: dict) -> None:
+    when = " ".join(part for part in (detail.get("auction_date"), detail.get("auction_time")) if part)
+    lines = [
+        f"{detail.get('ref')}  ·  {detail.get('property_type') or '-'}",
+        "",
+        f"  Address      {detail.get('address') or '-'}",
+        f"  Bank         {detail.get('bank') or '-'}",
+        f"  Solicitor    {detail.get('solicitor') or '-'}",
+        f"  Defendant    {detail.get('defendant') or '-'}",
+        f"  Auction      {when or '-'}",
+        f"  Type         {detail.get('auction_type') or '-'} · {detail.get('listing_type') or '-'}",
+        f"  Venue        {detail.get('venue') or '-'}",
+        f"  Reserve      {'RM ' + money(detail.get('reserve_price')) if detail.get('reserve_price') else '-'}",
+        f"  Market       {'RM ' + money(detail.get('market_value')) if detail.get('market_value') else '-'}",
+        f"  Deposit      {detail.get('deposit') or (str(detail.get('deposit_percent')) + '%' if detail.get('deposit_percent') else '-')}",
+        f"  Reference    {detail.get('reference') or '-'}",
+        f"  POS          {'yes' if detail.get('pos_available') else 'not published'}",
+        f"  Link         {detail.get('url')}",
+    ]
+    print("\n".join(lines))
+    rounds = detail.get("rounds") or []
+    if rounds:
+        print("\n  Rounds (this lot + earlier)")
+        for entry in rounds:
+            price = f"RM {money(entry.get('reserve_price'))}" if entry.get("reserve_price") else "-"
+            print(f"    {entry.get('auction_date') or '-':<11} {entry.get('auction_time') or '':<9} {price:>14}  {entry.get('reference') or '-'}")
+
+
+def cmd_palma_match(args: argparse.Namespace) -> int:
+    property_detail = make_client(args).detail(args.target)
+    matches = make_palma(args).find(property_detail.get("address"), limit=args.limit)
+    if args.json:
+        print(json.dumps({"property": property_detail, "matches": matches}, indent=2, ensure_ascii=False))
+        return 0 if matches else 1
+    print(property_detail.get("address") or "-")
+    if not matches:
+        print("no Palma lot matched this address", file=sys.stderr)
+        return 1
+    print("\nPalma Auctioneers candidates")
+    for entry in matches:
+        extra = entry.get("detail") or {}
+        print(f"  [{entry['score']:.2f}] {entry['ref']} · {extra.get('bank') or '-'} · RM {money(entry.get('reserve_price'))}")
+        print(f"         {entry.get('address')}")
+        print(f"         {(entry.get('auction_date') or '-')} {entry.get('auction_time') or ''} · {extra.get('venue') or '-'} · ref {entry.get('reference') or '-'}")
+        if extra.get("pos_url"):
+            print(f"         POS {extra['pos_url']}")
+        print(f"         {entry.get('url')}")
+    print("\nNext: `auction palma show <lot>` for the full record, `auction palma pos <lot> -o ./pos` for the PDF.")
+    return 0
+
+
+def cmd_palma(args: argparse.Namespace) -> int:
+    sub = getattr(args, "palma_command", None)
+    if sub == "match":
+        return cmd_palma_match(args)
+    if sub == "lookups":
+        client = make_palma(args)
+        names = client.lookups(refresh=args.refresh)["names"]
+        if args.json:
+            print(json.dumps(names, indent=2, ensure_ascii=False))
+            return 0
+        for kind, table in names.items():
+            print(f"{kind}:")
+            for label in sorted(set(table.values())):
+                print(f"  {label}")
+        return 0
+    if sub not in ("list", "show", "history", "pos"):
+        print("usage: auction palma {list,show,history,pos,match,lookups} ...", file=sys.stderr)
+        return 2
+    client = make_palma(args)
+    if sub == "list":
+        try:
+            if args.pages > 1:
+                items: list[dict] = []
+                total = 0
+                for page in range(args.page, args.page + args.pages):
+                    batch = client.search(
+                        state=args.state,
+                        property_type=args.property_type,
+                        min_price=args.min_price,
+                        max_price=args.max_price,
+                        auction_date=args.auction_date,
+                        keyword=args.keyword,
+                        auction_type=args.auction_type,
+                        sort=args.sort,
+                        page=page,
+                    )
+                    items.extend(batch["items"])
+                    total = batch["total"]
+                    if page >= batch["last_page"]:
+                        break
+                result = {"items": items, "total": total, "page": args.page}
+            else:
+                result = client.search(
+                    state=args.state,
+                    property_type=args.property_type,
+                    min_price=args.min_price,
+                    max_price=args.max_price,
+                    auction_date=args.auction_date,
+                    keyword=args.keyword,
+                    auction_type=args.auction_type,
+                    sort=args.sort,
+                    page=args.page,
+                )
+        except (HttpError, OSError, ValueError) as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 1
+        if args.json:
+            print(json.dumps(result, indent=2, ensure_ascii=False))
+            return 0
+        if not result["items"]:
+            print("No listings.")
+            return 0
+        print(render_table(PALMA_COLUMNS, result["items"]))
+        print(f"{len(result['items'])} lots (source: palma.bidnow.my, total {result.get('total')})")
+        return 0
+    if sub == "show":
+        detail = client.detail(args.target)
+        if args.json:
+            print(json.dumps(detail, indent=2, ensure_ascii=False))
+        else:
+            print_palma(detail)
+        return 0
+    if sub == "history":
+        history = client.history(args.target)
+        if args.json:
+            print(json.dumps(history, indent=2, ensure_ascii=False))
+            return 0
+        print(history.get("address") or "-")
+        if not history["rounds"]:
+            print("no rounds recorded for this property")
+            return 0
+        print(f"\n{'DATE':<11} {'TIME':<9} {'RESERVE (RM)':>14}  {'RESULT (RM)':>12}  REFERENCE")
+        for entry in history["rounds"]:
+            reserve = money(entry.get("reserve_price")) if entry.get("reserve_price") else "-"
+            result = money(entry.get("result_price")) if entry.get("result_price") else "-"
+            print(f"{entry.get('auction_date') or '-':<11} {entry.get('auction_time') or '':<9} {reserve:>14}  {result:>12}  {entry.get('reference') or '-'}")
+        return 0
+    if args.link:
+        link = client.pos_link(args.target)
+        if args.json:
+            print(json.dumps(link, indent=2, ensure_ascii=False))
+        elif link["url"]:
+            print(f"Palma {link['ref']} POS PDF")
+            print(f"  {link['url']}")
+        else:
+            print(f"Palma {link['ref']} has no POS file", file=sys.stderr)
+            return 1
+        return 0
+    saved = client.download_pos(args.target, directory=args.out, force=args.force)
+    if args.json:
+        print(json.dumps(saved, indent=2, ensure_ascii=False))
+    else:
+        print(f"{'saved ' if saved['downloaded'] else 'exists'} {saved['file']}")
+        print(f"source  {saved['url']}")
+    return 0
+
+
 def cmd_arena(args: argparse.Namespace) -> int:
     sub = getattr(args, "arena_command", None)
     if sub == "match":
@@ -1518,6 +1748,7 @@ def main(argv: Iterable[str] | None = None) -> int:
             "leong": cmd_leong,
             "arena": cmd_arena,
             "heritage": cmd_heritage,
+            "palma": cmd_palma,
             "calendar": cmd_calendar,
             "lookups": cmd_lookups,
         }.get(args.command)
