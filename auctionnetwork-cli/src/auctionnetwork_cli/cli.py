@@ -14,6 +14,7 @@ from .client import LISTING_TYPES, SORT_KEYS, AuctionNetworkClient, NotFound
 from .ehsan import SOURCES as EHSAN_SOURCES
 from .ehsan import EhsanClient
 from .arena import ArenaClient
+from .heritage import HeritageClient
 from .leong import LeongClient
 from .leong import property_id as leong_id
 from .leong import property_type_id, state_id
@@ -56,6 +57,14 @@ ARENA_COLUMNS = [
     ("reserve_price", "RESERVE (RM)", 13),
     ("bank", "BANK", 12),
     ("address", "ADDRESS", 52),
+]
+
+HERITAGE_COLUMNS = [
+    ("ref", "REF", 12),
+    ("reserve_price", "RESERVE (RM)", 13),
+    ("title", "TITLE", 40),
+    ("location", "LOCATION", 22),
+    ("tenure", "TENURE", 10),
 ]
 
 LEONG_COLUMNS = [
@@ -350,6 +359,46 @@ def build_parser() -> argparse.ArgumentParser:
     arena_pos.add_argument("--json", action="store_true")
     arena_pos.add_argument("--delay", type=float, default=0.5)
     arena_pos.add_argument("--timeout", type=float, default=60.0)
+
+    heritage = sub.add_parser("heritage", help="cross-check Heritage Auctioneers (bank, borrower, venue, POS link)")
+    heritage_sub = heritage.add_subparsers(dest="heritage_command")
+
+    heritage_list = heritage_sub.add_parser("list", help="browse Heritage listings (their address box works)")
+    heritage_list.add_argument("--address", help="address substring, e.g. AMANJAYA")
+    heritage_list.add_argument("--state", help="state name, e.g. Kedah")
+    heritage_list.add_argument("--type", dest="property_type", help="property type, e.g. 'Apartment/ Flat'")
+    heritage_list.add_argument("--pages", type=int, default=1, help="how many pages to walk (5 lots per page)")
+    heritage_list.add_argument("--page", type=int, default=1)
+    heritage_list.add_argument("--json", action="store_true")
+    heritage_list.add_argument("--delay", type=float, default=0.5)
+    heritage_list.add_argument("--timeout", type=float, default=40.0)
+
+    heritage_upcoming = heritage_sub.add_parser(
+        "upcoming", help="lots in the current Heritage auction round (bank, date, venue, POS)"
+    )
+    heritage_upcoming.add_argument("--json", action="store_true")
+    heritage_upcoming.add_argument("--delay", type=float, default=0.5)
+    heritage_upcoming.add_argument("--timeout", type=float, default=40.0)
+
+    heritage_show = heritage_sub.add_parser("show", help="one Heritage lot by id or URL")
+    heritage_show.add_argument("target", help="lot id, e.g. IudPXzF1rZ4EPnlC/wF7vw== or a detail URL")
+    heritage_show.add_argument("--json", action="store_true")
+    heritage_show.add_argument("--delay", type=float, default=0.5)
+    heritage_show.add_argument("--timeout", type=float, default=40.0)
+
+    heritage_pos = heritage_sub.add_parser("pos", help="print the POS PDF link (robots.txt keeps us off /assets)")
+    heritage_pos.add_argument("target", help="lot id or a detail URL")
+    heritage_pos.add_argument("--json", action="store_true")
+    heritage_pos.add_argument("--delay", type=float, default=0.5)
+    heritage_pos.add_argument("--timeout", type=float, default=40.0)
+
+    heritage_match = heritage_sub.add_parser("match", help="match an AuctionNetwork property against Heritage")
+    heritage_match.add_argument("target", help="property URL, slug or numeric property id")
+    heritage_match.add_argument("--limit", type=int, default=3)
+    heritage_match.add_argument("--json", action="store_true")
+    heritage_match.add_argument("--delay", type=float, default=0.5)
+    heritage_match.add_argument("--timeout", type=float, default=40.0)
+    heritage_match.add_argument("--cookie", default=os.environ.get("AUCTIONNETWORK_COOKIE"))
 
     arena_match = arena_sub.add_parser(
         "match", help="find the Arena lot behind an auctionnetwork property"
@@ -852,6 +901,142 @@ def cmd_arena_match(args: argparse.Namespace) -> int:
     return 0
 
 
+def make_heritage(args: argparse.Namespace) -> HeritageClient:
+    return HeritageClient(http=HttpClient(delay=args.delay, timeout=args.timeout))
+
+
+def print_heritage(detail: dict) -> None:
+    when = " ".join(part for part in (detail.get("auction_date"), detail.get("auction_time")) if part)
+    lines = [
+        f"{detail.get('ref')}  ·  {detail.get('title') or '-'}",
+        "",
+        f"  Address      {detail.get('address') or '-'}",
+        f"  Type         {detail.get('property_type') or '-'}",
+        f"  Tenure       {detail.get('tenure') or '-'}",
+        f"  Restriction  {detail.get('restriction') or '-'}",
+        f"  Size         {detail.get('size') or '-'}",
+        f"  Reserve      {'RM ' + money(detail.get('reserve_price')) if detail.get('reserve_price') else '-'}",
+        f"  Auction      {when or '-'}",
+        f"  Venue        {detail.get('venue') or '-'}",
+        f"  Auction type {detail.get('auction_type') or '-'}",
+        f"  Bank         {detail.get('bank') or '-'}",
+        f"  Borrower     {detail.get('borrower') or '-'}",
+        f"  Race         {detail.get('borrower_race') or '-'}",
+        f"  Solicitor    {detail.get('solicitor') or '-'}",
+        f"  Deposit      {detail.get('deposit') or '-'}",
+        f"  Reference    {detail.get('reference') or '-'}",
+        f"  POS          {detail.get('pos_url') or 'not published'}",
+        f"  Link         {detail.get('url')}",
+    ]
+    print("\n".join(lines))
+
+
+def cmd_heritage_match(args: argparse.Namespace) -> int:
+    property_detail = make_client(args).detail(args.target)
+    matches = make_heritage(args).find(property_detail.get("address"), limit=args.limit)
+    if args.json:
+        print(json.dumps({"property": property_detail, "matches": matches}, indent=2, ensure_ascii=False))
+        return 0 if matches else 1
+    print(property_detail.get("address") or "-")
+    if not matches:
+        print("no Heritage lot matched this address", file=sys.stderr)
+        return 1
+    print("\nHeritage Auctioneers candidates")
+    for entry in matches:
+        extra = entry.get("detail") or {}
+        when = " ".join(part for part in (extra.get("auction_date"), extra.get("auction_time")) if part)
+        print(f"  [{entry['score']:.2f}] {extra.get('address')}")
+        print(f"         {extra.get('bank') or '-'} · {when or '-'} · ref {extra.get('reference') or '-'}")
+        print(f"         borrower {extra.get('borrower') or '-'} · POS {extra.get('pos_url') or 'not published'}")
+        print(f"         {entry.get('url')}")
+    print("\nNext: `auction heritage show <ref>` for the full record.")
+    return 0
+
+
+def cmd_heritage(args: argparse.Namespace) -> int:
+    sub = getattr(args, "heritage_command", None)
+    if sub == "match":
+        return cmd_heritage_match(args)
+    if sub not in ("list", "show", "pos", "upcoming"):
+        print("usage: auction heritage {list,upcoming,show,pos,match} ...", file=sys.stderr)
+        return 2
+    client = make_heritage(args)
+    if sub == "upcoming":
+        try:
+            result = client.upcoming()
+        except (HttpError, OSError) as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 1
+        if args.json:
+            print(json.dumps(result, indent=2, ensure_ascii=False))
+            return 0
+        if not result["items"]:
+            print("No upcoming lots.")
+            return 0
+        print(render_table(HERITAGE_COLUMNS, result["items"]))
+        print(f"{len(result['items'])} lots in the current round (source: heritageauctioneers.my)")
+        return 0
+    if sub == "list":
+        try:
+            if args.pages > 1:
+                items: list[dict] = []
+                for page in range(args.page, args.page + args.pages):
+                    batch = client.search(
+                        address=args.address,
+                        state=args.state,
+                        property_type=args.property_type,
+                        page=page,
+                    )
+                    items.extend(batch["items"])
+                    if not batch["items"] or page >= batch["last_page"]:
+                        break
+                result = {"items": items, "count": len(items)}
+            else:
+                result = client.search(
+                    address=args.address,
+                    state=args.state,
+                    property_type=args.property_type,
+                    page=args.page,
+                )
+        except (HttpError, OSError, ValueError) as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 1
+        if args.json:
+            print(json.dumps(result, indent=2, ensure_ascii=False))
+            return 0
+        if not result["items"]:
+            print("No listings.")
+            return 0
+        print(render_table(HERITAGE_COLUMNS, result["items"]))
+        print(f"{len(result['items'])} lots (source: heritageauctioneers.my, 5 per page)")
+        return 0
+    if sub == "show":
+        try:
+            detail = client.property(args.target)
+        except (NotFound, HttpError, OSError) as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 1
+        if args.json:
+            print(json.dumps(detail, indent=2, ensure_ascii=False))
+        else:
+            print_heritage(detail)
+        return 0
+    try:
+        link = client.pos_link(args.target)
+    except (NotFound, HttpError, OSError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    if args.json:
+        print(json.dumps(link, indent=2, ensure_ascii=False))
+        return 0
+    if not link.get("url"):
+        print("this lot has no POS PDF on the site", file=sys.stderr)
+        return 1
+    print(f"POS PDF  {link['url']}")
+    print(f"  {link['note']}")
+    return 0
+
+
 def cmd_arena(args: argparse.Namespace) -> int:
     sub = getattr(args, "arena_command", None)
     if sub == "match":
@@ -1332,6 +1517,7 @@ def main(argv: Iterable[str] | None = None) -> int:
             "vision": cmd_vision,
             "leong": cmd_leong,
             "arena": cmd_arena,
+            "heritage": cmd_heritage,
             "calendar": cmd_calendar,
             "lookups": cmd_lookups,
         }.get(args.command)

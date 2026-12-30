@@ -248,6 +248,23 @@ auction docs 227984 -o ./docs       # POS 等文件（需要会员 Cookie）
 
 编号是网站详情页里的 `Property ID`，不是 URL 里的数字串（URL 用的是 slug）。
 
+## 配方 M：拿 Heritage 的在售清单补银行 / 借款人 / 场地
+
+Heritage 首页那 8 条就是本轮在拍，详情页有银行、借款人、拍卖日期与场地、律师行，还有 POS 直链：
+
+```bash
+auction heritage upcoming                                   # 本轮全部（日期 / 时间 / 储备价 / 地点）
+auction heritage list --address AMANJAYA                    # 存档清单按地址找（用单词最灵）
+auction heritage list --state Kedah --pages 3                # 5 条/页，--pages 连着翻
+auction heritage show "kFcUrywIXKcq//g5s0G7Ig=="            # 单条完整记录
+auction heritage pos  "kFcUrywIXKcq//g5s0G7Ig=="            # 只给 POS 链接
+auction heritage match 227984                               # 用 AN 这套房反查 Heritage
+```
+
+bot：详情页 `📜 Heritage 核对` 按钮，命中行点 `📄 POS` 会打开 PDF 链接（他们的 robots.txt 挡 `/assets`，不代下）。
+
+注意 id 是加密串，带 `/` 和 `+`，命令行要加引号；同一个 id 只在自己那个 `menu` 下有效，`show` 会自动两种都试。
+
 ---
 
 ## 组合技巧

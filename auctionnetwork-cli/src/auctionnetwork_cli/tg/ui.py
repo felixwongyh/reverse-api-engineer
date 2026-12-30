@@ -242,6 +242,7 @@ def detail_markup(detail: dict, token: str, back: list[dict] | None = None) -> d
     )
     rows.append([button("📋 Leong 核对", f"l:{token}")])
     rows.append([button("🏟 Arena 核对", f"a:{token}")])
+    rows.append([button("📜 Heritage 核对", f"g:{token}")])
     rows.append([url_button("🔗 打开网页", detail["url"])])
     tail = [button("🏠 菜单", "m")]
     if back:
@@ -291,6 +292,7 @@ def crossref_view(
     empty_hint: str,
     source: str,
     footer: str | None = None,
+    pos_url_of=None,
 ) -> tuple[str, dict]:
     lines = [f"<b>{heading}</b>", esc(truncate(detail.get("address") or "—", 120)), ""]
     if not matches:
@@ -324,11 +326,15 @@ def crossref_view(
         ):
             if value:
                 lines.append(f"{label} {esc(truncate(value, 70))}")
-        lines.append(f"匹配度 {entry.get('score', 0):.2f} · {esc(truncate(entry.get('address') or '', 90))}")
+        matched = entry.get("address") or _first(extra, entry, "address") or ""
+        lines.append(f"匹配度 {entry.get('score', 0):.2f} · {esc(truncate(matched, 90))}".rstrip(" ·"))
         lines.append("")
         if position == 0:
             buttons = [url_button("🔗 网页", entry["url"])]
-            if _has_pos(extra) or _has_pos(entry):
+            pos_link = pos_url_of(entry) if pos_url_of else None
+            if pos_link:
+                buttons.insert(0, url_button("📄 POS", pos_link))
+            elif _has_pos(extra) or _has_pos(entry):
                 buttons.insert(0, button(f"📄 POS {ref}", f"{pos_prefix}:{ref}"))
             elif entry.get("pos_request"):
                 buttons.insert(0, url_button("📄 POS 申请", entry["pos_request"]))
@@ -379,6 +385,24 @@ def arena_view(detail: dict, matches: list[dict], back: list[dict] | None = None
         "Arena",
         footer="Arena 的 POS 是公开的（带水印），点「📄 POS」直接把 PDF 发到聊天里。",
     )
+
+
+def heritage_view(detail: dict, matches: list[dict], back: list[dict] | None = None) -> tuple[str, dict]:
+    return crossref_view(
+        "📜 Heritage 公开数据",
+        detail,
+        matches,
+        back,
+        "gp",
+        "（Heritage 只在站内搜索里给关键词匹配，这里用整段地址再逐个查详情页比对）",
+        "Heritage",
+        footer="Heritage 的 POS 放在 /assets/ 下，他们的 robots.txt 明确 Disallow，所以这里只给链接按钮。",
+        pos_url_of=_heritage_pos,
+    )
+
+
+def _heritage_pos(entry: dict):
+    return (entry.get("detail") or {}).get("pos_url")
 
 
 def leong_view(detail: dict, matches: list[dict], back: list[dict] | None = None) -> tuple[str, dict]:

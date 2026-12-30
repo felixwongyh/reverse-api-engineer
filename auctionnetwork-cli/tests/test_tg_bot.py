@@ -5,6 +5,8 @@ from pathlib import Path
 from auctionnetwork_cli.tg.bot import AuctionNetworkBot, _shift_month
 from auctionnetwork_cli.tg.watch import describe
 
+HERITAGE_POS = "https://www.heritageauctioneers.my/assets/uploads/pos/2245-1796278534.pdf"
+
 
 def make_item(index, price=250000.0, date="2027-01-28", **overrides):
     item = {
@@ -628,6 +630,75 @@ class BotTest(unittest.TestCase):
         self.callback("ap:100807")
         self.assertEqual(self.api.documents[-1]["filename"], "arena-100807-pos.pdf")
         self.assertEqual(self.api.documents[-1]["content"], b"%PDF-1.7 arena")
+
+    def install_heritage(self, matches):
+        class FakeHeritage:
+            def find(self, address, limit=3):
+                return matches
+
+        self.bot.heritage = FakeHeritage()
+
+    def test_heritage_button_links_pos_and_shows_bank(self):
+        self.install_heritage(
+            [
+                {
+                    "ref": "g4RdOthLO5t+cTtxO9XXoA==",
+                    "url": "https://www.heritageauctioneers.my/index.php?module=property&menu=detail&id=x",
+                    "title": "A SINGLE STOREY LOW COST INTERMEDIATE TERRACE HOUSE",
+                    "reserve_price": 145800.0,
+                    "score": 1.0,
+                    "detail": {
+                        "ref": "g4RdOthLO5t+cTtxO9XXoA==",
+                        "address": "NO. 316, JALAN ANGGERIK 4/12, BANDAR AMANJAYA, 08000 Sungai Petani, Kedah",
+                        "bank": "AmBank (M) Berhad",
+                        "borrower": "KUNAVATHI A/P SHANMUGAM",
+                        "solicitor": "LEE YUEN SYAKIRA & NG (PENANG)",
+                        "auction_date": "2027-01-05",
+                        "auction_time": "11:00 AM",
+                        "reference": "T-HC-0639",
+                        "pos_url": HERITAGE_POS,
+                        "pos_available": True,
+                    },
+                }
+            ]
+        )
+        self.message("/show demo-property-0")
+        datas = callback_data(self.api.messages[-1]["markup"])
+        self.assertTrue(any(data.startswith("g:") for data in datas))
+        token = [data for data in datas if data.startswith("g:")][0].split(":")[1]
+        self.callback(f"g:{token}")
+        text = self.api.edits[-1]["text"]
+        self.assertIn("AmBank (M) Berhad", text)
+        self.assertIn("KUNAVATHI", text)
+        self.assertIn("2027-01-05", text)
+        urls = [
+            item.get("url")
+            for row in self.api.edits[-1]["markup"]["inline_keyboard"]
+            for item in row
+        ]
+        self.assertIn(HERITAGE_POS, urls)
+        self.assertEqual(self.api.documents, [])
+
+    def test_heritage_pos_button_is_a_link_not_a_callback(self):
+        self.install_heritage(
+            [
+                {
+                    "ref": "x",
+                    "url": "https://www.heritageauctioneers.my/index.php?module=property&menu=detail&id=x",
+                    "reserve_price": 100000.0,
+                    "score": 0.9,
+                    "detail": {"bank": "Bank", "pos_url": HERITAGE_POS},
+                }
+            ]
+        )
+        self.message("/heritage demo-property-0")
+        markup = self.api.messages[-1]["markup"]["inline_keyboard"]
+        self.assertFalse(any(data.startswith("gp:") for data in callback_data({"inline_keyboard": markup})))
+        self.assertTrue(any(HERITAGE_POS == item.get("url") for row in markup for item in row))
+
+    def test_heritage_command_needs_target(self):
+        self.message("/heritage")
+        self.assertIn("用法", self.api.messages[-1]["text"])
 
     def test_arena_command_without_match(self):
         self.install_arena([])

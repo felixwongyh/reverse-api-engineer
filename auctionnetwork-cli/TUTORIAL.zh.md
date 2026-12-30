@@ -189,6 +189,8 @@ bot 是把 `https://www.auctionnetwork.com.my/storage/...` 的 URL 交给 Telegr
 5. `auction vision match 227984` — Vision Skybidz（Johor 为主）的详情页字段很全：银行、借款人、律师行、押金、地契限制，POS 也是按钮直链 PDF，`auction vision pos 3134 -o ./pos` 存下来。它的站内搜索能用（州 / 类型 / 日期 / 价格 / 关键词），所以命中率比 Rajan 高；bot 里是 `⚡ Vision 核对` 按钮，再点 `📄 POS` 会发 PDF。
 6. `auction rajan match 227984` — 同样按地址反查 Rajan 拍卖行。Rajan 的详情页最全：银行、借款人、押金、场地，**还直接给 POS 的 PDF**，`auction rajan pos 3919 -o ./pos` 就能存下来；bot 里点 `🔨 Rajan 核对`，再点 `📄 POS` 会直接把 PDF 发到聊天里。注意 Rajan 的站内搜索是坏的（`keyword=` 被忽略），所以只能索引首页/在售/已结束三页，没命中就按提示去官网手查 id。
 
+7. `auction heritage match 227984` — Heritage Auctioneers 把页面分成两套：首页「Upcoming Auction Property」那 8 条是本轮在拍的 lot，详情页有完整的 `Auction Details`（银行、借款人、拍卖类型、日期时间、场地、律师行、订金、Reference No.，还有 POS 直链）；`menu=list` 那 700 页是存档，只有地址、类型、面积、年限、储备价。所以 `heritage match` 会先把在售的 8 条拿来比对，再去存档清单的地址框搜（整句带标点常返回 0，会退化成两个最长词 + 镇名逐个试），最后逐条抓详情页用完整地址打分，街道名必须一致才算命中。`auction heritage upcoming` 直接列本轮；`auction heritage show <id>` 看单条（id 是加密串，带 `/` 和 `+`，要加引号）。POS 落在 `/assets/uploads/pos/`，他们 robots.txt 明确 `Disallow: /assets/*`，所以 `heritage pos` 只打印链接、bot 里也是链接按钮，不代下载。
+
 **我有会员账号，bot 能看全吗？**
 CLI 侧可以：`export AUCTIONNETWORK_COOKIE='laravel_session=...'` 后用 `auction show` / `auction docs`，解析器会读出 `dd` 里的真实值和 `/storage/...` 文件链接。bot 也会读 `AUCTIONNETWORK_COOKIE`，配上后点 `📄 文件` 就能收到 POS。
 

@@ -369,6 +369,38 @@ Arena   100807  AMBANK (M) BERHAD (P) · NOR DING & CO (JOHOR BAHRU)
 
 Telegram：详情页 `🏟 Arena 核对` 按钮或 `/arena 227984`；命中行有 `📄 POS` 按钮，点了直接把 PDF 发到聊天里。
 
+### 交叉核对 Heritage Auctioneers（银行 + 借款人 + 场地 + POS 链接）
+
+Heritage（`heritageauctioneers.my`）是 PHP 的 `index.php?module=…&menu=…` 应用，页面分两种，字段完全不一样：
+
+- **在售（`menu=detail`）**：首页「Upcoming Auction Property」那 8 张卡就是本轮在拍的 lot，详情页有 `Auction Details` 区块 —— 银行、借款人（含种族）、拍卖类型（Court/Land Office）、日期时间、地点、律师行、订金、Reference No.，外加 POS PDF 的直链。`auction heritage upcoming` 就是这个列表。
+- **存档（`menu=property`）**：`menu=list` 那 700 页 × 5 条的清单，只有地址、类型、面积、年限、储备价、浏览数；详情页有地址全称、Restriction、Lot No.、Reference No.，但**没有**银行/日期/POS。
+
+两个 `menu` 的 id 是加密串（含 `/`、`+`），必须 URL 转义，而且 **id 只在产生它的那个 menu 下有效**（拿 `menu=property` 的 id 去查 `menu=detail` 会得到「We can't find the page」），所以 `show`/`pos` 直接给 id 时会两个 menu 都试一遍。
+
+```bash
+auction heritage upcoming                          # 本轮在拍：日期 / 时间 / 储备价 / 地点
+auction heritage list --address AMANJAYA --pages 2 # 存档清单，地址框用单词最灵
+auction heritage list --state Kedah --type "Terrace/ Link/ Superlink"
+auction heritage show "g4RdOthLO5t+cTtxO9XXoA=="   # 完整记录（银行 / 借款人 / 律师行 / 场地）
+auction heritage pos "g4RdOthLO5t+cTtxO9XXoA=="    # 只给 POS 链接（见下面 robots 说明）
+auction heritage match 227984                      # 按地址反查 Heritage 的 lot
+```
+
+同一套实物的对照（Symphony Hills 那套）：
+
+```
+AuctionNetwork  no-10-jalan-beethoven-2a-…  会员可见字段
+Heritage        NO. 10, JALAN BEETHOVEN 2A, SYMPHONY HILLS, CYBER 9, 63000 Sepang
+                4 Jan 2027, 09:00 AM · Lot 1 · Reserve RM1,385,100
+                AmBank (M) Berhad · Court/Land Office Auction · E-LELONG HIGH COURT
+                POS：/assets/uploads/pos/…pdf（robots.txt 挡 /assets，只给链接）
+```
+
+`match` 的候选来源有两路：先取「在售」那 8 条（它们一定有日期/银行/POS），再用整段地址去存档清单的地址框试，地址框对整句带标点的短语经常返回 0，所以会退化成两个最长词 + 镇名逐个试；最后逐条抓详情页，**用详情页的完整地址**打分（清单卡片只有类型 + 城镇，拿来打分没有意义），并要求街道名和门牌号一致 —— 同一个 taman 不同路的房子（`Jalan Kenanga` vs `Jalan Anggerik`）、同一条路不同门牌（`Jalan Nusaputra 1/2E` vs `4/1C`）都不会被误配。打平手时优先有拍卖日期的那条（在售排在存档前面）。
+
+Telegram：详情页 `📜 Heritage 核对` 按钮或 `/heritage 227984`；命中行的 `📄 POS` 是**链接按钮**（点开由浏览器下载），不是在聊天里发文件。
+
 ### 5. Telegram 机器人
 
 > 从零上手（建 bot、拿 chat id、手机操作、systemd 常驻、排错）见 **[TUTORIAL.zh.md](TUTORIAL.zh.md)**，常用筛选/关注组合见 **[PRESETS.zh.md](PRESETS.zh.md)**。
@@ -405,6 +437,8 @@ nohup auction-telegram > auction-bot.log 2>&1 &    # 后台常驻
 | Leong 核对页 `📄 POS 申请` | 打开 Leong 的 POS 申请表（他们的 POS 不公开下载） |
 | 详情页 `🏟 Arena 核对` / `/arena 227984` | 用 Arena 公开页面补银行全名、律师行、市场价 |
 | Arena 核对页 `📄 POS` | 直接把 Arena 公开的 POS PDF 发到聊天里 |
+| 详情页 `📜 Heritage 核对` / `/heritage 227984` | 用 Heritage 公开页面补银行、借款人、拍卖场地与日期 |
+| Heritage 核对页 `📄 POS` | 给出 POS PDF 链接（他们的 robots.txt 挡 `/assets`，不代下） |
 | `/watch state=Selangor type=Terrace max=300000` | 关注条件，有新上架 / 降价 / 改期就推送 |
 | `/watches` / `/unwatch 1` / `/unwatch all` | 管理关注 |
 
@@ -481,6 +515,10 @@ auction lookups --refresh   # 重新从站点抓州属/类别
 | Arena 列表 | `https://arenaauctioneers.com/properties/?addr=&states=&general_type=&bank=&minprice=&maxprice=&page=properties&pg=N` | `a.prc-card-link` 卡片、`span.prc-price`、`span.prc-chip`（日期/银行/LACA） |
 | Arena 详情 | `https://arenaauctioneers.com/property/<id>` | `<dt>字段</dt><dd>值</dd>`（Bank / Plaintiff、Firm、Reserve、Market）、`span.pd-tag` |
 | Arena POS | `/pos/<id>` → JS 跳到 `/pos-pdf?bank=…&lotid=…&type=none&watermark=true` | 公开 PDF，含借款人姓名 + NRIC |
+| Heritage 在售 | `https://www.heritageauctioneers.my/index.php?module=property`（首页「Upcoming Auction Property」） | `div.content-auction-property` 里的卡片：`menu=detail&id=<加密串>`、`Auction Date: dd/mm/yyyy (hh:mm AM)`、`Lot No` |
+| Heritage 存档清单 | `index.php?module=property&menu=list&address=&negeri=&jenis=&ms=N` | 5 张/页，700 页；卡片只有类型/城镇/面积/年限/储备价/浏览数 |
+| Heritage 详情 | `index.php?module=property&menu=detail&id=<加密串>` | `<h5>字段</h5><table>`（地址、Type、Tenure、Restriction、Lot No.）+ `Auction Details` 区块（银行、借款人、场地、律师行、订金、Reference No.） |
+| Heritage POS | `/assets/uploads/pos/<id>-<ts>.pdf` | robots.txt `Disallow: /assets/*`，只给链接 |
 
 筛选参数（`/explore`）：`q`、`state`、`category`、`min_price`、`max_price`、`listing_type`、`auction_fair`、`sort`（`latest_auction` / `latest_listing` / `lowest_price` / `highest_price`）、`page`。
 
@@ -509,7 +547,8 @@ src/auctionnetwork_cli/rajan.py   Rajan 拍卖行：列表 / 详情 / POS 下载
 src/auctionnetwork_cli/vision.py  Vision Skybidz：带筛选的列表 / 详情 / POS 下载
 src/auctionnetwork_cli/leong.py   Leong：拍卖日程 JSON / 列表 / POS 申请链接
 src/auctionnetwork_cli/arena.py   Arena：addr 搜索 / 详情 / 公开 POS PDF
-src/auctionnetwork_cli/cli.py     命令行与输出格式（search/show/history/photos/docs/fairs/fair/fair-for/calendar/lookups/ehsan/rajan/vision/leong/arena）
+src/auctionnetwork_cli/heritage.py Heritage：在售（首页）/ 存档清单 / 详情 / POS 链接
+src/auctionnetwork_cli/cli.py     命令行与输出格式（search/show/history/photos/docs/fairs/fair/fair-for/calendar/lookups/ehsan/rajan/vision/leong/arena/heritage）
 src/auctionnetwork_cli/tg/api.py  Telegram Bot API（getUpdates / sendMessage / sendPhoto / sendDocument）
 src/auctionnetwork_cli/tg/ui.py   消息文本与 inline keyboard
 src/auctionnetwork_cli/tg/store.py 搜索会话缓存（分页不重复抓）
@@ -522,7 +561,7 @@ src/auctionnetwork_cli/tg/bot.py  命令与按钮的分发逻辑
 ## 注意
 
 - 请遵守站点条款与 `robots.txt`（站点允许抓取，只挡 AI 训练爬虫），保持默认请求间隔。
-- 六个来源的 `robots.txt` 我逐个查过，实际规则和本工具访问的路径对照如下（UA 是普通 Chrome，命中的是 `User-agent: *` 那组）：
+- 七个来源的 `robots.txt` 我逐个查过，实际规则和本工具访问的路径对照如下（UA 是普通 Chrome，命中的是 `User-agent: *` 那组）：
 
   | 站点 | robots.txt | 对 `*` 的规则 | 我们访问的路径 | 结论 |
   | --- | --- | --- | --- | --- |
@@ -532,10 +571,12 @@ src/auctionnetwork_cli/tg/bot.py  命令与按钮的分发逻辑
   | vsauction.com.my | 200 | 无 `*` 规则（只有 Content-Signal 说明） | `bidding.php`、`details.php`、`upload/*.pdf` | 允许 |
   | leongauctioneer.com | 404 | 无规则 | `/Listing/GetMyAuctionData`、`/property-for-auction/…` | 无限制 |
   | arenaauctioneers.com | 200 | 见下 | `/properties/`、`/property/<id>` | 允许 |
+  | heritageauctioneers.com.my | 200 | `Disallow: /assets/*`（其余没有规则） | `index.php?module=property…`（列表/详情） | 允许；`/assets/uploads/pos/*.pdf` 在 `Disallow` 里，只给链接 |
 
 - 关于 Arena：`robots.txt` 里**没有“路径级”的 AI 爬虫规则**。给 AI 爬虫的那 30 多组（GPTBot、ClaudeBot、CCBot、Bytespider、Google-Extended、MistralAI-Training 等）每组都是 `Disallow: /`，也就是**整站**，而且只约束这些具名 UA —— 本工具发的是普通 Chrome UA，不是这些产品 token，所以那 30 多组对我们不生效。约束本工具的是 `*` 那组：一段 Cloudflare 托管的 `Allow: /` + `Content-Signal`，另一段站点自己的白名单（`/properties`、`/property/`、`/listing`、各州 `*-listing`、`/media/property/` 等）+ `Disallow: /bid-register-lot` + 末尾 `Disallow: /`。
 - 按 RFC 9309 合并两组 `*` 后做最长匹配、平手时 allow 胜，`Allow: /` 与 `Disallow: /` 同长度 → `/pos/<id>`、`/pos-pdf` 对本工具是**允许**的；真正被挡的只有 `/bid-register-lot`，本工具从不请求它。所以 `auction arena pos <lot>` 默认直接把 PDF 下下来（`-o` 指定目录），bot 的 `📄 POS` 也直接把文件发到聊天里。想要“只看链接、由浏览器下载”的保守模式就加 `--link`。
 - 需要说明的是：robots.txt 判断的是**发请求的客户端**，不是“谁想读”。本工具是脚本发的 HTTP 请求（带普通浏览器 UA），属于 `*` 管辖；具名 AI 爬虫那 30 多组之所以不适用，是因为它们只匹配特定产品 token，而不是因为“读它的不是机器人”。另外站点把 `/pos-request` 特意 `Allow` 却没列 `/pos-pdf`，从白名单看像是只想公开申请页；这一层是站点自己的 robots 写得自相矛盾（`Allow: /` 与 `Disallow: /` 并存），按标准以最长匹配 + allow 优先为准，此处按标准执行。
+- 关于 Heritage：`robots.txt` 只有 `User-agent: *` 一组，`Disallow: /assets/*`，其余路径默认允许。POS PDF 全部落在 `/assets/uploads/pos/`，正好被挡，所以 `auction heritage pos` 只打印链接（由浏览器打开），bot 里也是 URL 按钮，不代下载。
 - `auctionfair.my` 和 Arena 一样是 Cloudflare 那套 `Content-Signal: search=yes,ai-train=no,use=reference` + 具名 AI 爬虫整站 `Disallow`。这个工具是查房用的：读公开页面、抽字段、给人看，不把内容拿去训练模型，所以跟 `ai-train=no` 不冲突；请求间隔默认 0.5s。
 - 数据仅作参考，实际以拍卖官、银行与 POS（Proclamation of Sale）为准。
 - 页面结构变化时解析会拿到空字段或直接报 `NotFound`，调整 `client.py` 里的正则即可（fixture 在 `tests/fixtures/`）。
