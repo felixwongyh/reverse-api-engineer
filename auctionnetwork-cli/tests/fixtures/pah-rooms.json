@@ -1,0 +1,38 @@
+{
+ "isSuccess": true,
+ "result": [
+  {
+   "uuid": "d4a88b8c-80f0-4768-a111-b3bebf6df74f",
+   "roomName": "(Koperasi) KUALA LUMPUR 31-12-2026",
+   "auctionDate": "2026-12-31T02:30:00.000+00:00",
+   "roomStatus": 100001,
+   "pause": false,
+   "bank": {
+    "name": "Koperasi Co-opbank Pertama Malaysia Berhad",
+    "shortName": "Co-opbank Pertama"
+   }
+  },
+  {
+   "uuid": "35198d33-9c50-44bc-9ad0-ac23f05048b9",
+   "roomName": "(Ambank)(High Court) JOHOR BAHRU 04-01-2027",
+   "auctionDate": "2027-01-04T03:00:00.000+00:00",
+   "roomStatus": 100001,
+   "pause": false,
+   "bank": {
+    "name": "AmBank (M) Berhad ",
+    "shortName": "AmBank (M) Berhad "
+   }
+  },
+  {
+   "uuid": "a2b51cb9-80f8-487d-8fc9-f5594fd98aa2",
+   "roomName": "(MBSB)(HC) KUALA LUMPUR 05-01-2027",
+   "auctionDate": "2027-01-05T01:00:00.000+00:00",
+   "roomStatus": 100001,
+   "pause": false,
+   "bank": {
+    "name": "MBSB Bank Berhad",
+    "shortName": "MBSB"
+   }
+  }
+ ]
+}

@@ -243,7 +243,7 @@ def detail_markup(detail: dict, token: str, back: list[dict] | None = None) -> d
     rows.append([button("📋 Leong 核对", f"l:{token}")])
     rows.append([button("🏟 Arena 核对", f"a:{token}")])
     rows.append([button("📜 Heritage 核对", f"g:{token}")])
-    rows.append([button("🏷 Palma 核对", f"t:{token}")])
+    rows.append([button("🏷 Palma 核对", f"t:{token}"), button("🏠 PAH 核对", f"k:{token}")])
     rows.append([url_button("🔗 打开网页", detail["url"])])
     tail = [button("🏠 菜单", "m")]
     if back:
@@ -416,6 +416,19 @@ def palma_view(detail: dict, matches: list[dict], back: list[dict] | None = None
         "（Palma 在 BidNow 上开庭，清单卡片就带完整地址，这里按地址打分）",
         "Palma",
         footer="Palma 的 POS 挂在 BidNow 的 /files/ 下，是公开下载，点「📄 POS」直接把 PDF 发到聊天里。",
+    )
+
+
+def pah_view(detail: dict, matches: list[dict], back: list[dict] | None = None) -> tuple[str, dict]:
+    return crossref_view(
+        "🏠 PAH 公开数据",
+        detail,
+        matches,
+        back,
+        "hp",
+        "（eBid 只列还在筹备中的拍卖会，已结束的 lot 会从清单里消失）",
+        "Property Auction House",
+        footer="PAH 的 POS 挂在 eBid 的公开接口上（下载后的文件名就是 lot reference），点「📄 POS」直接把 PDF 发到聊天里。",
     )
 
 

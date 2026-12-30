@@ -1,0 +1,15 @@
+{
+ "isSuccess": true,
+ "result": [
+  {
+   "uuid": "222237c0-91ef-4ede-8ba8-5289d52c63b0",
+   "name": "CIMB Bank Berhad",
+   "shortName": "CIMB Bank Berhad"
+  },
+  {
+   "uuid": "025d33c0-5c60-44e4-b9dc-1ce3deaea1c9",
+   "name": "Public Bank Berhad",
+   "shortName": "Public Bank Berhad"
+  }
+ ]
+}

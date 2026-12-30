@@ -444,6 +444,53 @@ Palma           294224  RM 250,000 · 8 Jan 2027 11:00 AM · LACA
 
 Telegram：详情页 `🏷 Palma 核对` 按钮或 `/palma 227984`；命中行的 `📄 POS` 是回调按钮，点了直接把 PDF 发进聊天（文件公开、无水印）。
 
+### 交叉核对 Property Auction House（银行 + 律师行 + 储备价 + POS PDF）
+
+Property Auction House（`auctions.com.my`，03-2070 2226）自己在 **eBid** 上开庭 —— AuctionNetwork 上那五场 PAH 拍卖会的场地都写着 `via online bidding at ebid.auctions.com.my`。eBid 背后是 Spring Boot 的 JSON API（`ebid.auctions.com.my/AuctionBackend`），公开接口不少：
+
+| 用途 | 接口 |
+|---|---|
+| 在拍清单 | `POST /pub/search-property-room-asset`，body `{address, fileReference, auctionDate, selectedBankUuid, currentPage, pageSize}` |
+| 场次（场地 / 日期 / 银行） | `GET /pub/room/active-room-list` |
+| 银行字典（筛选要 UUID） | `GET /bank-config/pub/get-active-room-bank-list` |
+| POS PDF | `GET /asset-property/pub/download-property-pos-file?uuid=<uuid>` |
+| 照片 | `GET /asset-property/pub/download-property-image?uuid=<uuid>` |
+
+每条 lot 给：银行、律师行、储备价、Lot No.、面积、年限、类型、状态、`propertyUploadedPOSUuid`。POS 是**公开下载**（HTTP 200 `application/pdf`，`content-disposition` 里的文件名就是 lot reference，实测 344 KB），里面才有借款人姓名和拍卖条款 —— AuctionNetwork 上那份原件是会员专享。
+
+```bash
+auction pah list --keyword "Shah Alam"                # 地址子串，注意大小写不敏感
+auction pah list --bank "Public Bank" --date 2027-01-05
+auction pah list --ref PAH42520                       # 按编号（子串）直接找
+auction pah rooms                                     # 场次：日期 / 时间 / 银行 / 本场几套
+auction pah banks                                     # 现在在替哪些银行拍
+auction pah show "PAH42549(3)"                        # 银行 / 律师行 / 储备价 / 场次 / 状态
+auction pah pos "PAH42549(3)" -o ./pos                # POS PDF 直接存（公开文件）
+auction pah pos PAH42520 --link                       # 只看链接
+auction pah match 227984                              # 按地址反查 PAH 的 lot
+```
+
+同一套实物的对照（Suria Jaya 那套）：
+
+```
+AuctionNetwork  suria-jaya-jalan-padang-jawa-seksyen-16-…   RM 290,000 · 5 Jan 2027
+PAH             PAH42549(3)  SOFO · 829 sqft · Freehold · Ready
+                Unit No. 17-28, Suria Jaya, Jalan Padang Jawa, Seksyen 16, 40200 Shah Alam
+                Public Bank Berhad · M/S Zairina Loh & Wong · Lot 2
+                场次 (PBB) KUALA LUMPUR 05-01-2027 · 10:30 AM
+                POS：/pub/download-property-pos-file?uuid=8d28e4b5-…（公开）
+```
+
+三个必须记住的点：
+
+- **只列还在筹备中的场次**。场次一跑完，lot 就从 API 里消失（`auctionDate=2026-12-01` 返回 0），所以这个来源是「接下来有什么」，不是历史；想查历史得回 AuctionNetwork 的 `history`。
+- **时间给的是 UTC**（`2027-01-05T03:00:00.000+00:00`），CLI 和 bot 都换算成马来西亚时间（UTC+8）再显示，和拍卖会 / 目录上的 11:00 AM 对得上。
+- **银行要换成 UUID**：`selectedBankUuid` 传错银行名服务端不报错、直接忽略，所以先查 `/bank-config/pub/get-active-room-bank-list` 再匹配，写错就报错并列出可选银行。
+
+上架接口是 `POST`，字段名是驼峰（`fileReference` / `auctionDate` / `currentPage` / `pageSize`），`pageSize` 最大 100（默认 20）；`address` 和 `fileReference` 都是子串匹配，所以 `match` 直接拿 AN 的地址当关键词、再按整段地址打分。
+
+Telegram：详情页 `🏠 PAH 核对` 按钮或 `/pah 227984`；命中行的 `📄 POS` 是回调按钮，点了直接把 PDF 发进聊天。
+
 ### 5. Telegram 机器人
 
 > 从零上手（建 bot、拿 chat id、手机操作、systemd 常驻、排错）见 **[TUTORIAL.zh.md](TUTORIAL.zh.md)**，常用筛选/关注组合见 **[PRESETS.zh.md](PRESETS.zh.md)**。
@@ -484,6 +531,8 @@ nohup auction-telegram > auction-bot.log 2>&1 &    # 后台常驻
 | Heritage 核对页 `📄 POS` | 给出 POS PDF 链接（他们的 robots.txt 挡 `/assets`，不代下） |
 | 详情页 `🏷 Palma 核对` / `/palma 227984` | 用 Palma 在 BidNow 上的公开页面补银行、借款人、律师行、场地、历次储备价 |
 | Palma 核对页 `📄 POS` | 直接把 Palma 公开的 POS PDF 发到聊天里 |
+| 详情页 `🏠 PAH 核对` / `/pah 227984` | 用 Property Auction House 在 eBid 上的公开数据补银行、律师行、储备价、场次 |
+| PAH 核对页 `📄 POS` | 直接把 PAH 公开的 POS PDF 发到聊天里 |
 | `/watch state=Selangor type=Terrace max=300000` | 关注条件，有新上架 / 降价 / 改期就推送 |
 | `/watches` / `/unwatch 1` / `/unwatch all` | 管理关注 |
 
@@ -568,6 +617,9 @@ auction lookups --refresh   # 重新从站点抓州属/类别
 | Palma 详情 | `https://palma.bidnow.my/auction-property/<slug>/<id>`（slug 可省，`/x/<id>` 会 302） | `var ap = {...}`（`plaintiff_assignee`、`ap_lawyer`、`defendant_assignor`、`ap_auction_venue`、`deposit_percent`、`pos_file_path`）+ `var property = {...}`（`full_address`、`market_value`、`aps[]`） |
 | Palma 字典 | `https://www.bidnow.my/select2/auction_property/<state\|property_type\|tenure\|auction_type>` | JSON `{results:[{id,text}], pagination:{more}}`，每类 1–2 页；租户子域没有这个路由（404） |
 | Palma POS / eFlyer | `https://palma.bidnow.my/files/upload/ap/<id>/…pdf` | 公开下载（HTTP 200，`application/pdf`，不需要登录） |
+| PAH（eBid）在拍清单 | `POST https://ebid.auctions.com.my/AuctionBackend/pub/search-property-room-asset` | JSON `result.content[]`：`room{roomName,auctionDate,bank,manualBid}` + `assetProperty{fileReference,lotNum,address,propertyType,size,landType,reservePrice,solicitor,propertyUploadedPOSUuid,status,propertyImages}` |
+| PAH 场次 / 银行 | `GET /pub/room/active-room-list`、`GET /bank-config/pub/get-active-room-bank-list` | `roomName`、`auctionDate`（UTC）、`bank{uuid,name,shortName}` |
+| PAH POS / 照片 | `GET /asset-property/pub/download-property-pos-file?uuid=`、`…/download-property-image?uuid=` | 公开下载（HTTP 200 `application/pdf`，`content-disposition` 里的文件名即 lot ref） |
 
 筛选参数（`/explore`）：`q`、`state`、`category`、`min_price`、`max_price`、`listing_type`、`auction_fair`、`sort`（`latest_auction` / `latest_listing` / `lowest_price` / `highest_price`）、`page`。
 
@@ -598,7 +650,8 @@ src/auctionnetwork_cli/leong.py   Leong：拍卖日程 JSON / 列表 / POS 申�
 src/auctionnetwork_cli/arena.py   Arena：addr 搜索 / 详情 / 公开 POS PDF
 src/auctionnetwork_cli/heritage.py Heritage：在售（首页）/ 存档清单 / 详情 / POS 链接
 src/auctionnetwork_cli/palma.py   Palma（BidNow 租户）：列表 / 详情 / 历次轮次 / 公开 POS PDF
-src/auctionnetwork_cli/cli.py     命令行与输出格式（search/show/history/photos/docs/fairs/fair/fair-for/calendar/lookups/ehsan/rajan/vision/leong/arena/heritage/palma）
+src/auctionnetwork_cli/pah.py     PAH（ebid.auctions.com.my）：在拍清单 / 场次 / 银行 / 公开 POS
+src/auctionnetwork_cli/cli.py     命令行与输出格式（search/show/history/photos/docs/fairs/fair/fair-for/calendar/lookups/ehsan/rajan/vision/leong/arena/heritage/palma/pah）
 src/auctionnetwork_cli/tg/api.py  Telegram Bot API（getUpdates / sendMessage / sendPhoto / sendDocument）
 src/auctionnetwork_cli/tg/ui.py   消息文本与 inline keyboard
 src/auctionnetwork_cli/tg/store.py 搜索会话缓存（分页不重复抓）
@@ -611,7 +664,7 @@ src/auctionnetwork_cli/tg/bot.py  命令与按钮的分发逻辑
 ## 注意
 
 - 请遵守站点条款与 `robots.txt`（站点允许抓取，只挡 AI 训练爬虫），保持默认请求间隔。
-- 八个来源的 `robots.txt` 我逐个查过，实际规则和本工具访问的路径对照如下（UA 是普通 Chrome，命中的是 `User-agent: *` 那组）：
+- 九个来源的 `robots.txt` 我逐个查过，实际规则和本工具访问的路径对照如下（UA 是普通 Chrome，命中的是 `User-agent: *` 那组）：
 
   | 站点 | robots.txt | 对 `*` 的规则 | 我们访问的路径 | 结论 |
   | --- | --- | --- | --- | --- |
@@ -623,10 +676,12 @@ src/auctionnetwork_cli/tg/bot.py  命令与按钮的分发逻辑
   | arenaauctioneers.com | 200 | 见下 | `/properties/`、`/property/<id>` | 允许 |
   | heritageauctioneers.com.my | 200 | `Disallow: /assets/*`（其余没有规则） | `index.php?module=property…`（列表/详情） | 允许；`/assets/uploads/pos/*.pdf` 在 `Disallow` 里，只给链接 |
   | palma.bidnow.my | 200 | `Disallow: /beta/`（BidNow 自己的，其余全放） | `/properties/auction`、`/auction-property/…`、`/files/upload/ap/…pdf` | 允许 |
+  | ebid.auctions.com.my | 200 | 无 `User-agent` 规则（只有 Cloudflare 的 content-signal 注释） | `/AuctionBackend/pub/…`、`/AuctionBackend/asset-property/pub/…` | 允许 |
 
 - 关于 Arena：`robots.txt` 里**没有“路径级”的 AI 爬虫规则**。给 AI 爬虫的那 30 多组（GPTBot、ClaudeBot、CCBot、Bytespider、Google-Extended、MistralAI-Training 等）每组都是 `Disallow: /`，也就是**整站**，而且只约束这些具名 UA —— 本工具发的是普通 Chrome UA，不是这些产品 token，所以那 30 多组对我们不生效。约束本工具的是 `*` 那组：一段 Cloudflare 托管的 `Allow: /` + `Content-Signal`，另一段站点自己的白名单（`/properties`、`/property/`、`/listing`、各州 `*-listing`、`/media/property/` 等）+ `Disallow: /bid-register-lot` + 末尾 `Disallow: /`。
 - 按 RFC 9309 合并两组 `*` 后做最长匹配、平手时 allow 胜，`Allow: /` 与 `Disallow: /` 同长度 → `/pos/<id>`、`/pos-pdf` 对本工具是**允许**的；真正被挡的只有 `/bid-register-lot`，本工具从不请求它。所以 `auction arena pos <lot>` 默认直接把 PDF 下下来（`-o` 指定目录），bot 的 `📄 POS` 也直接把文件发到聊天里。想要“只看链接、由浏览器下载”的保守模式就加 `--link`。
 - 需要说明的是：robots.txt 判断的是**发请求的客户端**，不是“谁想读”。本工具是脚本发的 HTTP 请求（带普通浏览器 UA），属于 `*` 管辖；具名 AI 爬虫那 30 多组之所以不适用，是因为它们只匹配特定产品 token，而不是因为“读它的不是机器人”。另外站点把 `/pos-request` 特意 `Allow` 却没列 `/pos-pdf`，从白名单看像是只想公开申请页；这一层是站点自己的 robots 写得自相矛盾（`Allow: /` 与 `Disallow: /` 并存），按标准以最长匹配 + allow 优先为准，此处按标准执行。
+- 关于 PAH 的两套站点：拍卖数据在 `ebid.auctions.com.my`，它的 `robots.txt` 只有一段 Cloudflare content-signal 注释（`search` / `ai-input` / `ai-train` 的说明），**没有任何 `User-agent` 规则**，所以我们读的 `/AuctionBackend/...` 都没有被限制。官网 `www.auctions.com.my` 是 Next.js，它的 `robots.txt` 反而很严：`Disallow: /api/`、`/_next/`、`*.json`、`/*?*`（所有带查询串的 URL），所以本工具**从不请求官网**（它的搜索页是纯前端渲染，带了查询串也抓不到东西）；能用的公开入口只有 `urllist.txt` / `sitemap.xml`，但那些页面缺银行/日期/POS，价值不如 eBid 的 API。
 - 关于 Palma：`palma.bidnow.my` 的 `robots.txt` 就是 BidNow 主站那份 —— `User-agent: *` 只有 `Disallow: /beta/`，`/properties/auction`、`/auction-property/…` 和 `/files/upload/ap/…pdf` 都不在限制里，所以 POS 默认直接下载（`--link` 可只给链接）。POS 是公开文件（匿名 HTTP 200 `application/pdf`，没有水印），和 AuctionNetwork 上会员才能下载的原件是两回事 —— 本工具不碰拍卖行的会员内容，只读每家自己公开的那份。
 - 关于 Heritage：`robots.txt` 只有 `User-agent: *` 一组，`Disallow: /assets/*`，其余路径默认允许。POS PDF 全部落在 `/assets/uploads/pos/`，正好被挡，所以 `auction heritage pos` 只打印链接（由浏览器打开），bot 里也是 URL 按钮，不代下载。
 - `auctionfair.my` 和 Arena 一样是 Cloudflare 那套 `Content-Signal: search=yes,ai-train=no,use=reference` + 具名 AI 爬虫整站 `Disallow`。这个工具是查房用的：读公开页面、抽字段、给人看，不把内容拿去训练模型，所以跟 `ai-train=no` 不冲突；请求间隔默认 0.5s。

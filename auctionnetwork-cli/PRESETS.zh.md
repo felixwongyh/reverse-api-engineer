@@ -289,6 +289,27 @@ bot：详情页 `🏷 Palma 核对` 按钮，命中行点 `📄 POS` 直接把 P
 
 ---
 
+## 配方 O：拿 Property Auction House（eBid）的在拍清单补银行 / 律师行 / POS
+
+PAH 自己开 eBid 平台，公开 API 给得挺全：银行、律师行、储备价、Lot No.、场次，还有 POS PDF（文件里才有借款人名字和拍卖条款，官网那份是会员专享）。
+
+```bash
+auction pah rooms                                     # 先看接下来有哪些场次（日期 / 银行 / 几套）
+auction pah list --keyword "Shah Alam"                # 地址子串，大小写不敏感
+auction pah list --bank "Public Bank" --date 2027-01-05
+auction pah list --ref PAH42520                       # 按编号找
+auction pah banks                                     # 现在在替哪几家银行拍
+auction pah show "PAH42549(3)"                        # 银行 / 律师行 / 储备价 / 场次 / 状态
+auction pah pos "PAH42549(3)" -o ./pos                # POS PDF 直接存（公开文件）
+auction pah match 227984                              # 用 AN 这套房反查 PAH
+```
+
+bot：详情页 `🏠 PAH 核对` 按钮，命中行点 `📄 POS` 直接把 PDF 发进聊天。
+
+两个注意点：**只列还在筹备中的场次**（场次跑完 lot 就消失，查历史要回 `auction history`）；时间接口给的是 UTC，CLI 已换算成马来西亚时间。银行筛选传的是 UUID，写错银行名会被服务端静默忽略，所以 CLI 先查字典、写错直接报错。
+
+---
+
 ## 组合技巧
 
 - **先宽后窄**：先 `/search Selangor` 看总数（目前 956 条），再加 `--max-price` 收窄。

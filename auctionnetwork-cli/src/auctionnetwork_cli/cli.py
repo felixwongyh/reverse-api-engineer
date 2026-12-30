@@ -15,6 +15,7 @@ from .ehsan import SOURCES as EHSAN_SOURCES
 from .ehsan import EhsanClient
 from .arena import ArenaClient
 from .heritage import HeritageClient
+from .pah import PahClient, document_filename as pah_filename
 from .palma import PalmaClient
 from .leong import LeongClient
 from .leong import property_id as leong_id
@@ -67,6 +68,16 @@ PALMA_COLUMNS = [
     ("reserve_price", "RESERVE (RM)", 13),
     ("state", "STATE", 14),
     ("property_type", "TYPE", 30),
+    ("address", "ADDRESS", 44),
+]
+
+PAH_COLUMNS = [
+    ("ref", "REF", 20),
+    ("auction_date", "DATE", 11),
+    ("auction_time", "TIME", 9),
+    ("reserve_price", "RESERVE (RM)", 13),
+    ("bank", "BANK", 22),
+    ("property_type", "TYPE", 16),
     ("address", "ADDRESS", 44),
 ]
 
@@ -467,6 +478,56 @@ def build_parser() -> argparse.ArgumentParser:
     palma_lookups.add_argument("--json", action="store_true")
     palma_lookups.add_argument("--delay", type=float, default=0.3)
     palma_lookups.add_argument("--timeout", type=float, default=30.0)
+
+    pah = sub.add_parser(
+        "pah", help="cross-check Property Auction House (ebid.auctions.com.my: bank, firm, reserve, POS PDF)"
+    )
+    pah_sub = pah.add_subparsers(dest="pah_command")
+
+    pah_list = pah_sub.add_parser("list", help="browse the lots in PAH's active eBid rooms")
+    pah_list.add_argument("--keyword", help="substring of the address, e.g. 'Shah Alam'")
+    pah_list.add_argument("--bank", help="bank name or short name, e.g. 'Public Bank'")
+    pah_list.add_argument("--date", dest="auction_date", help="auction date, YYYY-MM-DD")
+    pah_list.add_argument("--ref", help="lot reference, e.g. PAH42520")
+    pah_list.add_argument("--pages", type=int, default=1, help="how many pages to walk (20 lots per page)")
+    pah_list.add_argument("--page", type=int, default=1)
+    pah_list.add_argument("--page-size", type=int, default=20)
+    pah_list.add_argument("--json", action="store_true")
+    pah_list.add_argument("--delay", type=float, default=0.5)
+    pah_list.add_argument("--timeout", type=float, default=40.0)
+
+    pah_show = pah_sub.add_parser("show", help="one PAH lot by reference, uuid or portal URL")
+    pah_show.add_argument("target", help="reference like PAH42520, room-asset uuid, or eBid URL")
+    pah_show.add_argument("--json", action="store_true")
+    pah_show.add_argument("--delay", type=float, default=0.5)
+    pah_show.add_argument("--timeout", type=float, default=40.0)
+
+    pah_pos = pah_sub.add_parser("pos", help="download the POS PDF (public on eBid)")
+    pah_pos.add_argument("target", help="reference like PAH42520, room-asset uuid, or eBid URL")
+    pah_pos.add_argument("--link", action="store_true", help="print the URL instead of downloading")
+    pah_pos.add_argument("-o", "--out", default=".", help="directory to save into")
+    pah_pos.add_argument("--force", action="store_true", help="overwrite an existing file")
+    pah_pos.add_argument("--json", action="store_true")
+    pah_pos.add_argument("--delay", type=float, default=0.5)
+    pah_pos.add_argument("--timeout", type=float, default=60.0)
+
+    pah_rooms = pah_sub.add_parser("rooms", help="PAH's active eBid rooms (venue, date, bank, lot count)")
+    pah_rooms.add_argument("--json", action="store_true")
+    pah_rooms.add_argument("--delay", type=float, default=0.5)
+    pah_rooms.add_argument("--timeout", type=float, default=40.0)
+
+    pah_banks = pah_sub.add_parser("banks", help="banks PAH is auctioning for right now")
+    pah_banks.add_argument("--json", action="store_true")
+    pah_banks.add_argument("--delay", type=float, default=0.5)
+    pah_banks.add_argument("--timeout", type=float, default=30.0)
+
+    pah_match = pah_sub.add_parser("match", help="match an AuctionNetwork property against PAH")
+    pah_match.add_argument("target", help="property URL, slug or numeric property id")
+    pah_match.add_argument("--limit", type=int, default=3)
+    pah_match.add_argument("--json", action="store_true")
+    pah_match.add_argument("--delay", type=float, default=0.5)
+    pah_match.add_argument("--timeout", type=float, default=40.0)
+    pah_match.add_argument("--cookie", default=os.environ.get("AUCTIONNETWORK_COOKIE"))
 
     arena_match = arena_sub.add_parser(
         "match", help="find the Arena lot behind an auctionnetwork property"
@@ -1267,6 +1328,153 @@ def cmd_palma(args: argparse.Namespace) -> int:
     return 0
 
 
+def make_pah(args: argparse.Namespace) -> PahClient:
+    return PahClient(http=HttpClient(delay=args.delay, timeout=args.timeout))
+
+
+def print_pah(detail: dict) -> None:
+    when = " ".join(part for part in (detail.get("auction_date"), detail.get("auction_time")) if part)
+    size = " ".join(part for part in (detail.get("size"), detail.get("size_unit")) if part)
+    lines = [
+        f"{detail.get('ref')}  ·  {detail.get('property_type') or '-'}  ·  {detail.get('status') or '-'}",
+        "",
+        f"  Address      {detail.get('address') or '-'}",
+        f"  Bank         {detail.get('bank') or '-'}",
+        f"  Solicitor    {detail.get('solicitor') or '-'}",
+        f"  Auction      {when or '-'}",
+        f"  Room         {detail.get('room') or '-'}",
+        f"  Lot No.      {detail.get('lot') or '-'}",
+        f"  Reserve      {'RM ' + money(detail.get('reserve_price')) if detail.get('reserve_price') else '-'}",
+        f"  Size         {size or '-'}",
+        f"  Tenure       {detail.get('tenure') or '-'}",
+        f"  Description  {detail.get('description') or '-'}",
+        f"  POS          {'yes' if detail.get('pos_available') else 'not published'}",
+        f"  Photos       {len(detail.get('images') or [])}",
+        f"  Link         {detail.get('url') or '-'}",
+    ]
+    print("\n".join(lines))
+
+
+def cmd_pah_match(args: argparse.Namespace) -> int:
+    property_detail = make_client(args).detail(args.target)
+    matches = make_pah(args).find(property_detail.get("address"), limit=args.limit)
+    if args.json:
+        print(json.dumps({"property": property_detail, "matches": matches}, indent=2, ensure_ascii=False))
+        return 0 if matches else 1
+    print(property_detail.get("address") or "-")
+    if not matches:
+        print("no PAH lot matched this address", file=sys.stderr)
+        return 1
+    print("\nProperty Auction House candidates")
+    for entry in matches:
+        price = f"RM {money(entry['reserve_price'])}" if entry.get("reserve_price") else "-"
+        print(f"  [{entry['score']:.2f}] {entry['ref']} · {entry.get('bank') or '-'} · {price}")
+        print(f"         {entry.get('address')}")
+        print(f"         {(entry.get('auction_date') or '-')} {entry.get('auction_time') or ''} · {entry.get('room') or '-'} · {entry.get('solicitor') or '-'}")
+        if entry.get("pos_url"):
+            print(f"         POS {entry['pos_url']}")
+        print(f"         {entry.get('url') or '-'}")
+    print("\nNext: `auction pah show <ref>` for the full record, `auction pah pos <ref> -o ./pos` for the PDF.")
+    return 0
+
+
+def cmd_pah(args: argparse.Namespace) -> int:
+    sub = getattr(args, "pah_command", None)
+    if sub == "match":
+        return cmd_pah_match(args)
+    if sub not in ("list", "show", "pos", "rooms", "banks"):
+        print("usage: auction pah {list,show,pos,rooms,banks,match} ...", file=sys.stderr)
+        return 2
+    client = make_pah(args)
+    if sub == "banks":
+        banks = client.banks()
+        if args.json:
+            print(json.dumps(banks, indent=2, ensure_ascii=False))
+            return 0
+        for bank in banks:
+            print(f"  {bank.get('short_name') or bank.get('name')}  ·  {bank.get('name')}")
+        return 0
+    if sub == "rooms":
+        rooms = client.rooms()
+        if args.json:
+            print(json.dumps(rooms, indent=2, ensure_ascii=False))
+            return 0
+        if not rooms:
+            print("No active rooms.")
+            return 0
+        print(f"{'DATE':<11} {'TIME':<9} {'LOTS':>4}  {'BANK':<26} ROOM")
+        for room in rooms:
+            print(
+                f"{room.get('auction_date') or '-':<11} {room.get('auction_time') or '':<9} "
+                f"{room.get('lots') or 0:>4}  {(room.get('bank') or '-')[:26]:<26} {room.get('room') or '-'}"
+            )
+        print(f"{len(rooms)} rooms (source: ebid.auctions.com.my)")
+        return 0
+    if sub == "list":
+        try:
+            if args.pages > 1:
+                items: list[dict] = []
+                for page in range(args.page, args.page + args.pages):
+                    batch = client.search(
+                        keyword=args.keyword,
+                        bank=args.bank,
+                        auction_date=args.auction_date,
+                        ref=args.ref,
+                        page=page,
+                        page_size=args.page_size,
+                    )
+                    items.extend(batch["items"])
+                    if page >= batch["pages"]:
+                        break
+                result = {"items": items, "total": len(items), "page": args.page}
+            else:
+                result = client.search(
+                    keyword=args.keyword,
+                    bank=args.bank,
+                    auction_date=args.auction_date,
+                    ref=args.ref,
+                    page=args.page,
+                    page_size=args.page_size,
+                )
+        except (HttpError, OSError, ValueError) as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 1
+        if args.json:
+            print(json.dumps(result, indent=2, ensure_ascii=False))
+            return 0
+        if not result["items"]:
+            print("No listings.")
+            return 0
+        print(render_table(PAH_COLUMNS, result["items"]))
+        print(f"{len(result['items'])} lots (source: ebid.auctions.com.my, total {result.get('total')})")
+        return 0
+    if sub == "show":
+        detail = client.detail(args.target)
+        if args.json:
+            print(json.dumps(detail, indent=2, ensure_ascii=False))
+        else:
+            print_pah(detail)
+        return 0
+    if args.link:
+        link = client.pos_link(args.target)
+        if args.json:
+            print(json.dumps(link, indent=2, ensure_ascii=False))
+        elif link["url"]:
+            print(f"PAH {link['ref']} POS PDF  ({pah_filename(link['ref'])})")
+            print(f"  {link['url']}")
+        else:
+            print(f"PAH lot {link['ref']} has no POS file", file=sys.stderr)
+            return 1
+        return 0
+    saved = client.download_pos(args.target, directory=args.out, force=args.force)
+    if args.json:
+        print(json.dumps(saved, indent=2, ensure_ascii=False))
+    else:
+        print(f"{'saved ' if saved['downloaded'] else 'exists'} {saved['file']}")
+        print(f"source  {saved['url']}")
+    return 0
+
+
 def cmd_arena(args: argparse.Namespace) -> int:
     sub = getattr(args, "arena_command", None)
     if sub == "match":
@@ -1749,6 +1957,7 @@ def main(argv: Iterable[str] | None = None) -> int:
             "arena": cmd_arena,
             "heritage": cmd_heritage,
             "palma": cmd_palma,
+            "pah": cmd_pah,
             "calendar": cmd_calendar,
             "lookups": cmd_lookups,
         }.get(args.command)

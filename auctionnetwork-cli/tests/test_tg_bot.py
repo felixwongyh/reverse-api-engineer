@@ -7,6 +7,7 @@ from auctionnetwork_cli.tg.watch import describe
 
 HERITAGE_POS = "https://www.heritageauctioneers.my/assets/uploads/pos/2245-1796278534.pdf"
 PALMA_POS = "https://palma.bidnow.my/files/upload/ap/294224/pos_file/20261230_173906%2032992.pdf"
+PAH_POS = "https://ebid.auctions.com.my/AuctionBackend/asset-property/pub/download-property-pos-file?uuid=8d28e4b5-966b-4c03-a17d-70bf47f20579"
 
 
 def make_item(index, price=250000.0, date="2027-01-28", **overrides):
@@ -782,6 +783,76 @@ class BotTest(unittest.TestCase):
 
     def test_palma_command_needs_target(self):
         self.message("/palma")
+        self.assertIn("用法", self.api.messages[-1]["text"])
+
+    def install_pah(self, matches, pdf=b"%PDF-1.7 pah", pos_url=PAH_POS):
+        class FakePah:
+            def __init__(self):
+                self.http = self
+
+            def find(self, address, limit=3):
+                return matches
+
+            def detail(self, ref):
+                return {
+                    "ref": ref,
+                    "address": "Unit No. 17-28, Suria Jaya, Jalan Padang Jawa, Seksyen 16, 40200 Shah Alam, Selangor",
+                    "pos_url": pos_url,
+                }
+
+            def pos_link(self, detail):
+                return {"ref": detail["ref"], "url": detail.get("pos_url"), "available": bool(detail.get("pos_url"))}
+
+            def get_bytes(self, url):
+                return pdf
+
+        self.bot.pah = FakePah()
+
+    def test_pah_button_sends_the_public_pos_pdf(self):
+        self.install_pah(
+            [
+                {
+                    "ref": "PAH42549(3)",
+                    "url": "https://ebid.auctions.com.my/#/public/property-details/86115e40-e678-42b8-b84e-457b1b7d0697",
+                    "address": "Unit No. 17-28, Suria Jaya, Jalan Padang Jawa, Seksyen 16, 40200 Shah Alam, Selangor Darul Ehsan.",
+                    "property_type": "SOFO",
+                    "reserve_price": 290000.0,
+                    "auction_date": "2027-01-05",
+                    "auction_time": "10:30 AM",
+                    "score": 1.0,
+                    "detail": {
+                        "bank": "Public Bank Berhad",
+                        "solicitor": "M/S Zairina Loh & Wong",
+                        "address": "Unit No. 17-28, Suria Jaya, Jalan Padang Jawa, Seksyen 16, 40200 Shah Alam, Selangor Darul Ehsan.",
+                        "pos_url": PAH_POS,
+                        "pos_available": True,
+                    },
+                }
+            ]
+        )
+        self.message("/pah demo-property-0")
+        text = self.api.messages[-1]["text"]
+        self.assertIn("Public Bank Berhad", text)
+        self.assertIn("Zairina Loh", text)
+        datas = callback_data(self.api.messages[-1]["markup"])
+        self.assertIn("hp:PAH42549(3)", datas)
+        self.callback("hp:PAH42549(3)")
+        self.assertEqual(self.api.documents[-1]["filename"], "pah-PAH42549-3-pos.pdf")
+        self.assertEqual(self.api.documents[-1]["content"], b"%PDF-1.7 pah")
+
+    def test_pah_pos_callback_reports_a_missing_file(self):
+        self.install_pah([], pos_url=None)
+        self.callback("hp:PAH42520")
+        self.assertEqual(self.api.documents, [])
+        self.assertTrue(any("获取 POS 失败" in (entry.get("text") or "") for entry in self.api.callbacks))
+
+    def test_pah_button_without_matches(self):
+        self.install_pah([])
+        self.message("/pah demo-property-0")
+        self.assertIn("没有匹配", self.api.messages[-1]["text"])
+
+    def test_pah_command_needs_target(self):
+        self.message("/pah")
         self.assertIn("用法", self.api.messages[-1]["text"])
 
     def test_fairs_flow(self):
