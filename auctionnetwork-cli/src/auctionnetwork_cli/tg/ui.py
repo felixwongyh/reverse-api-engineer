@@ -233,12 +233,52 @@ def detail_markup(detail: dict, token: str, back: list[dict] | None = None) -> d
         rows.append([button("🕘 历史拍卖", f"h:{token}")])
     if detail.get("documents"):
         rows.append([button("📄 文件", f"dc:{token}")])
+    rows.append([button("🏛 Ehsan 核对", f"e:{token}")])
     rows.append([url_button("🔗 打开网页", detail["url"])])
     tail = [button("🏠 菜单", "m")]
     if back:
         tail.insert(0, *back)
     rows.append(tail)
     return {"inline_keyboard": rows}
+
+
+def ehsan_view(detail: dict, matches: list[dict], back: list[dict] | None = None) -> tuple[str, dict]:
+    lines = [
+        "<b>🏛 Ehsan 公开数据</b>",
+        esc(truncate(detail.get("address") or "—", 120)),
+        "",
+    ]
+    if not matches:
+        lines.append("Ehsan 的在售清单里没有匹配到这套房产。")
+        lines.append("（只覆盖 Ehsan 当前挂出的房源，且每套按地址模糊匹配）")
+        markup = {"inline_keyboard": [_tail_rows(back)]}
+        return "\n".join(lines), markup
+
+    rows: list[list[dict]] = []
+    for entry in matches:
+        when = " ".join(part for part in (entry.get("auction_date"), entry.get("auction_time")) if part)
+        ref = esc(entry.get("ref") or "—")
+        price = entry.get("reserve_price")
+        lines.append(f"<b>{ref}</b> · RM {price:,.0f}" if price else f"<b>{ref}</b>")
+        if when:
+            lines.append(f"🗓 {esc(when)}")
+        for label, key in (("🏦", "bank"), ("👤", "borrower"), ("📍", "auction_venue")):
+            value = entry.get(key)
+            if value:
+                lines.append(f"{label} {esc(truncate(value, 70))}")
+        lines.append(f"匹配度 {entry.get('score', 0):.2f} · {esc(entry.get('address') or '')}")
+        lines.append("")
+        rows.append([url_button(f"🔗 {entry.get('ref')}", entry["url"])])
+    lines.append("POS（拍卖通告）Ehsan 不公开，需在其页面填表索取。")
+    rows.append(_tail_rows(back))
+    return "\n".join(lines), {"inline_keyboard": rows}
+
+
+def _tail_rows(back: list[dict] | None) -> list[dict]:
+    tail = [button("🏠 菜单", "m")]
+    if back:
+        tail.insert(0, *back)
+    return tail
 
 
 def history_view(detail: dict, token: str, back: list[dict] | None = None) -> tuple[str, dict]:

@@ -295,6 +295,50 @@ class BotTest(unittest.TestCase):
         self.assertEqual(self.api.documents, [])
         self.assertIn("没有可下载的文件", self.api.callbacks[-1]["text"])
 
+    def ehsan_hit(self):
+        return {
+            "ref": "RHB6141",
+            "url": "https://www.ehsanauctioneers.com/Page/projectDetails/RHB6141",
+            "address": "UNIT NO. A-20-22, RESIDENSI BUKIT TIARA, 43300 SERI KEMBANGAN",
+            "reserve_price": 300000.0,
+            "auction_date": "2027-01-05",
+            "auction_time": "15:30",
+            "bank": "RHB BANK BERHAD",
+            "borrower": "MOHD SYAFIQ BIN ABDUL",
+            "auction_venue": "PJ LAND OFFICE",
+            "score": 1.0,
+        }
+
+    def install_ehsan(self, matches):
+        class FakeEhsan:
+            def find(self, address, limit=3):
+                return matches
+
+        self.bot.ehsan = FakeEhsan()
+
+    def test_ehsan_button_cross_checks_public_data(self):
+        self.install_ehsan([self.ehsan_hit()])
+        self.message("/show demo-property-0")
+        datas = callback_data(self.api.messages[-1]["markup"])
+        self.assertTrue(any(data.startswith("e:") for data in datas))
+        token = [data for data in datas if data.startswith("e:")][0].split(":")[1]
+        self.callback(f"e:{token}")
+        text = self.api.edits[-1]["text"]
+        self.assertIn("Ehsan", text)
+        self.assertIn("RHB6141", text)
+        self.assertIn("MOHD SYAFIQ BIN ABDUL", text)
+        self.assertIn("PJ LAND OFFICE", text)
+        self.assertIn("POS", text)
+
+    def test_ehsan_command_without_match_says_so(self):
+        self.install_ehsan([])
+        self.message("/ehsan demo-property-0")
+        self.assertIn("没有匹配", self.api.messages[-1]["text"])
+
+    def test_ehsan_command_needs_target(self):
+        self.message("/ehsan")
+        self.assertIn("用法", self.api.messages[-1]["text"])
+
     def test_fairs_flow(self):
         self.message("/fairs")
         self.assertIn("Rajan", self.api.messages[-1]["text"])

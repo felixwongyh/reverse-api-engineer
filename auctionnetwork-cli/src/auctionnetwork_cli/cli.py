@@ -11,6 +11,8 @@ import sys
 from typing import Any, Iterable
 
 from .client import LISTING_TYPES, SORT_KEYS, AuctionNetworkClient, NotFound
+from .ehsan import SOURCES as EHSAN_SOURCES
+from .ehsan import EhsanClient
 from .http import HttpClient, HttpError
 
 ITEM_COLUMNS = [
@@ -21,6 +23,13 @@ ITEM_COLUMNS = [
     ("tenure", "TENURE", 9),
     ("state", "STATE", 14),
     ("address", "ADDRESS", 44),
+]
+
+EHSAN_COLUMNS = [
+    ("ref", "REF", 10),
+    ("lot", "LOT", 8),
+    ("reserve_price", "RESERVE (RM)", 13),
+    ("address", "ADDRESS", 60),
 ]
 
 FAIR_COLUMNS = [
@@ -116,6 +125,36 @@ def build_parser() -> argparse.ArgumentParser:
     fair.add_argument("--timeout", type=float, default=30.0)
     fair.add_argument("--cookie", default=os.environ.get("AUCTIONNETWORK_COOKIE"))
 
+    ehsan = sub.add_parser(
+        "ehsan", help="cross-check Ehsan Auctioneers (public bank/borrower/venue data)"
+    )
+    ehsan_sub = ehsan.add_subparsers(dest="ehsan_command")
+
+    ehsan_list = ehsan_sub.add_parser("list", help="browse Ehsan property listings")
+    ehsan_list.add_argument("--source", choices=sorted(EHSAN_SOURCES), default="all")
+    ehsan_list.add_argument("--page", type=int, default=1)
+    ehsan_list.add_argument("--json", action="store_true")
+    ehsan_list.add_argument("--delay", type=float, default=0.5)
+    ehsan_list.add_argument("--timeout", type=float, default=40.0)
+
+    ehsan_show = ehsan_sub.add_parser("show", help="Ehsan property detail by ref or URL")
+    ehsan_show.add_argument("target", help="ref like MBBT3075 or a projectDetails URL")
+    ehsan_show.add_argument("--json", action="store_true")
+    ehsan_show.add_argument("--delay", type=float, default=0.5)
+    ehsan_show.add_argument("--timeout", type=float, default=40.0)
+
+    ehsan_match = ehsan_sub.add_parser(
+        "match", help="find the Ehsan listing that matches an AuctionNetwork property"
+    )
+    ehsan_match.add_argument("target", help="property URL, slug or numeric property id")
+    ehsan_match.add_argument("--limit", type=int, default=3)
+    ehsan_match.add_argument("--refresh", action="store_true", help="rebuild the cached Ehsan index")
+    ehsan_match.add_argument("--pages", type=int, help="scan at most N listing pages (skip the cache)")
+    ehsan_match.add_argument("--json", action="store_true")
+    ehsan_match.add_argument("--delay", type=float, default=0.5)
+    ehsan_match.add_argument("--timeout", type=float, default=40.0)
+    ehsan_match.add_argument("--cookie", default=os.environ.get("AUCTIONNETWORK_COOKIE"))
+
     fair_for = sub.add_parser(
         "fair-for", help="find the auction fair (auctioneer, bank, venue) listing a property"
     )
@@ -170,7 +209,7 @@ def render_table(columns: list[tuple], rows: list[dict], width: int | None = Non
         line = []
         for key, _, _ in columns:
             value = row.get(key)
-            if key in ("reserved_price", "sold_price"):
+            if key in ("reserved_price", "sold_price", "reserve_price"):
                 line.append(money(value))
             elif value is None:
                 line.append("-")
@@ -353,6 +392,100 @@ def cmd_fair(args: argparse.Namespace) -> int:
         return 0
     print_fair(fair)
     return 0
+
+
+def make_ehsan(args: argparse.Namespace) -> EhsanClient:
+    return EhsanClient(http=HttpClient(delay=args.delay, timeout=args.timeout))
+
+
+def print_ehsan(detail: dict) -> None:
+    when = " ".join(part for part in (detail.get("auction_date"), detail.get("auction_time")) if part)
+    state_tenure = " / ".join(
+        part for part in (detail.get("state"), detail.get("tenure")) if part
+    )
+    lines = [
+        f"{detail.get('ref')}  ·  {detail.get('property_type') or '-'}",
+        "",
+        f"  Address      {detail.get('address') or '-'}",
+        f"  Reserve      {'RM ' + money(detail.get('reserve_price')) if detail.get('reserve_price') else '-'}",
+        f"  Auction      {when or '-'}",
+        f"  Venue        {detail.get('auction_venue') or '-'}",
+        f"  Bank         {detail.get('bank') or '-'}",
+        f"  Borrower     {detail.get('borrower') or '-'}",
+        f"  Auctioneer   {detail.get('auctioneer') or '-'}",
+        f"  Deposit      {detail.get('deposit') or '-'}",
+        f"  State        {state_tenure or '-'}",
+        f"  Size         {format(detail['size'], ',.0f') if detail.get('size') else '-'}",
+        "  POS          on request (Ehsan emails it after you submit the form)",
+        f"  Link         {detail.get('url')}",
+    ]
+    print("\n".join(lines))
+
+
+def cmd_ehsan_match(args: argparse.Namespace) -> int:
+    property_detail = make_client(args).detail(args.target)
+    matches = make_ehsan(args).find(
+        property_detail.get("address"),
+        limit=args.limit,
+        refresh=args.refresh,
+        max_pages=args.pages,
+    )
+    if args.json:
+        payload = {"property": property_detail, "matches": matches}
+        print(json.dumps(payload, indent=2, ensure_ascii=False))
+        return 0 if matches else 1
+    print(property_detail.get("address") or "-")
+    print(
+        f"  reserve RM {money(property_detail.get('reserved_price'))}"
+        f"  ·  auction {property_detail.get('auction_date') or '-'}"
+        f" {property_detail.get('auction_time') or ''}".rstrip()
+    )
+    if not matches:
+        print(
+            "no Ehsan listing matched this address (index covers Ehsan's current listings only)",
+            file=sys.stderr,
+        )
+        return 1
+    print("\nEhsan candidates")
+    for entry in matches:
+        when = " ".join(part for part in (entry.get("auction_date"), entry.get("auction_time")) if part)
+        print(f"  [{entry['score']:.2f}] {entry['ref']}  {entry.get('lot') or ''}")
+        print(f"         {entry.get('address')}")
+        print(f"         reserve RM {money(entry.get('reserve_price'))} · {when or '-'}")
+        print(f"         {entry.get('url')}")
+    print("\nNote: Ehsan shows bank/borrower/venue on the listing page; POS is sent on request.")
+    return 0
+
+
+def cmd_ehsan(args: argparse.Namespace) -> int:
+    sub = getattr(args, "ehsan_command", None)
+    if sub == "match":
+        return cmd_ehsan_match(args)
+    client = make_ehsan(args)
+    if sub == "list":
+        result = client.listing(page=args.page, source=args.source)
+        if args.json:
+            print(json.dumps(result, indent=2, ensure_ascii=False))
+            return 0
+        items = result["items"]
+        if not items:
+            print("No listings.")
+            return 0
+        print(render_table(EHSAN_COLUMNS, items))
+        print(
+            f"{len(items)} of {result.get('total') or '?'} on page {args.page}"
+            f" of {result.get('last_page') or '?'} (source: {args.source})"
+        )
+        return 0
+    if sub == "show":
+        detail = client.property(args.target)
+        if args.json:
+            print(json.dumps(detail, indent=2, ensure_ascii=False))
+        else:
+            print_ehsan(detail)
+        return 0
+    print("usage: auction ehsan {list,show,match} ...", file=sys.stderr)
+    return 2
 
 
 def cmd_fair_for(args: argparse.Namespace) -> int:
@@ -541,6 +674,7 @@ def main(argv: Iterable[str] | None = None) -> int:
             "fairs": cmd_fairs,
             "fair": cmd_fair,
             "fair-for": cmd_fair_for,
+            "ehsan": cmd_ehsan,
             "calendar": cmd_calendar,
             "lookups": cmd_lookups,
         }.get(args.command)

@@ -19,6 +19,7 @@ from ..client import (
     flyer_filename,
     photo_filename,
 )
+from ..ehsan import EhsanClient
 from ..http import HttpClient, HttpError
 from . import ui
 from .api import DEFAULT_BASE, TelegramApi, TelegramError
@@ -45,6 +46,7 @@ class AuctionNetworkBot:
         self.store = SearchStore()
         self.watches = WatchStore(state_path or default_state_path())
         self.watch_delay = watch_delay
+        self.ehsan = EhsanClient(cache_dir=getattr(client, "_cache_dir", None))
         self._filters: dict[Any, dict] = {}
         self._details: dict[str, tuple[dict, float]] = {}
         self._links: dict[str, tuple[str, str]] = {}
@@ -344,6 +346,16 @@ class AuctionNetworkBot:
                     self.api.send_message(chat_id, "用法：<code>/show 227984</code> 或 <code>/show &lt;详情页链接&gt;</code>")
                 else:
                     self.show_target(chat_id, rest)
+            elif command == "/ehsan":
+                if not rest:
+                    self.api.send_message(
+                        chat_id,
+                        "用法：<code>/ehsan 227984</code> — 用 Ehsan 拍卖行的公开页面核对银行、借款人、场地",
+                    )
+                else:
+                    slug = self._slug_for(chat_id, rest)
+                    if slug:
+                        self.show_ehsan(chat_id, slug)
             elif command == "/history":
                 if not rest:
                     self.api.send_message(
@@ -370,6 +382,21 @@ class AuctionNetworkBot:
         except (HttpError, NotFound) as exc:
             self._notify(chat_id, None, f"找不到房产: {exc}")
             return None
+
+    def show_ehsan(self, chat_id: Any, slug: str, message_id: int | None = None) -> None:
+        try:
+            detail = self.detail_for(slug)
+        except (HttpError, NotFound) as exc:
+            self.render(chat_id, message_id, f"⚠️ 获取详情失败: {ui.esc(exc)}", None)
+            return
+        try:
+            matches = self.ehsan.find(detail.get("address"), limit=3)
+        except (HttpError, OSError, ValueError) as exc:
+            self.render(chat_id, message_id, f"⚠️ Ehsan 查询失败: {ui.esc(exc)}", None)
+            return
+        back = [ui.button("« 返回详情", f"u:{self.token('property', detail.get('slug') or slug)}")]
+        body, markup = ui.ehsan_view(detail, matches, back)
+        self.render(chat_id, message_id, body, markup)
 
     def show_target(self, chat_id: Any, target: str) -> None:
         slug = self._slug_for(chat_id, target)
@@ -419,7 +446,7 @@ class AuctionNetworkBot:
             self.open_list(chat_id, parts[1], int(parts[2]), message_id)
         elif head == "d" and len(parts) == 4:
             self.open_search_item(chat_id, parts[1], int(parts[2]), int(parts[3]), message_id)
-        elif head in ("u", "h", "ph", "dc") and len(parts) == 2:
+        elif head in ("u", "h", "ph", "dc", "e") and len(parts) == 2:
             self.open_token(chat_id, head, parts[1], message_id, cq_id)
         elif head == "fa":
             self.handle_fairs(chat_id, parts, message_id)
@@ -475,6 +502,8 @@ class AuctionNetworkBot:
             self.send_photos(chat_id, slug, callback_id)
         elif head == "dc":
             self.send_documents(chat_id, slug, callback_id)
+        elif head == "e":
+            self.show_ehsan(chat_id, slug, message_id)
         else:
             self.show_detail(chat_id, slug, message_id)
 

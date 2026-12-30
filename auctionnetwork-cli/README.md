@@ -173,6 +173,53 @@ auction fair-for 227984 --refresh --json    # 强制重建索引
 
 **覆盖有限**：拍卖会页面每场只列十来套房产（近期 36 场约 390 套），很多房产（尤其是没排拍卖会的银行个案）根本不在任何拍卖会页面里，这时 `fair-for` 会返回 `not listed in any indexed fair`。它补的是「这场拍卖会谁主拍、哪家银行、在哪里」，不是详情页会员区的那些字段。
 
+### 交叉核对 Ehsan 拍卖行（公开页面）
+
+Ehsan 自己的网站把「银行 / 借款人 / 储备价 / 拍卖日期时间 / 场地」直接写在公开页面上，正好补 AuctionNetwork 详情页会员墙里的几项：
+
+```bash
+auction ehsan list                       # 全部在售（285 套，15 套/页）
+auction ehsan list --source maybank      # 按银行：maybank/rhb/hlbb/affin/ambank/cimb/bank/dual
+auction ehsan show MBBT3075              # 单套：银行、借款人、押金、场地、储备价
+auction ehsan match 227984               # 拿 AuctionNetwork 的地址去 Ehsan 反查
+```
+
+`auction ehsan show MBBT3075`：
+
+```
+MBBT3075  ·  Terrace House
+
+  Address      No 12, Lorong IPJ 36, Perumahan Inderapura Jaya, Kuantan 25150, Pahang
+  Reserve      RM 220,000
+  Auction      2027-01-27 09:00
+  Venue        KUANTAN LAND OFFICE
+  Bank         MALAYAN BANKING BERHAD / MAYBANK ISLAMIC BERHAD
+  Borrower     MOHD SYAFIQ BIN ABDUL
+  Auctioneer   Ehsan Auctioneers Sdn Bhd
+  Deposit      10%
+  State        Pahang / Leasehold
+  Size         1,195
+  POS          on request (Ehsan emails it after you submit the form)
+  Link         https://www.ehsanauctioneers.com/Page/projectDetails/MBBT3075
+```
+
+`auction ehsan match` 先取 AuctionNetwork 的地址，再对 Ehsan 现有清单做模糊匹配（地址分词 + 邮编加权），按匹配度排序：
+
+```
+Residensi Bukit Tiara, Jalan Karunmas 10, 43300 Seri Kembangan, Selangor
+  reserve RM 300,000  ·  auction 2027-01-05 15:30
+
+Ehsan candidates
+  [1.00] RHB6141  Lot 18
+         UNIT NO. A-20-22, BLOCK A, RESIDENSI BUKIT TIARA, JALAN KARUNMAS 10, 43300 SERI KEMBANGAN
+         reserve RM 300,000 · -
+         https://www.ehsanauctioneers.com/Page/projectDetails/RHB6141
+```
+
+首次 `match` 会翻 19 页建索引（约 10 秒），索引缓存在 `~/.cache/auctionnetwork-cli/ehsan-index.json`（一天）；想只扫几页用 `--pages 3`。
+
+两点边界：Ehsan 的 POS/拍卖通告不公开下载（页面写「available upon request」，要填表让他们邮件发），本工具只给链接不代提交；只抓 `<Page/...>` 下的公开列表和详情，不碰 robots.txt 禁止的 `/ads/`、`/upload/` 目录。
+
 ### 5. Telegram 机器人
 
 > 从零上手（建 bot、拿 chat id、手机操作、systemd 常驻、排错）见 **[TUTORIAL.zh.md](TUTORIAL.zh.md)**，常用筛选/关注组合见 **[PRESETS.zh.md](PRESETS.zh.md)**。
@@ -263,6 +310,8 @@ auction lookups --refresh   # 重新从站点抓州属/类别
 | 拍卖会列表 | `https://www.auctionnetwork.com.my/auction-fairs?month=YYYY-MM&day=YYYY-MM-DD` | `<table class="fairs-table">` + 日历 `cal-cell` |
 | 拍卖会详情 | `https://www.auctionnetwork.com.my/auction-fairs/<slug>` | `<h1>`、`<dl class="fair-meta">`、`property-card`、`flyer-link` |
 | 照片 / 传单 | `/storage/properties/...`、`/storage/auction-fairs/...` | 静态文件，匿名可下 |
+| Ehsan 在售清单 | `https://www.ehsanauctioneers.com/Page/allProperty/N` | `thumbnail-property` 卡片，15 套/页，`N` 是 offset 不是页码 |
+| Ehsan 单套详情 | `https://www.ehsanauctioneers.com/Page/projectDetails/<ref>` | `<h1 class="title">`、`<div class="ratings">`、`<h4 class="title">字段</h4>` + `<div>: 值</div>` |
 
 筛选参数（`/explore`）：`q`、`state`、`category`、`min_price`、`max_price`、`listing_type`、`auction_fair`、`sort`（`latest_auction` / `latest_listing` / `lowest_price` / `highest_price`）、`page`。
 
@@ -285,7 +334,7 @@ PYTHONPATH=src python3 -m unittest discover -s tests -v
 src/auctionnetwork_cli/http.py    请求层（UA、gzip、重试、限速、二进制下载）
 src/auctionnetwork_cli/parse.py   HTML → 文本 / 金额 / 日期 / 面积 的小工具
 src/auctionnetwork_cli/client.py  列表、详情、拍卖会、日历的抓取与字段规范化
-src/auctionnetwork_cli/cli.py     命令行与输出格式（search/show/history/photos/docs/fairs/fair/fair-for/calendar/lookups）
+src/auctionnetwork_cli/cli.py     命令行与输出格式（search/show/history/photos/docs/fairs/fair/fair-for/calendar/lookups/ehsan）
 src/auctionnetwork_cli/tg/api.py  Telegram Bot API（getUpdates / sendMessage / sendPhoto / sendDocument）
 src/auctionnetwork_cli/tg/ui.py   消息文本与 inline keyboard
 src/auctionnetwork_cli/tg/store.py 搜索会话缓存（分页不重复抓）
