@@ -26,6 +26,7 @@ from ..arena import ArenaClient, document_filename as arena_filename
 from ..heritage import HeritageClient
 from ..pah import PahClient, document_filename as pah_filename
 from ..palma import PalmaClient
+from ..ncm import NcmClient, SiteBlocked
 from ..praise import PraiseClient
 from ..leong import LeongClient
 from ..vision import VisionClient, document_filename as vision_document_filename
@@ -63,6 +64,7 @@ class AuctionNetworkBot:
         self.palma = PalmaClient(cache_dir=getattr(client, "_cache_dir", None))
         self.pah = PahClient()
         self.praise = PraiseClient()
+        self.ncm = NcmClient()
         self._filters: dict[Any, dict] = {}
         self._details: dict[str, tuple[dict, float]] = {}
         self._links: dict[str, tuple[str, str]] = {}
@@ -432,6 +434,16 @@ class AuctionNetworkBot:
                     slug = self._slug_for(chat_id, rest)
                     if slug:
                         self.show_pah(chat_id, slug)
+            elif command == "/ncm":
+                if not rest:
+                    self.api.send_message(
+                        chat_id,
+                        "用法：<code>/ncm 227984</code> — 用 Ng Chan Mau 自家清单核对这套房（他们的储备价、有没有降过价、有没有 POS）",
+                    )
+                else:
+                    slug = self._slug_for(chat_id, rest)
+                    if slug:
+                        self.show_ncm(chat_id, slug)
             elif command == "/praise":
                 if not rest:
                     self.api.send_message(
@@ -588,6 +600,24 @@ class AuctionNetworkBot:
             self.api.send_document(chat_id, f"palma-{ref}-pos.pdf", data, caption=caption)
         except TelegramError as exc:
             self._notify(chat_id, callback_id, f"发送文件失败: {exc}")
+
+    def show_ncm(self, chat_id: Any, slug: str, message_id: int | None = None) -> None:
+        try:
+            detail = self.detail_for(slug)
+        except (HttpError, NotFound) as exc:
+            self.render(chat_id, message_id, f"⚠️ 获取详情失败: {ui.esc(exc)}", None)
+            return
+        try:
+            matches = self.ncm.find(detail.get("address"), limit=3)
+        except SiteBlocked as exc:
+            self.render(chat_id, message_id, f"🚧 {ui.esc(exc)}", None)
+            return
+        except (HttpError, OSError, ValueError) as exc:
+            self.render(chat_id, message_id, f"⚠️ Ng Chan Mau 查询失败: {ui.esc(exc)}", None)
+            return
+        back = [ui.button("« 返回详情", f"u:{self.token('property', detail.get('slug') or slug)}")]
+        body, markup = ui.ncm_view(detail, matches, back)
+        self.render(chat_id, message_id, body, markup)
 
     def show_praise(self, chat_id: Any, slug: str, message_id: int | None = None) -> None:
         try:
@@ -746,7 +776,7 @@ class AuctionNetworkBot:
             self.open_list(chat_id, parts[1], int(parts[2]), message_id)
         elif head == "d" and len(parts) == 4:
             self.open_search_item(chat_id, parts[1], int(parts[2]), int(parts[3]), message_id)
-        elif head in ("u", "h", "ph", "dc", "e", "r", "v", "l", "a", "g", "t", "k", "p") and len(parts) == 2:
+        elif head in ("u", "h", "ph", "dc", "e", "r", "v", "l", "a", "g", "t", "k", "p", "c") and len(parts) == 2:
             self.open_token(chat_id, head, parts[1], message_id, cq_id)
         elif head == "fa":
             self.handle_fairs(chat_id, parts, message_id)
@@ -830,6 +860,8 @@ class AuctionNetworkBot:
             self.show_pah(chat_id, slug, message_id)
         elif head == "p":
             self.show_praise(chat_id, slug, message_id)
+        elif head == "c":
+            self.show_ncm(chat_id, slug, message_id)
         else:
             self.show_detail(chat_id, slug, message_id)
 

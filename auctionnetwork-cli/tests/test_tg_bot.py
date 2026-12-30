@@ -865,6 +865,64 @@ class BotTest(unittest.TestCase):
         self.message("/pah")
         self.assertIn("用法", self.api.messages[-1]["text"])
 
+    def install_ncm(self, matches=None, error=None):
+        from auctionnetwork_cli.ncm import SiteBlocked
+
+        class FakeNcm:
+            def find(self, address, limit=3):
+                if error:
+                    raise SiteBlocked(error)
+                return matches or []
+
+        self.bot.ncm = FakeNcm()
+
+    def ncm_match(self):
+        return {
+            "ref": "NCM-134267",
+            "url": "https://www.ngchanmau.com/property/134267/Pangsapuri-Laguna-Biru",
+            "title": "Apartment · 有 POS",
+            "address": "Pangsapuri Laguna Biru, Jalan Tasik Biru 17, Kundang, 48050 Rawang, Selangor",
+            "reserve_price": 135000.0,
+            "auction_date": "2027-01-05",
+            "auction_time": "09:00",
+            "score": 0.97,
+            "detail": {
+                "property_type": "Apartment",
+                "tenure": "Freehold",
+                "psf_price": "RM158 psf",
+                "area": "850 sq.ft",
+                "area_kind": "Built Up",
+                "previous_price": 190000.0,
+                "has_document": True,
+            },
+        }
+
+    def test_ncm_view_shows_reserve_and_flags_the_document(self):
+        self.install_ncm([self.ncm_match()])
+        self.message("/ncm demo-property-0")
+        text = self.api.messages[-1]["text"]
+        self.assertIn("NCM-134267", text)
+        self.assertIn("RM 135,000", text)
+        self.assertIn("有 POS", text)
+        self.assertIn("匹配度 0.97", text)
+        urls = url_data(self.api.messages[-1]["markup"])
+        self.assertIn("https://www.ngchanmau.com/property/134267/Pangsapuri-Laguna-Biru", urls)
+
+    def test_ncm_button_is_on_the_detail_page(self):
+        markup = ui.detail_markup(self.bot.detail_for("demo-property-0"), "tok")
+        self.assertIn("c:tok", callback_data(markup))
+
+    def test_ncm_blocked_network_is_reported(self):
+        self.install_ncm(error="Cloudflare WAF 拒绝了这个网络的请求（HTTP 403）")
+        self.message("/ncm demo-property-0")
+        text = self.api.messages[-1]["text"]
+        self.assertIn("🚧", text)
+        self.assertIn("Cloudflare", text)
+
+    def test_ncm_command_needs_target(self):
+        self.message("/ncm")
+        self.assertIn("用法", self.api.messages[-1]["text"])
+
     def install_praise(self, matches):
         class FakePraise:
             def match(self, date, clock=None, limit=3):

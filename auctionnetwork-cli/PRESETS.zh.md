@@ -326,6 +326,24 @@ bot：详情页 `🔔 Praise 核对`，命中行点「链接」直接开他们�
 
 ---
 
+## 配方 Q：核对 Ng Chan Mau 的储备价和降价（全马，尤其 Shah Alam / Puchong / KL）
+
+Ng Chan Mau（`ngchanmau.com`）的 `robots.txt` 对普通客户端是 `Allow: /`，整站另有 Cloudflare WAF —— 机房网络会被 403 挡掉，家用/公司网络正常。能读的是他们的 `/property` 列表卡片，每张卡片带**他家自己的储备价**、**降价前的原价**（划线那个）、面积、地契和 `Auc Doc`（有没有 POS）。
+
+```bash
+auction ncm list                        # 第 1 页 12 条
+auction ncm list --keyword Puchong      # 他们服务端的关键词过滤
+auction ncm list --page 5 --max-price 300000
+auction ncm find 227984                 # 拿 AN 的地址当关键词，按整段地址打分
+auction ncm list --html saved.html      # 被 WAF 挡住时：解析浏览器里存下来的页面
+```
+
+bot：详情页 `🏦 NCM 核对`，命中行点「网页」开他们的详情页（POS 在他们页面上，本工具不代下）。
+
+用法要点：AN 的储备价是「这场拍卖的底价」，NCM 卡片上的原价是「他们自己上一轮挂的价」，两个并排就知道这套被砍了几轮。卡片上出现 `Auc Doc` 只说明有 POS，文件本身要点进他们的详情页看。
+
+---
+
 ## 组合技巧
 
 - **先宽后窄**：先 `/search Selangor` 看总数（目前 956 条），再加 `--max-price` 收窄。

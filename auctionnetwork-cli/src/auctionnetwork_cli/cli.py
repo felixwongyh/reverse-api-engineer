@@ -8,6 +8,7 @@ import json
 import os
 import shutil
 import sys
+from pathlib import Path
 from typing import Any, Iterable
 
 from .client import LISTING_TYPES, SORT_KEYS, AuctionNetworkClient, NotFound
@@ -17,6 +18,7 @@ from .arena import ArenaClient
 from .heritage import HeritageClient
 from .pah import PahClient, document_filename as pah_filename
 from .palma import PalmaClient
+from .ncm import NcmClient, SiteBlocked
 from .praise import PraiseClient
 from .leong import LeongClient
 from .leong import property_id as leong_id
@@ -80,6 +82,16 @@ PAH_COLUMNS = [
     ("bank", "BANK", 22),
     ("property_type", "TYPE", 16),
     ("address", "ADDRESS", 44),
+]
+
+NCM_COLUMNS = [
+    ("id", "ID", 7),
+    ("when", "AUCTION", 17),
+    ("reserve_price", "RESERVE", 12),
+    ("previous_price", "WAS", 12),
+    ("title", "TYPE", 34),
+    ("area_text", "AREA", 14),
+    ("address", "ADDRESS", 60),
 ]
 
 PRAISE_COLUMNS = [
@@ -540,6 +552,33 @@ def build_parser() -> argparse.ArgumentParser:
     pah_match.add_argument("--timeout", type=float, default=40.0)
     pah_match.add_argument("--cookie", default=os.environ.get("AUCTIONNETWORK_COOKIE"))
 
+    ncm = sub.add_parser(
+        "ncm", help="cross-check Ng Chan Mau & Co (their own listing: reserve, price cut, POS flag)"
+    )
+    ncm_sub = ncm.add_subparsers(dest="ncm_command")
+
+    ncm_list = ncm_sub.add_parser("list", help="their /property listing (12 cards per page)")
+    ncm_list.add_argument("--keyword", help="their server-side keyword filter")
+    ncm_list.add_argument("--page", type=int, default=1)
+    ncm_list.add_argument("--state", help="state name as their dropdown spells it")
+    ncm_list.add_argument("--prop-type", type=int, help="their numeric property-type code")
+    ncm_list.add_argument("--max-price", type=float, help="drop cards above this reserve")
+    ncm_list.add_argument("--html", help="parse a page saved from a browser instead of fetching")
+    ncm_list.add_argument("--json", action="store_true")
+    ncm_list.add_argument("--delay", type=float, default=1.0)
+    ncm_list.add_argument("--timeout", type=float, default=40.0)
+
+    ncm_find = ncm_sub.add_parser("find", help="their listing checked against one AuctionNetwork lot")
+    ncm_find.add_argument("target", help="property URL, slug or numeric property id")
+    ncm_find.add_argument("--limit", type=int, default=3)
+    ncm_find.add_argument("--pages", type=int, default=2, help="keyword-result pages to read per probe")
+    ncm_find.add_argument("--state", help="state name as their dropdown spells it")
+    ncm_find.add_argument("--html", help="rank the cards in a saved page instead of fetching")
+    ncm_find.add_argument("--json", action="store_true")
+    ncm_find.add_argument("--delay", type=float, default=1.0)
+    ncm_find.add_argument("--timeout", type=float, default=40.0)
+    ncm_find.add_argument("--cookie", default=os.environ.get("AUCTIONNETWORK_COOKIE"))
+
     praise = sub.add_parser(
         "praise", help="cross-check Praise Million (their own event list: ref, date/time, lot count)"
     )
@@ -634,7 +673,7 @@ def render_table(columns: list[tuple], rows: list[dict], width: int | None = Non
         line = []
         for key, _, _ in columns:
             value = row.get(key)
-            if key in ("reserved_price", "sold_price", "reserve_price"):
+            if key in ("reserved_price", "sold_price", "reserve_price", "previous_price"):
                 line.append(money(value))
             elif value is None:
                 line.append("-")
@@ -1516,6 +1555,86 @@ def cmd_pah(args: argparse.Namespace) -> int:
     return 0
 
 
+def make_ncm(args: argparse.Namespace) -> NcmClient:
+    return NcmClient(http=HttpClient(delay=args.delay, timeout=args.timeout))
+
+
+def _ncm_rows(items: list[dict]) -> list[dict]:
+    rows = []
+    for item in items:
+        when = " ".join(part for part in (item.get("auction_date"), item.get("auction_time")) if part)
+        area = f"{item['area']:,.0f} {item['area_unit']}" if item.get("area") else None
+        rows.append({**item, "when": when or (item.get("auction_label") or "-"), "area_text": area})
+    return rows
+
+
+def cmd_ncm_find(args: argparse.Namespace) -> int:
+    property_detail = make_client(args).detail(args.target)
+    saved = Path(args.html).read_text(encoding="utf-8") if args.html else None
+    matches = make_ncm(args).find(
+        property_detail.get("address"),
+        limit=args.limit,
+        pages=args.pages,
+        state=args.state,
+        html=saved,
+    )
+    if args.json:
+        print(json.dumps({"property": property_detail, "matches": matches}, indent=2, ensure_ascii=False))
+        return 0 if matches else 1
+    when = " ".join(part for part in (property_detail.get("auction_date"), property_detail.get("auction_time")) if part)
+    print(property_detail.get("address") or "-")
+    print(f"AN 场次 {when or '-'} · 储备价 {'RM ' + money(property_detail.get('reserved_price')) if property_detail.get('reserved_price') else '-'}")
+    if not matches:
+        print("Ng Chan Mau 的清单里没匹配到这套房产", file=sys.stderr)
+        return 1
+    print("\nNg Chan Mau 自家清单")
+    for entry in matches:
+        extra = entry.get("detail") or {}
+        reserve = entry.get("reserve_price")
+        was = extra.get("previous_price")
+        price = f"RM {reserve:,.0f}" if reserve else "-"
+        if was and reserve and was > reserve:
+            price += f" (原 RM {was:,.0f}，降 {100 - reserve / was * 100:.0f}%)"
+        print(f"  [{entry['score']:.2f}] {entry['ref']} · {price}")
+        print(f"         {entry.get('title') or '-'}")
+        if extra.get("area"):
+            print(f"         面积 {extra.get('area')} ({extra.get('area_kind')}) · {extra.get('psf_price') or '-'} · {extra.get('tenure') or '-'}")
+        print(f"         拍卖 {entry.get('auction_label') or '-'}" + (" · 有 POS（Auc Doc）" if extra.get("has_document") else ""))
+        print(f"         {entry.get('url')}")
+    print("\n卡片级数据（储备价 / 降价 / POS 标记 / 面积），详情与 POS 原件在他们自己的详情页上。")
+    return 0
+
+
+def cmd_ncm(args: argparse.Namespace) -> int:
+    sub = getattr(args, "ncm_command", None)
+    if sub == "find":
+        return cmd_ncm_find(args)
+    if sub != "list":
+        print("usage: auction ncm {list,find} ...", file=sys.stderr)
+        return 2
+    saved = Path(args.html).read_text(encoding="utf-8") if args.html else None
+    data = make_ncm(args).listing(
+        page=args.page,
+        keyword=args.keyword,
+        state=args.state,
+        prop_type=args.prop_type,
+        html=saved,
+    )
+    rows = _ncm_rows(data["items"])
+    if args.max_price:
+        rows = [row for row in rows if (row.get("reserve_price") or 0) <= args.max_price]
+    if args.json:
+        print(json.dumps({"page": data.get("page"), "total_pages": data.get("total_pages"), "items": rows}, indent=2, ensure_ascii=False))
+        return 0
+    if not rows:
+        print("No cards.")
+        return 0
+    print(render_table(NCM_COLUMNS, rows))
+    pages = data.get("total_pages")
+    print(f"{len(rows)} lots · page {data.get('page') or 1}{f' of {pages}' if pages else ''} (source: ngchanmau.com/property)")
+    return 0
+
+
 def make_praise(args: argparse.Namespace) -> PraiseClient:
     return PraiseClient(http=HttpClient(delay=args.delay, timeout=args.timeout))
 
@@ -2085,6 +2204,7 @@ def main(argv: Iterable[str] | None = None) -> int:
             "heritage": cmd_heritage,
             "palma": cmd_palma,
             "pah": cmd_pah,
+            "ncm": cmd_ncm,
             "praise": cmd_praise,
             "calendar": cmd_calendar,
             "lookups": cmd_lookups,
@@ -2093,6 +2213,9 @@ def main(argv: Iterable[str] | None = None) -> int:
             return handler(args)
     except (HttpError, NotFound) as exc:
         print(f"error: {exc}", file=sys.stderr)
+        return 1
+    except SiteBlocked as exc:
+        print(f"blocked: {exc}", file=sys.stderr)
         return 1
     except ValueError as exc:
         print(f"error: {exc}", file=sys.stderr)

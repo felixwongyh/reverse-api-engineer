@@ -1,0 +1,2062 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><title>Auction in Malaysia</title></head>
+<body>
+<!-- Excerpt of https://www.ngchanmau.com/property as captured 2026-07-16 (12 cards + pagination).
+     Only the surrounding page chrome is dropped; the cards are byte-identical. -->
+<main>
+<article
+            data-card-url="https://www.ngchanmau.com/property/133245/Taman-Ibu-Kota-Gombak-Kuala-Lumpur"
+            class="w-full select-none cursor-pointer overflow-hidden rounded-[16px] border shadow-[0_1px_6px_rgba(0,0,0,0.08)] h-full transition hover:shadow-[0_4px_14px_rgba(0,0,0,0.12)] border-[#d8d8d8] bg-white">
+        <div class="grid h-full w-full grid-cols-1 items-stretch xl:grid-cols-[240px_minmax(0,1fr)]">
+            <div class="relative h-[270px] overflow-hidden xl:h-auto xl:self-stretch">
+                                                        <div x-data="{
+                        active: 0,
+                        ready: false,
+                        images: [&quot;https:\/\/cdn.ngchanmau.com\/lt-auction\/property-img\/133245\/17821846888702.jpg&quot;,&quot;https:\/\/cdn.ngchanmau.com\/lt-auction\/property-img\/133245\/17793445876101.jpg&quot;,&quot;https:\/\/cdn.ngchanmau.com\/lt-auction\/property-img\/133245\/17793445905186.jpg&quot;],
+                        timer: null,
+
+                        start() {
+                            if (this.timer || this.images.length <= 1) return;
+
+                            const next = () => {
+
+                                // Last slide -> return to first then stop
+                                if (this.active >= this.images.length - 1) {
+                                    this.timer = setTimeout(() => {
+                                        this.active = 0;
+                                        this.timer = null;
+                                    }, 3500);
+
+                                    return;
+                                }
+
+                                this.timer = setTimeout(() => {
+                                    this.active++;
+                                    next();
+                                }, 3500);
+                            };
+
+                            next();
+                        },
+
+                        stop() {
+                            clearTimeout(this.timer);
+                            this.timer = null;
+                        },
+
+                        init() {
+                            this.ready = true;
+
+                            const observer = new IntersectionObserver((entries) => {
+                                entries.forEach((entry) => {
+                                    if (entry.isIntersecting) {
+                                        this.start();
+                                    } else {
+                                        this.stop();
+                                    }
+                                });
+                            }, {
+                                threshold: 0.35
+                            });
+
+                            observer.observe(this.$el);
+                        }
+                    }"
+                         class="absolute inset-0 overflow-hidden">
+                                                    <img src="https://cdn.ngchanmau.com/lt-auction/property-img/133245/thumb-17821846888702.jpg" alt="1 Storey Terrace House, Corner Lot, Renovated"
+                                 class="absolute inset-0 block h-full w-full object-cover"
+                                 x-show="!ready">
+                                                <div class="flex h-full transition-transform duration-500 ease-in-out" x-show="ready" :style="`transform: translateX(-${active * 100}%)`">
+                            <template x-for="(img, i) in images" :key="i">
+                                <img :src="img" :alt="'Property image ' + (i+1)"
+                                     class="block h-full w-full min-w-full flex-shrink-0 object-cover">
+                            </template>
+                        </div>
+                        <template x-if="images.length > 1">
+                            <div>
+                                <button type="button" data-card-ignore @click.stop.prevent="active = (active - 1 + images.length) % images.length"
+                                        class="absolute left-2 top-1/2 z-20 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full bg-black/40 text-white transition hover:bg-black/70">
+                                    <i class="fa-solid fa-chevron-left text-[11px]"></i>
+                                </button>
+                                <button type="button" data-card-ignore @click.stop.prevent="active = (active + 1) % images.length"
+                                        class="absolute right-2 top-1/2 z-20 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full bg-black/40 text-white transition hover:bg-black/70">
+                                    <i class="fa-solid fa-chevron-right text-[11px]"></i>
+                                </button>
+                            </div>
+                        </template>
+                        <template x-if="images.length > 1">
+                            <div class="absolute bottom-2 left-1/2 z-20 flex -translate-x-1/2 gap-1.5">
+                                <template x-for="(img, i) in images" :key="i">
+                                    <button type="button" data-card-ignore @click.stop.prevent="active = i"
+                                            class="h-1.5 rounded-full transition-all duration-300"
+                                            :class="active === i ? 'w-4 bg-white' : 'w-1.5 bg-white/50'">
+                                    </button>
+                                </template>
+                            </div>
+                        </template>
+                    </div>
+                
+                
+                            </div>
+
+            <a href="https://www.ngchanmau.com/property/133245/Taman-Ibu-Kota-Gombak-Kuala-Lumpur"
+               class="flex h-full flex-col justify-between p-4 xl:p-3 hover:no-underline">
+                <div class="flex items-start justify-between gap-3">
+                    <div class="min-w-0">
+                        <p class="text-lg leading-[1.3] font-semibold text-[#262626] lg:text-base">1 Storey Terrace House, Corner Lot, Renovated</p>
+                        <p class="text-lg leading-[1.3] font-semibold text-[#262626] lg:text-base">Taman Ibu Kota (Taman Ibukota), Setapak, Kuala Lumpur</p>
+                    </div>
+                    <div class="flex shrink-0 items-center gap-2">
+                                                <button type="button" data-card-ignore @click.stop.prevent="window.open($el.closest('article').dataset.cardUrl, '_blank')" class="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#999997] px-2.5 py-1.5 text-xs text-white transition hover:bg-[#C7C7C7] hover:italic xl:justify-center xl:gap-1.5 xl:font-semibold">
+                            <i class="fa-solid fa-download text-[10px]"></i>
+                            Auc Doc
+                        </button>
+                                                <button type="button"
+                                data-card-ignore
+                                @click.stop.prevent="toggleFav()"
+                                aria-label="Wishlist"
+                                class="hidden h-7 w-7 shrink-0 items-center justify-center rounded-full transition xl:inline-flex"
+                                :class="fav ? 'bg-[#EDBE1C] text-white' : 'bg-[#d4d4d4] text-white hover:bg-[#EDBE1C]'">
+
+                            <span class="flex h-full w-full items-center justify-center">
+                                <svg class="h-5 w-5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="currentColor"><path d="M30.08271,9.5902a8.20334,8.20334,0,0,0-4.21265-4.19458,8.49316,8.49316,0,0,0-5.99322-.28381,9.1229,9.1229,0,0,0-3.87671,2.585A9.13072,9.13072,0,0,0,12.123,5.11163a8.49367,8.49367,0,0,0-5.993.284A8.20606,8.20606,0,0,0,1.91712,9.59014,9.80971,9.80971,0,0,0,1.705,16.20281a18.04664,18.04664,0,0,0,6.11152,8.61884A46.79853,46.79853,0,0,0,13.603,28.91157,5.20775,5.20775,0,0,0,16,29.77727a5.18541,5.18541,0,0,0,2.38072-.92126,49.2768,49.2768,0,0,0,5.803-4.03436,18.0503,18.0503,0,0,0,6.11151-8.61884v-.00012A9.80912,9.80912,0,0,0,30.08271,9.5902Z"/></svg>
+
+                            </span>
+                        </button>
+                    </div>
+                </div>
+
+                <p class="mt-1 mb-3 text-base leading-[1.3] text-[#555] lg:text-sm">Lorong Ibu Kota Kanan 2, Taman Ibu Kota, Gombak 53100, Kuala Lumpur</p>
+
+                
+                                <div class="mb-3 flex flex-wrap gap-1.5">
+                                            <span class="property-badge">
+                            <span class="property-badge-text">Freehold</span>
+                        </span>
+                                            <span class="property-badge">
+                            <span class="property-badge-text">RM322 psf</span>
+                        </span>
+                                    </div>
+                
+                <div class="border-t border-[#e8e8e8]">
+                    <div class="mt-2 flex flex-col gap-2 xl:flex-row xl:items-center xl:justify-between">
+                        <div>
+                                                        <p class="text-[15px] italic text-[#262626] lg:text-[15px]">
+                                Land Area: <span class="font-bold">3,097 sq.ft</span>
+                            </p>
+                                                                                                                    <p class="text-[15px] italic text-red-600 lg:text-[15px]">
+                                    To be auctioned  <span class="font-bold">today at 9:00 AM</span>
+                                </p>
+                                                    </div>
+                        <div class="flex items-baseline gap-x-3 gap-y-1 xl:flex-col xl:items-center xl:justify-start xl:gap-0">
+                            <span class="text-2xl font-bold leading-none tracking-[-0.04em] text-[#edbe1c] xl:order-2 xl:text-xl xl:font-semibold xl:tracking-normal">
+                                RM 1,000,000
+                            </span>
+                                                    </div>
+                    </div>
+                </div>
+            </a>
+        </div>
+
+            </article>
+<article
+            data-card-url="https://www.ngchanmau.com/property/133619/Seksyen-13-Shah-Alam-Selangor"
+            class="w-full select-none cursor-pointer overflow-hidden rounded-[16px] border shadow-[0_1px_6px_rgba(0,0,0,0.08)] h-full transition hover:shadow-[0_4px_14px_rgba(0,0,0,0.12)] border-[#d8d8d8] bg-white">
+        <div class="grid h-full w-full grid-cols-1 items-stretch xl:grid-cols-[240px_minmax(0,1fr)]">
+            <div class="relative h-[270px] overflow-hidden xl:h-auto xl:self-stretch">
+                                                        <div x-data="{
+                        active: 0,
+                        ready: false,
+                        images: [&quot;https:\/\/cdn.ngchanmau.com\/lt-auction\/property-img\/133619\/17829721970158.png&quot;,&quot;https:\/\/cdn.ngchanmau.com\/lt-auction\/property-img\/133619\/17793401531679.jpg&quot;,&quot;https:\/\/cdn.ngchanmau.com\/lt-auction\/property-img\/133619\/17793401894173.jpg&quot;],
+                        timer: null,
+
+                        start() {
+                            if (this.timer || this.images.length <= 1) return;
+
+                            const next = () => {
+
+                                // Last slide -> return to first then stop
+                                if (this.active >= this.images.length - 1) {
+                                    this.timer = setTimeout(() => {
+                                        this.active = 0;
+                                        this.timer = null;
+                                    }, 3500);
+
+                                    return;
+                                }
+
+                                this.timer = setTimeout(() => {
+                                    this.active++;
+                                    next();
+                                }, 3500);
+                            };
+
+                            next();
+                        },
+
+                        stop() {
+                            clearTimeout(this.timer);
+                            this.timer = null;
+                        },
+
+                        init() {
+                            this.ready = true;
+
+                            const observer = new IntersectionObserver((entries) => {
+                                entries.forEach((entry) => {
+                                    if (entry.isIntersecting) {
+                                        this.start();
+                                    } else {
+                                        this.stop();
+                                    }
+                                });
+                            }, {
+                                threshold: 0.35
+                            });
+
+                            observer.observe(this.$el);
+                        }
+                    }"
+                         class="absolute inset-0 overflow-hidden">
+                                                    <img src="https://cdn.ngchanmau.com/lt-auction/property-img/133619/thumb-17829721970158.png" alt="3 Storey Semi Detached House"
+                                 class="absolute inset-0 block h-full w-full object-cover"
+                                 x-show="!ready">
+                                                <div class="flex h-full transition-transform duration-500 ease-in-out" x-show="ready" :style="`transform: translateX(-${active * 100}%)`">
+                            <template x-for="(img, i) in images" :key="i">
+                                <img :src="img" :alt="'Property image ' + (i+1)"
+                                     class="block h-full w-full min-w-full flex-shrink-0 object-cover">
+                            </template>
+                        </div>
+                        <template x-if="images.length > 1">
+                            <div>
+                                <button type="button" data-card-ignore @click.stop.prevent="active = (active - 1 + images.length) % images.length"
+                                        class="absolute left-2 top-1/2 z-20 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full bg-black/40 text-white transition hover:bg-black/70">
+                                    <i class="fa-solid fa-chevron-left text-[11px]"></i>
+                                </button>
+                                <button type="button" data-card-ignore @click.stop.prevent="active = (active + 1) % images.length"
+                                        class="absolute right-2 top-1/2 z-20 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full bg-black/40 text-white transition hover:bg-black/70">
+                                    <i class="fa-solid fa-chevron-right text-[11px]"></i>
+                                </button>
+                            </div>
+                        </template>
+                        <template x-if="images.length > 1">
+                            <div class="absolute bottom-2 left-1/2 z-20 flex -translate-x-1/2 gap-1.5">
+                                <template x-for="(img, i) in images" :key="i">
+                                    <button type="button" data-card-ignore @click.stop.prevent="active = i"
+                                            class="h-1.5 rounded-full transition-all duration-300"
+                                            :class="active === i ? 'w-4 bg-white' : 'w-1.5 bg-white/50'">
+                                    </button>
+                                </template>
+                            </div>
+                        </template>
+                    </div>
+                
+                
+                            </div>
+
+            <a href="https://www.ngchanmau.com/property/133619/Seksyen-13-Shah-Alam-Selangor"
+               class="flex h-full flex-col justify-between p-4 xl:p-3 hover:no-underline">
+                <div class="flex items-start justify-between gap-3">
+                    <div class="min-w-0">
+                        <p class="text-lg leading-[1.3] font-semibold text-[#262626] lg:text-base">3 Storey Semi Detached House</p>
+                        <p class="text-lg leading-[1.3] font-semibold text-[#262626] lg:text-base">Laman Seri, Shah Alam, Selangor</p>
+                    </div>
+                    <div class="flex shrink-0 items-center gap-2">
+                                                <button type="button" data-card-ignore @click.stop.prevent="window.open($el.closest('article').dataset.cardUrl, '_blank')" class="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#999997] px-2.5 py-1.5 text-xs text-white transition hover:bg-[#C7C7C7] hover:italic xl:justify-center xl:gap-1.5 xl:font-semibold">
+                            <i class="fa-solid fa-download text-[10px]"></i>
+                            Auc Doc
+                        </button>
+                                                <button type="button"
+                                data-card-ignore
+                                @click.stop.prevent="toggleFav()"
+                                aria-label="Wishlist"
+                                class="hidden h-7 w-7 shrink-0 items-center justify-center rounded-full transition xl:inline-flex"
+                                :class="fav ? 'bg-[#EDBE1C] text-white' : 'bg-[#d4d4d4] text-white hover:bg-[#EDBE1C]'">
+
+                            <span class="flex h-full w-full items-center justify-center">
+                                <svg class="h-5 w-5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="currentColor"><path d="M30.08271,9.5902a8.20334,8.20334,0,0,0-4.21265-4.19458,8.49316,8.49316,0,0,0-5.99322-.28381,9.1229,9.1229,0,0,0-3.87671,2.585A9.13072,9.13072,0,0,0,12.123,5.11163a8.49367,8.49367,0,0,0-5.993.284A8.20606,8.20606,0,0,0,1.91712,9.59014,9.80971,9.80971,0,0,0,1.705,16.20281a18.04664,18.04664,0,0,0,6.11152,8.61884A46.79853,46.79853,0,0,0,13.603,28.91157,5.20775,5.20775,0,0,0,16,29.77727a5.18541,5.18541,0,0,0,2.38072-.92126,49.2768,49.2768,0,0,0,5.803-4.03436,18.0503,18.0503,0,0,0,6.11151-8.61884v-.00012A9.80912,9.80912,0,0,0,30.08271,9.5902Z"/></svg>
+
+                            </span>
+                        </button>
+                    </div>
+                </div>
+
+                <p class="mt-1 mb-3 text-base leading-[1.3] text-[#555] lg:text-sm">Jalan Memanah 13/55F, Seksyen 13, 40100 Shah Alam, Selangor</p>
+
+                                <div class="mb-3 space-y-1 lg:space-y-0.5">
+                                            <div class="flex items-start gap-2 text-base leading-[1.3] text-[#999997] lg:text-sm">
+                            <i class="fa-solid fa-check mt-[4px] text-sm leading-none lg:mt-[3px] lg:text-sm"></i>
+                            <span>4 min to Giant Hypermarket Shah Alam Stadium</span>
+                        </div>
+                                            <div class="flex items-start gap-2 text-base leading-[1.3] text-[#999997] lg:text-sm">
+                            <i class="fa-solid fa-check mt-[4px] text-sm leading-none lg:mt-[3px] lg:text-sm"></i>
+                            <span>5 min to AEON Mall Shah Alam</span>
+                        </div>
+                                    </div>
+                
+                                <div class="mb-3 flex flex-wrap gap-1.5">
+                                            <span class="property-badge">
+                            <span class="property-badge-text">RM259 psf</span>
+                        </span>
+                                    </div>
+                
+                <div class="border-t border-[#e8e8e8]">
+                    <div class="mt-2 flex flex-col gap-2 xl:flex-row xl:items-center xl:justify-between">
+                        <div>
+                                                        <p class="text-[15px] italic text-[#262626] lg:text-[15px]">
+                                Land Area: <span class="font-bold">6,857 sq.ft</span>
+                            </p>
+                                                                                                                    <p class="text-[15px] italic text-red-600 lg:text-[15px]">
+                                    To be auctioned  <span class="font-bold">today at 9:00 AM</span>
+                                </p>
+                                                    </div>
+                        <div class="flex items-baseline gap-x-3 gap-y-1 xl:flex-col xl:items-center xl:justify-start xl:gap-0">
+                            <span class="text-2xl font-bold leading-none tracking-[-0.04em] text-[#edbe1c] xl:order-2 xl:text-xl xl:font-semibold xl:tracking-normal">
+                                RM 1,782,000
+                            </span>
+                                                            <span class="relative text-[20px] font-semibold leading-none tracking-[-0.04em] text-black xl:text-lg xl:tracking-normal">
+                                    RM 2,200,000
+                                    <span class="price-strike-line bg-black"></span>
+                                </span>
+                                                    </div>
+                    </div>
+                </div>
+            </a>
+        </div>
+
+            </article>
+<article
+            data-card-url="https://www.ngchanmau.com/property/133652/Taman-Sentosa-Villa-Kajang-Selangor"
+            class="w-full select-none cursor-pointer overflow-hidden rounded-[16px] border shadow-[0_1px_6px_rgba(0,0,0,0.08)] h-full transition hover:shadow-[0_4px_14px_rgba(0,0,0,0.12)] border-[#d8d8d8] bg-white">
+        <div class="grid h-full w-full grid-cols-1 items-stretch xl:grid-cols-[240px_minmax(0,1fr)]">
+            <div class="relative h-[270px] overflow-hidden xl:h-auto xl:self-stretch">
+                                                        <div x-data="{
+                        active: 0,
+                        ready: false,
+                        images: [&quot;https:\/\/cdn.ngchanmau.com\/lt-auction\/property-img\/133652\/17804506793364.jpeg&quot;,&quot;https:\/\/cdn.ngchanmau.com\/lt-auction\/property-img\/133652\/1779946235255.jpg&quot;,&quot;https:\/\/cdn.ngchanmau.com\/lt-auction\/property-img\/133652\/1779946243103.jpg&quot;],
+                        timer: null,
+
+                        start() {
+                            if (this.timer || this.images.length <= 1) return;
+
+                            const next = () => {
+
+                                // Last slide -> return to first then stop
+                                if (this.active >= this.images.length - 1) {
+                                    this.timer = setTimeout(() => {
+                                        this.active = 0;
+                                        this.timer = null;
+                                    }, 3500);
+
+                                    return;
+                                }
+
+                                this.timer = setTimeout(() => {
+                                    this.active++;
+                                    next();
+                                }, 3500);
+                            };
+
+                            next();
+                        },
+
+                        stop() {
+                            clearTimeout(this.timer);
+                            this.timer = null;
+                        },
+
+                        init() {
+                            this.ready = true;
+
+                            const observer = new IntersectionObserver((entries) => {
+                                entries.forEach((entry) => {
+                                    if (entry.isIntersecting) {
+                                        this.start();
+                                    } else {
+                                        this.stop();
+                                    }
+                                });
+                            }, {
+                                threshold: 0.35
+                            });
+
+                            observer.observe(this.$el);
+                        }
+                    }"
+                         class="absolute inset-0 overflow-hidden">
+                                                    <img src="https://cdn.ngchanmau.com/lt-auction/property-img/133652/thumb-17804506793364.jpeg" alt="3 Storey Terrace House, Intermediate, Renovated"
+                                 class="absolute inset-0 block h-full w-full object-cover"
+                                 x-show="!ready">
+                                                <div class="flex h-full transition-transform duration-500 ease-in-out" x-show="ready" :style="`transform: translateX(-${active * 100}%)`">
+                            <template x-for="(img, i) in images" :key="i">
+                                <img :src="img" :alt="'Property image ' + (i+1)"
+                                     class="block h-full w-full min-w-full flex-shrink-0 object-cover">
+                            </template>
+                        </div>
+                        <template x-if="images.length > 1">
+                            <div>
+                                <button type="button" data-card-ignore @click.stop.prevent="active = (active - 1 + images.length) % images.length"
+                                        class="absolute left-2 top-1/2 z-20 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full bg-black/40 text-white transition hover:bg-black/70">
+                                    <i class="fa-solid fa-chevron-left text-[11px]"></i>
+                                </button>
+                                <button type="button" data-card-ignore @click.stop.prevent="active = (active + 1) % images.length"
+                                        class="absolute right-2 top-1/2 z-20 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full bg-black/40 text-white transition hover:bg-black/70">
+                                    <i class="fa-solid fa-chevron-right text-[11px]"></i>
+                                </button>
+                            </div>
+                        </template>
+                        <template x-if="images.length > 1">
+                            <div class="absolute bottom-2 left-1/2 z-20 flex -translate-x-1/2 gap-1.5">
+                                <template x-for="(img, i) in images" :key="i">
+                                    <button type="button" data-card-ignore @click.stop.prevent="active = i"
+                                            class="h-1.5 rounded-full transition-all duration-300"
+                                            :class="active === i ? 'w-4 bg-white' : 'w-1.5 bg-white/50'">
+                                    </button>
+                                </template>
+                            </div>
+                        </template>
+                    </div>
+                
+                
+                            </div>
+
+            <a href="https://www.ngchanmau.com/property/133652/Taman-Sentosa-Villa-Kajang-Selangor"
+               class="flex h-full flex-col justify-between p-4 xl:p-3 hover:no-underline">
+                <div class="flex items-start justify-between gap-3">
+                    <div class="min-w-0">
+                        <p class="text-lg leading-[1.3] font-semibold text-[#262626] lg:text-base">3 Storey Terrace House, Intermediate, Renovated</p>
+                        <p class="text-lg leading-[1.3] font-semibold text-[#262626] lg:text-base">Sentosa Villas, Kajang, Selangor</p>
+                    </div>
+                    <div class="flex shrink-0 items-center gap-2">
+                                                <button type="button" data-card-ignore @click.stop.prevent="window.open($el.closest('article').dataset.cardUrl, '_blank')" class="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#999997] px-2.5 py-1.5 text-xs text-white transition hover:bg-[#C7C7C7] hover:italic xl:justify-center xl:gap-1.5 xl:font-semibold">
+                            <i class="fa-solid fa-download text-[10px]"></i>
+                            Auc Doc
+                        </button>
+                                                <button type="button"
+                                data-card-ignore
+                                @click.stop.prevent="toggleFav()"
+                                aria-label="Wishlist"
+                                class="hidden h-7 w-7 shrink-0 items-center justify-center rounded-full transition xl:inline-flex"
+                                :class="fav ? 'bg-[#EDBE1C] text-white' : 'bg-[#d4d4d4] text-white hover:bg-[#EDBE1C]'">
+
+                            <span class="flex h-full w-full items-center justify-center">
+                                <svg class="h-5 w-5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="currentColor"><path d="M30.08271,9.5902a8.20334,8.20334,0,0,0-4.21265-4.19458,8.49316,8.49316,0,0,0-5.99322-.28381,9.1229,9.1229,0,0,0-3.87671,2.585A9.13072,9.13072,0,0,0,12.123,5.11163a8.49367,8.49367,0,0,0-5.993.284A8.20606,8.20606,0,0,0,1.91712,9.59014,9.80971,9.80971,0,0,0,1.705,16.20281a18.04664,18.04664,0,0,0,6.11152,8.61884A46.79853,46.79853,0,0,0,13.603,28.91157,5.20775,5.20775,0,0,0,16,29.77727a5.18541,5.18541,0,0,0,2.38072-.92126,49.2768,49.2768,0,0,0,5.803-4.03436,18.0503,18.0503,0,0,0,6.11151-8.61884v-.00012A9.80912,9.80912,0,0,0,30.08271,9.5902Z"/></svg>
+
+                            </span>
+                        </button>
+                    </div>
+                </div>
+
+                <p class="mt-1 mb-3 text-base leading-[1.3] text-[#555] lg:text-sm">Jalan Sentosa Villa 1/2, Taman Sentosa Villa, 43000 Kajang, Selangor</p>
+
+                                <div class="mb-3 space-y-1 lg:space-y-0.5">
+                                            <div class="flex items-start gap-2 text-base leading-[1.3] text-[#999997] lg:text-sm">
+                            <i class="fa-solid fa-check mt-[4px] text-sm leading-none lg:mt-[3px] lg:text-sm"></i>
+                            <span>2 min to Tengku Permaisuri Norashikin Hospital &amp; Metro Point Complex</span>
+                        </div>
+                                            <div class="flex items-start gap-2 text-base leading-[1.3] text-[#999997] lg:text-sm">
+                            <i class="fa-solid fa-check mt-[4px] text-sm leading-none lg:mt-[3px] lg:text-sm"></i>
+                            <span>7 min to Lotus&#039;s Kajang</span>
+                        </div>
+                                    </div>
+                
+                                <div class="mb-3 flex flex-wrap gap-1.5">
+                                            <span class="property-badge">
+                            <span class="property-badge-text">RM388 psf</span>
+                        </span>
+                                    </div>
+                
+                <div class="border-t border-[#e8e8e8]">
+                    <div class="mt-2 flex flex-col gap-2 xl:flex-row xl:items-center xl:justify-between">
+                        <div>
+                                                        <p class="text-[15px] italic text-[#262626] lg:text-[15px]">
+                                Land Area: <span class="font-bold">1,500 sq.ft</span>
+                            </p>
+                                                                                                                    <p class="text-[15px] italic text-red-600 lg:text-[15px]">
+                                    To be auctioned  <span class="font-bold">today at 9:00 AM</span>
+                                </p>
+                                                    </div>
+                        <div class="flex items-baseline gap-x-3 gap-y-1 xl:flex-col xl:items-center xl:justify-start xl:gap-0">
+                            <span class="text-2xl font-bold leading-none tracking-[-0.04em] text-[#edbe1c] xl:order-2 xl:text-xl xl:font-semibold xl:tracking-normal">
+                                RM 583,200
+                            </span>
+                                                            <span class="relative text-[20px] font-semibold leading-none tracking-[-0.04em] text-black xl:text-lg xl:tracking-normal">
+                                    RM 680,000
+                                    <span class="price-strike-line bg-black"></span>
+                                </span>
+                                                    </div>
+                    </div>
+                </div>
+            </a>
+        </div>
+
+            </article>
+<article
+            data-card-url="https://www.ngchanmau.com/property/133659/Kuala-Lumpur"
+            class="w-full select-none cursor-pointer overflow-hidden rounded-[16px] border shadow-[0_1px_6px_rgba(0,0,0,0.08)] h-full transition hover:shadow-[0_4px_14px_rgba(0,0,0,0.12)] border-[#d8d8d8] bg-white">
+        <div class="grid h-full w-full grid-cols-1 items-stretch xl:grid-cols-[240px_minmax(0,1fr)]">
+            <div class="relative h-[270px] overflow-hidden xl:h-auto xl:self-stretch">
+                                                        <div x-data="{
+                        active: 0,
+                        ready: false,
+                        images: [&quot;https:\/\/cdn.ngchanmau.com\/lt-auction\/property-img\/133659\/17829638986598.jpeg&quot;,&quot;https:\/\/cdn.ngchanmau.com\/lt-auction\/property-img\/133659\/17799546583045.jpg&quot;,&quot;https:\/\/cdn.ngchanmau.com\/lt-auction\/property-img\/133659\/1779954648922.jpg&quot;],
+                        timer: null,
+
+                        start() {
+                            if (this.timer || this.images.length <= 1) return;
+
+                            const next = () => {
+
+                                // Last slide -> return to first then stop
+                                if (this.active >= this.images.length - 1) {
+                                    this.timer = setTimeout(() => {
+                                        this.active = 0;
+                                        this.timer = null;
+                                    }, 3500);
+
+                                    return;
+                                }
+
+                                this.timer = setTimeout(() => {
+                                    this.active++;
+                                    next();
+                                }, 3500);
+                            };
+
+                            next();
+                        },
+
+                        stop() {
+                            clearTimeout(this.timer);
+                            this.timer = null;
+                        },
+
+                        init() {
+                            this.ready = true;
+
+                            const observer = new IntersectionObserver((entries) => {
+                                entries.forEach((entry) => {
+                                    if (entry.isIntersecting) {
+                                        this.start();
+                                    } else {
+                                        this.stop();
+                                    }
+                                });
+                            }, {
+                                threshold: 0.35
+                            });
+
+                            observer.observe(this.$el);
+                        }
+                    }"
+                         class="absolute inset-0 overflow-hidden">
+                                                    <img src="https://cdn.ngchanmau.com/lt-auction/property-img/133659/thumb-17829638986598.jpeg" alt="Service Apartment, Corner Lot"
+                                 class="absolute inset-0 block h-full w-full object-cover"
+                                 x-show="!ready">
+                                                <div class="flex h-full transition-transform duration-500 ease-in-out" x-show="ready" :style="`transform: translateX(-${active * 100}%)`">
+                            <template x-for="(img, i) in images" :key="i">
+                                <img :src="img" :alt="'Property image ' + (i+1)"
+                                     class="block h-full w-full min-w-full flex-shrink-0 object-cover">
+                            </template>
+                        </div>
+                        <template x-if="images.length > 1">
+                            <div>
+                                <button type="button" data-card-ignore @click.stop.prevent="active = (active - 1 + images.length) % images.length"
+                                        class="absolute left-2 top-1/2 z-20 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full bg-black/40 text-white transition hover:bg-black/70">
+                                    <i class="fa-solid fa-chevron-left text-[11px]"></i>
+                                </button>
+                                <button type="button" data-card-ignore @click.stop.prevent="active = (active + 1) % images.length"
+                                        class="absolute right-2 top-1/2 z-20 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full bg-black/40 text-white transition hover:bg-black/70">
+                                    <i class="fa-solid fa-chevron-right text-[11px]"></i>
+                                </button>
+                            </div>
+                        </template>
+                        <template x-if="images.length > 1">
+                            <div class="absolute bottom-2 left-1/2 z-20 flex -translate-x-1/2 gap-1.5">
+                                <template x-for="(img, i) in images" :key="i">
+                                    <button type="button" data-card-ignore @click.stop.prevent="active = i"
+                                            class="h-1.5 rounded-full transition-all duration-300"
+                                            :class="active === i ? 'w-4 bg-white' : 'w-1.5 bg-white/50'">
+                                    </button>
+                                </template>
+                            </div>
+                        </template>
+                    </div>
+                
+                
+                            </div>
+
+            <a href="https://www.ngchanmau.com/property/133659/Kuala-Lumpur"
+               class="flex h-full flex-col justify-between p-4 xl:p-3 hover:no-underline">
+                <div class="flex items-start justify-between gap-3">
+                    <div class="min-w-0">
+                        <p class="text-lg leading-[1.3] font-semibold text-[#262626] lg:text-base">Service Apartment, Corner Lot</p>
+                        <p class="text-lg leading-[1.3] font-semibold text-[#262626] lg:text-base">Maytower (Silka Maytower / Menara May), KL City Centre, Kuala Lumpur</p>
+                    </div>
+                    <div class="flex shrink-0 items-center gap-2">
+                                                <button type="button" data-card-ignore @click.stop.prevent="window.open($el.closest('article').dataset.cardUrl, '_blank')" class="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#999997] px-2.5 py-1.5 text-xs text-white transition hover:bg-[#C7C7C7] hover:italic xl:justify-center xl:gap-1.5 xl:font-semibold">
+                            <i class="fa-solid fa-download text-[10px]"></i>
+                            Auc Doc
+                        </button>
+                                                <button type="button"
+                                data-card-ignore
+                                @click.stop.prevent="toggleFav()"
+                                aria-label="Wishlist"
+                                class="hidden h-7 w-7 shrink-0 items-center justify-center rounded-full transition xl:inline-flex"
+                                :class="fav ? 'bg-[#EDBE1C] text-white' : 'bg-[#d4d4d4] text-white hover:bg-[#EDBE1C]'">
+
+                            <span class="flex h-full w-full items-center justify-center">
+                                <svg class="h-5 w-5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="currentColor"><path d="M30.08271,9.5902a8.20334,8.20334,0,0,0-4.21265-4.19458,8.49316,8.49316,0,0,0-5.99322-.28381,9.1229,9.1229,0,0,0-3.87671,2.585A9.13072,9.13072,0,0,0,12.123,5.11163a8.49367,8.49367,0,0,0-5.993.284A8.20606,8.20606,0,0,0,1.91712,9.59014,9.80971,9.80971,0,0,0,1.705,16.20281a18.04664,18.04664,0,0,0,6.11152,8.61884A46.79853,46.79853,0,0,0,13.603,28.91157,5.20775,5.20775,0,0,0,16,29.77727a5.18541,5.18541,0,0,0,2.38072-.92126,49.2768,49.2768,0,0,0,5.803-4.03436,18.0503,18.0503,0,0,0,6.11151-8.61884v-.00012A9.80912,9.80912,0,0,0,30.08271,9.5902Z"/></svg>
+
+                            </span>
+                        </button>
+                    </div>
+                </div>
+
+                <p class="mt-1 mb-3 text-base leading-[1.3] text-[#555] lg:text-sm">May Tower, Jalan Munshi Abdullah, 50100, Kuala Lumpur</p>
+
+                                <div class="mb-3 space-y-1 lg:space-y-0.5">
+                                            <div class="flex items-start gap-2 text-base leading-[1.3] text-[#999997] lg:text-sm">
+                            <i class="fa-solid fa-check mt-[4px] text-sm leading-none lg:mt-[3px] lg:text-sm"></i>
+                            <span>Short Distance to the Heart of KL City Centre</span>
+                        </div>
+                                            <div class="flex items-start gap-2 text-base leading-[1.3] text-[#999997] lg:text-sm">
+                            <i class="fa-solid fa-check mt-[4px] text-sm leading-none lg:mt-[3px] lg:text-sm"></i>
+                            <span>5 min to Masjid Jamek LRT Station &amp; Quill City Mall Kuala Lumpur</span>
+                        </div>
+                                    </div>
+                
+                                <div class="mb-3 flex flex-wrap gap-1.5">
+                                            <span class="property-badge">
+                            <span class="property-badge-text">Freehold</span>
+                        </span>
+                                            <span class="property-badge">
+                            <span class="property-badge-text">RM582 psf</span>
+                        </span>
+                                    </div>
+                
+                <div class="border-t border-[#e8e8e8]">
+                    <div class="mt-2 flex flex-col gap-2 xl:flex-row xl:items-center xl:justify-between">
+                        <div>
+                                                        <p class="text-[15px] italic text-[#262626] lg:text-[15px]">
+                                Built Up: <span class="font-bold">344 sq.ft</span>
+                            </p>
+                                                                                                                    <p class="text-[15px] italic text-red-600 lg:text-[15px]">
+                                    To be auctioned  <span class="font-bold">today at 9:00 AM</span>
+                                </p>
+                                                    </div>
+                        <div class="flex items-baseline gap-x-3 gap-y-1 xl:flex-col xl:items-center xl:justify-start xl:gap-0">
+                            <span class="text-2xl font-bold leading-none tracking-[-0.04em] text-[#edbe1c] xl:order-2 xl:text-xl xl:font-semibold xl:tracking-normal">
+                                RM 200,475
+                            </span>
+                                                            <span class="relative text-[20px] font-semibold leading-none tracking-[-0.04em] text-black xl:text-lg xl:tracking-normal">
+                                    RM 275,000
+                                    <span class="price-strike-line bg-black"></span>
+                                </span>
+                                                    </div>
+                    </div>
+                </div>
+            </a>
+        </div>
+
+            </article>
+<article
+            data-card-url="https://www.ngchanmau.com/property/133794/Suria-Kipark-Damansara-Damansara-Suria-Apartment-Kuala-Lumpur"
+            class="w-full select-none cursor-pointer overflow-hidden rounded-[16px] border shadow-[0_1px_6px_rgba(0,0,0,0.08)] h-full transition hover:shadow-[0_4px_14px_rgba(0,0,0,0.12)] border-[#d8d8d8] bg-white">
+        <div class="grid h-full w-full grid-cols-1 items-stretch xl:grid-cols-[240px_minmax(0,1fr)]">
+            <div class="relative h-[270px] overflow-hidden xl:h-auto xl:self-stretch">
+                                                        <div x-data="{
+                        active: 0,
+                        ready: false,
+                        images: [&quot;https:\/\/cdn.ngchanmau.com\/lt-auction\/property-img\/133794\/17799346996628.jpg&quot;,&quot;https:\/\/cdn.ngchanmau.com\/lt-auction\/property-img\/133794\/17799347058804.jpg&quot;,&quot;https:\/\/cdn.ngchanmau.com\/lt-auction\/property-img\/133794\/17799347630031.jpg&quot;],
+                        timer: null,
+
+                        start() {
+                            if (this.timer || this.images.length <= 1) return;
+
+                            const next = () => {
+
+                                // Last slide -> return to first then stop
+                                if (this.active >= this.images.length - 1) {
+                                    this.timer = setTimeout(() => {
+                                        this.active = 0;
+                                        this.timer = null;
+                                    }, 3500);
+
+                                    return;
+                                }
+
+                                this.timer = setTimeout(() => {
+                                    this.active++;
+                                    next();
+                                }, 3500);
+                            };
+
+                            next();
+                        },
+
+                        stop() {
+                            clearTimeout(this.timer);
+                            this.timer = null;
+                        },
+
+                        init() {
+                            this.ready = true;
+
+                            const observer = new IntersectionObserver((entries) => {
+                                entries.forEach((entry) => {
+                                    if (entry.isIntersecting) {
+                                        this.start();
+                                    } else {
+                                        this.stop();
+                                    }
+                                });
+                            }, {
+                                threshold: 0.35
+                            });
+
+                            observer.observe(this.$el);
+                        }
+                    }"
+                         class="absolute inset-0 overflow-hidden">
+                                                    <img src="https://cdn.ngchanmau.com/lt-auction/property-img/133794/thumb-17799346996628.jpg" alt="Apartment, Corner Lot"
+                                 class="absolute inset-0 block h-full w-full object-cover"
+                                 x-show="!ready">
+                                                <div class="flex h-full transition-transform duration-500 ease-in-out" x-show="ready" :style="`transform: translateX(-${active * 100}%)`">
+                            <template x-for="(img, i) in images" :key="i">
+                                <img :src="img" :alt="'Property image ' + (i+1)"
+                                     class="block h-full w-full min-w-full flex-shrink-0 object-cover">
+                            </template>
+                        </div>
+                        <template x-if="images.length > 1">
+                            <div>
+                                <button type="button" data-card-ignore @click.stop.prevent="active = (active - 1 + images.length) % images.length"
+                                        class="absolute left-2 top-1/2 z-20 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full bg-black/40 text-white transition hover:bg-black/70">
+                                    <i class="fa-solid fa-chevron-left text-[11px]"></i>
+                                </button>
+                                <button type="button" data-card-ignore @click.stop.prevent="active = (active + 1) % images.length"
+                                        class="absolute right-2 top-1/2 z-20 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full bg-black/40 text-white transition hover:bg-black/70">
+                                    <i class="fa-solid fa-chevron-right text-[11px]"></i>
+                                </button>
+                            </div>
+                        </template>
+                        <template x-if="images.length > 1">
+                            <div class="absolute bottom-2 left-1/2 z-20 flex -translate-x-1/2 gap-1.5">
+                                <template x-for="(img, i) in images" :key="i">
+                                    <button type="button" data-card-ignore @click.stop.prevent="active = i"
+                                            class="h-1.5 rounded-full transition-all duration-300"
+                                            :class="active === i ? 'w-4 bg-white' : 'w-1.5 bg-white/50'">
+                                    </button>
+                                </template>
+                            </div>
+                        </template>
+                    </div>
+                
+                
+                            </div>
+
+            <a href="https://www.ngchanmau.com/property/133794/Suria-Kipark-Damansara-Damansara-Suria-Apartment-Kuala-Lumpur"
+               class="flex h-full flex-col justify-between p-4 xl:p-3 hover:no-underline">
+                <div class="flex items-start justify-between gap-3">
+                    <div class="min-w-0">
+                        <p class="text-lg leading-[1.3] font-semibold text-[#262626] lg:text-base">Apartment, Corner Lot</p>
+                        <p class="text-lg leading-[1.3] font-semibold text-[#262626] lg:text-base">Damansara Suria (Suria Kipark Damansara / KIP Suria Apartment), Kepong, Kuala Lumpur</p>
+                    </div>
+                    <div class="flex shrink-0 items-center gap-2">
+                                                <button type="button" data-card-ignore @click.stop.prevent="window.open($el.closest('article').dataset.cardUrl, '_blank')" class="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#999997] px-2.5 py-1.5 text-xs text-white transition hover:bg-[#C7C7C7] hover:italic xl:justify-center xl:gap-1.5 xl:font-semibold">
+                            <i class="fa-solid fa-download text-[10px]"></i>
+                            Auc Doc
+                        </button>
+                                                <button type="button"
+                                data-card-ignore
+                                @click.stop.prevent="toggleFav()"
+                                aria-label="Wishlist"
+                                class="hidden h-7 w-7 shrink-0 items-center justify-center rounded-full transition xl:inline-flex"
+                                :class="fav ? 'bg-[#EDBE1C] text-white' : 'bg-[#d4d4d4] text-white hover:bg-[#EDBE1C]'">
+
+                            <span class="flex h-full w-full items-center justify-center">
+                                <svg class="h-5 w-5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="currentColor"><path d="M30.08271,9.5902a8.20334,8.20334,0,0,0-4.21265-4.19458,8.49316,8.49316,0,0,0-5.99322-.28381,9.1229,9.1229,0,0,0-3.87671,2.585A9.13072,9.13072,0,0,0,12.123,5.11163a8.49367,8.49367,0,0,0-5.993.284A8.20606,8.20606,0,0,0,1.91712,9.59014,9.80971,9.80971,0,0,0,1.705,16.20281a18.04664,18.04664,0,0,0,6.11152,8.61884A46.79853,46.79853,0,0,0,13.603,28.91157,5.20775,5.20775,0,0,0,16,29.77727a5.18541,5.18541,0,0,0,2.38072-.92126,49.2768,49.2768,0,0,0,5.803-4.03436,18.0503,18.0503,0,0,0,6.11151-8.61884v-.00012A9.80912,9.80912,0,0,0,30.08271,9.5902Z"/></svg>
+
+                            </span>
+                        </button>
+                    </div>
+                </div>
+
+                <p class="mt-1 mb-3 text-base leading-[1.3] text-[#555] lg:text-sm">Block A, Suria Kipark Damansara (Damansara Suria Apartment), Persiaran KIP 2, Taman KIP (Kipark Damansara), 52200, Kuala Lumpur</p>
+
+                                <div class="mb-3 space-y-1 lg:space-y-0.5">
+                                            <div class="flex items-start gap-2 text-base leading-[1.3] text-[#999997] lg:text-sm">
+                            <i class="fa-solid fa-check mt-[4px] text-sm leading-none lg:mt-[3px] lg:text-sm"></i>
+                            <span>5 min to TF Value-Mart Bandar Sri Damansara</span>
+                        </div>
+                                            <div class="flex items-start gap-2 text-base leading-[1.3] text-[#999997] lg:text-sm">
+                            <i class="fa-solid fa-check mt-[4px] text-sm leading-none lg:mt-[3px] lg:text-sm"></i>
+                            <span>7 min to Sri Damansara Timur MRT Station</span>
+                        </div>
+                                    </div>
+                
+                                <div class="mb-3 flex flex-wrap gap-1.5">
+                                            <span class="property-badge">
+                            <svg class="property-badge-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="currentColor" aria-hidden="true"><path d="M7.32659,14.07116v-.48649q0-.11214.011-.22394T7.3704,13.139q.0221-.11022.05457-.21768.03259-.10728.07549-.21108.04279-.10365.09575-.20274.05289-.09881.11534-.19237.06226-.09317.1335-.18013.07106-.08661.15045-.16614.07923-.07923.16613-.15065.08661-.07106.17993-.13344.09317-.06237.19218-.11539.0991-.05289.20253-.09589.10367-.04269.21109-.0755.10728-.03259.21747-.05457.10992-.0218.22165-.03283.11152-.0111.22393-.011h2.9647q.11214,0,.22374.011.11183.011.22178.03283.1099.02211.21734.05457.10728.03261.211.0755.10367.04309.20261.09589.0991.053.19217.11539.09347.06228.18013.13344.08659.07135.16593.15065.07953.07933.15066.16614.07106.087.13343.18013.06237.09347.1152.19237.05289.09912.09588.20274.04279.10366.0755.21108.0326.10759.05437.21768a2.23344,2.23344,0,0,1,.03284.22178q.0111.11163.01116.22394v.3834h2.12953v-.3834q0-.11214.011-.22394a2.2281,2.2281,0,0,1,.033-.22178q.0218-.11022.05437-.21768.03249-.10728.07549-.21108c.02853-.0691.06063-.13666.09575-.20274q.05289-.0991.11534-.19237c.04151-.06211.08585-.12233.13343-.18013q.07116-.08661.15052-.16614.07923-.07923.16613-.15065.08661-.07106.17986-.13344.09347-.06257.19218-.11539.09912-.05289.2028-.09589t.21088-.0755c.07173-.02173.144-.03983.21748-.05457q.11012-.0218.22165-.03283.11183-.0111.22386-.011h2.96511q.11214,0,.22393.011.11154.011.22165.03283.11011.02211.21747.05457.1073.03261.211.0755.10365.04309.2026.09589.09882.053.19218.11539.09315.06228.18013.13344.0866.07135.16593.15065.07923.07933.15045.16614.07137.087.13364.18013.06237.09347.1152.19237.05288.09912.09568.20274.0431.10366.07556.21108.03251.10759.05451.21768.0218.10982.0329.22178.011.11163.0109.22394v.46193a6.96281,6.96281,0,0,1,1.68926.47673,7.03708,7.03708,0,0,1,.69118.33772V4.91173a.45357.45357,0,0,0-.03472-.17482.45188.45188,0,0,0-.09891-.14816.45473.45473,0,0,0-.06931-.05686.44657.44657,0,0,0-.07892-.04226.45357.45357,0,0,0-.17482-.03472H24.97789a.44037.44037,0,0,0-.08909.00868.454.454,0,0,0-.08573.026.44732.44732,0,0,0-.07893.04212.455.455,0,0,0-.06924.05679.458.458,0,0,0-.09911.14837.45033.45033,0,0,0-.02591.08573.45593.45593,0,0,0-.00888.08909V7.33544H7.32659V4.91173a.45593.45593,0,0,0-.00888-.08909.45291.45291,0,0,0-.0681-.16479.46225.46225,0,0,0-.126-.126.45907.45907,0,0,0-.16458-.0683.45748.45748,0,0,0-.08916-.00868H5.4027a.45289.45289,0,0,0-.17482.03472.447.447,0,0,0-.07893.04226.45813.45813,0,0,0-.12609.126.467.467,0,0,0-.04213.07906.45357.45357,0,0,0-.03472.17482V14.94866a7.05046,7.05046,0,0,1,2.38058-.8775Z"/><path d="M23.46229,14.23917H8.53771A6.79088,6.79088,0,0,0,1.7489,21.03236v3.12289h1.888V22.48376a1.00385,1.00385,0,0,1,.45406-.80705,1.69474,1.69474,0,0,1,.97944-.29324H26.92937a1.69567,1.69567,0,0,1,.97944.29324,1.004,1.004,0,0,1,.45419.80705v1.67149h1.8881V21.03236A6.79135,6.79135,0,0,0,23.46229,14.23917Z"/><path d="M26.92937,21.65457H5.07043c-.64206,0-1.1624.37136-1.1624.82919v5.67909c0,.17993.20429.32548.45668.32548H5.83179c.2522,0,.45668-.146.45668-.32548V26.15566H25.71132v2.00773c0,.18013.20449.32547.45669.32547h1.46721c.25226,0,.45668-.14574.45668-.32547V22.48376C28.0919,22.02593,27.57143,21.65457,26.92937,21.65457Z"/></svg>
+ <span class="property-badge-text">3</span>
+                        </span>
+                                            <span class="property-badge">
+                            <span class="property-badge-text">Freehold</span>
+                        </span>
+                                            <span class="property-badge">
+                            <span class="property-badge-text">RM336 psf</span>
+                        </span>
+                                    </div>
+                
+                <div class="border-t border-[#e8e8e8]">
+                    <div class="mt-2 flex flex-col gap-2 xl:flex-row xl:items-center xl:justify-between">
+                        <div>
+                                                        <p class="text-[15px] italic text-[#262626] lg:text-[15px]">
+                                Built Up: <span class="font-bold">980 sq.ft</span>
+                            </p>
+                                                                                                                    <p class="text-[15px] italic text-red-600 lg:text-[15px]">
+                                    To be auctioned  <span class="font-bold">today at 9:00 AM</span>
+                                </p>
+                                                    </div>
+                        <div class="flex items-baseline gap-x-3 gap-y-1 xl:flex-col xl:items-center xl:justify-start xl:gap-0">
+                            <span class="text-2xl font-bold leading-none tracking-[-0.04em] text-[#edbe1c] xl:order-2 xl:text-xl xl:font-semibold xl:tracking-normal">
+                                RM 330,000
+                            </span>
+                                                    </div>
+                    </div>
+                </div>
+            </a>
+        </div>
+
+            </article>
+<article
+            data-card-url="https://www.ngchanmau.com/property/133904/Taman-Gemilang-1-Jerantut-Pahang"
+            class="w-full select-none cursor-pointer overflow-hidden rounded-[16px] border shadow-[0_1px_6px_rgba(0,0,0,0.08)] h-full transition hover:shadow-[0_4px_14px_rgba(0,0,0,0.12)] border-[#d8d8d8] bg-white">
+        <div class="grid h-full w-full grid-cols-1 items-stretch xl:grid-cols-[240px_minmax(0,1fr)]">
+            <div class="relative h-[270px] overflow-hidden xl:h-auto xl:self-stretch">
+                                    <div
+                            x-data="{
+                            active: 0,
+                            total: 2,
+                            timer: null,
+
+                            start() {
+                                if (this.timer || this.total <= 1) return;
+
+                                const next = () => {
+
+                                    if (this.active >= this.total - 1) {
+                                        this.timer = setTimeout(() => {
+                                            this.active = 0;
+                                            this.timer = null;
+                                        }, 3500);
+
+                                        return;
+                                    }
+
+                                    this.timer = setTimeout(() => {
+                                        this.active++;
+                                        next();
+                                    }, 3500);
+                                };
+
+                                next();
+                            },
+
+                            stop() {
+                                clearTimeout(this.timer);
+                                this.timer = null;
+                            },
+
+                            init() {
+                                const observer = new IntersectionObserver((entries) => {
+                                    entries.forEach((entry) => {
+                                        if (entry.isIntersecting) {
+                                            this.start();
+                                        } else {
+                                            this.stop();
+                                        }
+                                    });
+                                }, {
+                                    threshold: 0.35
+                                });
+
+                                observer.observe(this.$el);
+                            }
+                        }"
+                            x-ref="placeholderSlider" class="absolute inset-0 overflow-hidden bg-[linear-gradient(180deg,#ffffff_0%,#ffffff_40%,#f0c84a_100%)]">
+                        <div class="flex h-full transition-transform duration-500 ease-in-out" :style="`transform: translateX(-${active * $refs.placeholderSlider.offsetWidth}px)`">
+                            <div class="relative w-full flex-shrink-0 overflow-hidden">
+                                <img src="https://cdn.ngchanmau.com/images/no-img-prop3.jpg" alt="1 Storey Terrace House placeholder" class="absolute inset-0 h-full w-full object-cover">
+                                <div class="relative z-10 flex h-full flex-col justify-start px-4 pb-14 pt-8 text-[#3a2400] xl:pb-5 xl:pt-10">
+                                    <div class="space-y-2 lg:space-y-1">
+                                        <p class="text-[28px] font-semibold leading-none lg:text-[26px]">
+                                            RM 177,147
+                                        </p>
+                                                                                                                            <p class="text-[16px] leading-tight text-[#5f4210] lg:text-[15px]">
+                                                RM668.19/mo<br>(35 years loan)
+                                            </p>
+                                                                                                                        <p class="text-[16px] italic leading-tight text-[#5f4210] lg:text-[15px]">
+                                            Land Area: <strong>1,819 sq.ft</strong>
+                                        </p>
+                                                                            </div>
+                                </div>
+                                <div class="absolute left-0 z-10 bg-white px-3 py-1.5 font-semibold text-sm leading-[1.3] text-[#6E5F45] shadow-[0_2px_8px_rgba(0,0,0,0.12)]"
+                                     style="bottom: 2rem; width: 80%; border-radius: 0 4px 4px 0;">
+                                    <div class="line-clamp-3">
+                                        <p>1 Storey Terrace House</p>
+                                                                                    <p>Taman Gemilang, Jerantut, Pahang</p>
+                                                                            </div>
+                                </div>
+                            </div>
+
+                            
+                            <div class="w-full flex-shrink-0 flex flex-col items-center justify-center p-5 text-center">
+                                                                                                    <p class="text-sm italic text-[#7a5500]">To be auctioned </p>
+                                    <p class="text-[20px] font-bold leading-snug text-red-700">
+                                        today at 9:00 AM
+                                    </p>
+                                                            </div>
+                        </div>
+
+                        <template x-if="total > 1">
+                            <button
+                                    type="button"
+                                    data-card-ignore
+                                    @click.stop.prevent="active = (active - 1 + total) % total"
+                                    class="absolute left-2 top-1/2 z-20 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full bg-black/15 text-[#5a3c00] transition hover:bg-black/30">
+                                <i class="fa-solid fa-chevron-left text-[10px]"></i>
+                            </button>
+                        </template>
+
+                        <template x-if="total > 1">
+                            <button
+                                    type="button"
+                                    data-card-ignore
+                                    @click.stop.prevent="active = (active + 1) % total"
+                                    class="absolute right-2 top-1/2 z-20 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full bg-black/15 text-[#5a3c00] transition hover:bg-black/30">
+                                <i class="fa-solid fa-chevron-right text-[10px]"></i>
+                            </button>
+                        </template>
+
+                        <template x-if="total > 1">
+                            <div class="absolute bottom-3 left-1/2 z-20 flex -translate-x-1/2 gap-1.5 xl:bottom-2">
+                                <template x-for="i in total" :key="i">
+                                    <button
+                                            type="button"
+                                            data-card-ignore
+                                            @click.stop.prevent="active = i - 1"
+                                            class="h-1.5 rounded-full transition-all duration-300"
+                                            :class="active === i - 1 ? 'w-4 bg-[#8a6000]' : 'w-1.5 bg-[#8a6000]/40'">
+                                    </button>
+                                </template>
+                            </div>
+                        </template>
+                    </div>
+                
+                
+                            </div>
+
+            <a href="https://www.ngchanmau.com/property/133904/Taman-Gemilang-1-Jerantut-Pahang"
+               class="flex h-full flex-col justify-between p-4 xl:p-3 hover:no-underline">
+                <div class="flex items-start justify-between gap-3">
+                    <div class="min-w-0">
+                        <p class="text-lg leading-[1.3] font-semibold text-[#262626] lg:text-base">1 Storey Terrace House</p>
+                        <p class="text-lg leading-[1.3] font-semibold text-[#262626] lg:text-base">Taman Gemilang, Jerantut, Pahang</p>
+                    </div>
+                    <div class="flex shrink-0 items-center gap-2">
+                                                <button type="button" data-card-ignore @click.stop.prevent="window.open($el.closest('article').dataset.cardUrl, '_blank')" class="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#999997] px-2.5 py-1.5 text-xs text-white transition hover:bg-[#C7C7C7] hover:italic xl:justify-center xl:gap-1.5 xl:font-semibold">
+                            <i class="fa-solid fa-download text-[10px]"></i>
+                            Auc Doc
+                        </button>
+                                                <button type="button"
+                                data-card-ignore
+                                @click.stop.prevent="toggleFav()"
+                                aria-label="Wishlist"
+                                class="hidden h-7 w-7 shrink-0 items-center justify-center rounded-full transition xl:inline-flex"
+                                :class="fav ? 'bg-[#EDBE1C] text-white' : 'bg-[#d4d4d4] text-white hover:bg-[#EDBE1C]'">
+
+                            <span class="flex h-full w-full items-center justify-center">
+                                <svg class="h-5 w-5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="currentColor"><path d="M30.08271,9.5902a8.20334,8.20334,0,0,0-4.21265-4.19458,8.49316,8.49316,0,0,0-5.99322-.28381,9.1229,9.1229,0,0,0-3.87671,2.585A9.13072,9.13072,0,0,0,12.123,5.11163a8.49367,8.49367,0,0,0-5.993.284A8.20606,8.20606,0,0,0,1.91712,9.59014,9.80971,9.80971,0,0,0,1.705,16.20281a18.04664,18.04664,0,0,0,6.11152,8.61884A46.79853,46.79853,0,0,0,13.603,28.91157,5.20775,5.20775,0,0,0,16,29.77727a5.18541,5.18541,0,0,0,2.38072-.92126,49.2768,49.2768,0,0,0,5.803-4.03436,18.0503,18.0503,0,0,0,6.11151-8.61884v-.00012A9.80912,9.80912,0,0,0,30.08271,9.5902Z"/></svg>
+
+                            </span>
+                        </button>
+                    </div>
+                </div>
+
+                <p class="mt-1 mb-3 text-base leading-[1.3] text-[#555] lg:text-sm">Lorong Gemilang 1, Taman Gemilang 1, 27000 Jerantut, Pahang</p>
+
+                
+                                <div class="mb-3 flex flex-wrap gap-1.5">
+                                            <span class="property-badge">
+                            <span class="property-badge-text">Freehold</span>
+                        </span>
+                                            <span class="property-badge">
+                            <span class="property-badge-text">RM97 psf</span>
+                        </span>
+                                    </div>
+                
+                <div class="border-t border-[#e8e8e8]">
+                    <div class="mt-2 flex flex-col gap-2 xl:flex-row xl:items-center xl:justify-between">
+                        <div>
+                                                        <p class="text-[15px] italic text-[#262626] lg:text-[15px]">
+                                Land Area: <span class="font-bold">1,819 sq.ft</span>
+                            </p>
+                                                                                                                    <p class="text-[15px] italic text-red-600 lg:text-[15px]">
+                                    To be auctioned  <span class="font-bold">today at 9:00 AM</span>
+                                </p>
+                                                    </div>
+                        <div class="flex items-baseline gap-x-3 gap-y-1 xl:flex-col xl:items-center xl:justify-start xl:gap-0">
+                            <span class="text-2xl font-bold leading-none tracking-[-0.04em] text-[#edbe1c] xl:order-2 xl:text-xl xl:font-semibold xl:tracking-normal">
+                                RM 177,147
+                            </span>
+                                                    </div>
+                    </div>
+                </div>
+            </a>
+        </div>
+
+            </article>
+<article
+            data-card-url="https://www.ngchanmau.com/property/134052/St-Mary-Residences-Kuala-Lumpur"
+            class="w-full select-none cursor-pointer overflow-hidden rounded-[16px] border shadow-[0_1px_6px_rgba(0,0,0,0.08)] h-full transition hover:shadow-[0_4px_14px_rgba(0,0,0,0.12)] border-[#d8d8d8] bg-white">
+        <div class="grid h-full w-full grid-cols-1 items-stretch xl:grid-cols-[240px_minmax(0,1fr)]">
+            <div class="relative h-[270px] overflow-hidden xl:h-auto xl:self-stretch">
+                                                        <div x-data="{
+                        active: 0,
+                        ready: false,
+                        images: [&quot;https:\/\/cdn.ngchanmau.com\/lt-auction\/property-img\/134052\/17795581794724.jpg&quot;],
+                        timer: null,
+
+                        start() {
+                            if (this.timer || this.images.length <= 1) return;
+
+                            const next = () => {
+
+                                // Last slide -> return to first then stop
+                                if (this.active >= this.images.length - 1) {
+                                    this.timer = setTimeout(() => {
+                                        this.active = 0;
+                                        this.timer = null;
+                                    }, 3500);
+
+                                    return;
+                                }
+
+                                this.timer = setTimeout(() => {
+                                    this.active++;
+                                    next();
+                                }, 3500);
+                            };
+
+                            next();
+                        },
+
+                        stop() {
+                            clearTimeout(this.timer);
+                            this.timer = null;
+                        },
+
+                        init() {
+                            this.ready = true;
+
+                            const observer = new IntersectionObserver((entries) => {
+                                entries.forEach((entry) => {
+                                    if (entry.isIntersecting) {
+                                        this.start();
+                                    } else {
+                                        this.stop();
+                                    }
+                                });
+                            }, {
+                                threshold: 0.35
+                            });
+
+                            observer.observe(this.$el);
+                        }
+                    }"
+                         class="absolute inset-0 overflow-hidden">
+                                                    <img src="https://cdn.ngchanmau.com/lt-auction/property-img/134052/thumb-17795581794724.jpg" alt="St Mary Residences Service Apartment"
+                                 class="absolute inset-0 block h-full w-full object-cover"
+                                 x-show="!ready">
+                                                <div class="flex h-full transition-transform duration-500 ease-in-out" x-show="ready" :style="`transform: translateX(-${active * 100}%)`">
+                            <template x-for="(img, i) in images" :key="i">
+                                <img :src="img" :alt="'Property image ' + (i+1)"
+                                     class="block h-full w-full min-w-full flex-shrink-0 object-cover">
+                            </template>
+                        </div>
+                        <template x-if="images.length > 1">
+                            <div>
+                                <button type="button" data-card-ignore @click.stop.prevent="active = (active - 1 + images.length) % images.length"
+                                        class="absolute left-2 top-1/2 z-20 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full bg-black/40 text-white transition hover:bg-black/70">
+                                    <i class="fa-solid fa-chevron-left text-[11px]"></i>
+                                </button>
+                                <button type="button" data-card-ignore @click.stop.prevent="active = (active + 1) % images.length"
+                                        class="absolute right-2 top-1/2 z-20 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full bg-black/40 text-white transition hover:bg-black/70">
+                                    <i class="fa-solid fa-chevron-right text-[11px]"></i>
+                                </button>
+                            </div>
+                        </template>
+                        <template x-if="images.length > 1">
+                            <div class="absolute bottom-2 left-1/2 z-20 flex -translate-x-1/2 gap-1.5">
+                                <template x-for="(img, i) in images" :key="i">
+                                    <button type="button" data-card-ignore @click.stop.prevent="active = i"
+                                            class="h-1.5 rounded-full transition-all duration-300"
+                                            :class="active === i ? 'w-4 bg-white' : 'w-1.5 bg-white/50'">
+                                    </button>
+                                </template>
+                            </div>
+                        </template>
+                    </div>
+                
+                
+                            </div>
+
+            <a href="https://www.ngchanmau.com/property/134052/St-Mary-Residences-Kuala-Lumpur"
+               class="flex h-full flex-col justify-between p-4 xl:p-3 hover:no-underline">
+                <div class="flex items-start justify-between gap-3">
+                    <div class="min-w-0">
+                        <p class="text-lg leading-[1.3] font-semibold text-[#262626] lg:text-base">St Mary Residences Service Apartment</p>
+                        <p class="text-lg leading-[1.3] font-semibold text-[#262626] lg:text-base">St Mary Residences (E&amp;O Residences), KLCC, Kuala Lumpur</p>
+                    </div>
+                    <div class="flex shrink-0 items-center gap-2">
+                                                <button type="button" data-card-ignore @click.stop.prevent="window.open($el.closest('article').dataset.cardUrl, '_blank')" class="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#999997] px-2.5 py-1.5 text-xs text-white transition hover:bg-[#C7C7C7] hover:italic xl:justify-center xl:gap-1.5 xl:font-semibold">
+                            <i class="fa-solid fa-download text-[10px]"></i>
+                            Auc Doc
+                        </button>
+                                                <button type="button"
+                                data-card-ignore
+                                @click.stop.prevent="toggleFav()"
+                                aria-label="Wishlist"
+                                class="hidden h-7 w-7 shrink-0 items-center justify-center rounded-full transition xl:inline-flex"
+                                :class="fav ? 'bg-[#EDBE1C] text-white' : 'bg-[#d4d4d4] text-white hover:bg-[#EDBE1C]'">
+
+                            <span class="flex h-full w-full items-center justify-center">
+                                <svg class="h-5 w-5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="currentColor"><path d="M30.08271,9.5902a8.20334,8.20334,0,0,0-4.21265-4.19458,8.49316,8.49316,0,0,0-5.99322-.28381,9.1229,9.1229,0,0,0-3.87671,2.585A9.13072,9.13072,0,0,0,12.123,5.11163a8.49367,8.49367,0,0,0-5.993.284A8.20606,8.20606,0,0,0,1.91712,9.59014,9.80971,9.80971,0,0,0,1.705,16.20281a18.04664,18.04664,0,0,0,6.11152,8.61884A46.79853,46.79853,0,0,0,13.603,28.91157,5.20775,5.20775,0,0,0,16,29.77727a5.18541,5.18541,0,0,0,2.38072-.92126,49.2768,49.2768,0,0,0,5.803-4.03436,18.0503,18.0503,0,0,0,6.11151-8.61884v-.00012A9.80912,9.80912,0,0,0,30.08271,9.5902Z"/></svg>
+
+                            </span>
+                        </button>
+                    </div>
+                </div>
+
+                <p class="mt-1 mb-3 text-base leading-[1.3] text-[#555] lg:text-sm">St Mary Residences, Tower A, No. 1, Jalan Tengah, 50250, Kuala Lumpur</p>
+
+                                <div class="mb-3 space-y-1 lg:space-y-0.5">
+                                            <div class="flex items-start gap-2 text-base leading-[1.3] text-[#999997] lg:text-sm">
+                            <i class="fa-solid fa-check mt-[4px] text-sm leading-none lg:mt-[3px] lg:text-sm"></i>
+                            <span>Comfortable Strategic Location in the Heart of KL City</span>
+                        </div>
+                                            <div class="flex items-start gap-2 text-base leading-[1.3] text-[#999997] lg:text-sm">
+                            <i class="fa-solid fa-check mt-[4px] text-sm leading-none lg:mt-[3px] lg:text-sm"></i>
+                            <span>7 min to Suria KLCC</span>
+                        </div>
+                                    </div>
+                
+                                <div class="mb-3 flex flex-wrap gap-1.5">
+                                            <span class="property-badge">
+                            <svg class="property-badge-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="currentColor" aria-hidden="true"><path d="M7.32659,14.07116v-.48649q0-.11214.011-.22394T7.3704,13.139q.0221-.11022.05457-.21768.03259-.10728.07549-.21108.04279-.10365.09575-.20274.05289-.09881.11534-.19237.06226-.09317.1335-.18013.07106-.08661.15045-.16614.07923-.07923.16613-.15065.08661-.07106.17993-.13344.09317-.06237.19218-.11539.0991-.05289.20253-.09589.10367-.04269.21109-.0755.10728-.03259.21747-.05457.10992-.0218.22165-.03283.11152-.0111.22393-.011h2.9647q.11214,0,.22374.011.11183.011.22178.03283.1099.02211.21734.05457.10728.03261.211.0755.10367.04309.20261.09589.0991.053.19217.11539.09347.06228.18013.13344.08659.07135.16593.15065.07953.07933.15066.16614.07106.087.13343.18013.06237.09347.1152.19237.05289.09912.09588.20274.04279.10366.0755.21108.0326.10759.05437.21768a2.23344,2.23344,0,0,1,.03284.22178q.0111.11163.01116.22394v.3834h2.12953v-.3834q0-.11214.011-.22394a2.2281,2.2281,0,0,1,.033-.22178q.0218-.11022.05437-.21768.03249-.10728.07549-.21108c.02853-.0691.06063-.13666.09575-.20274q.05289-.0991.11534-.19237c.04151-.06211.08585-.12233.13343-.18013q.07116-.08661.15052-.16614.07923-.07923.16613-.15065.08661-.07106.17986-.13344.09347-.06257.19218-.11539.09912-.05289.2028-.09589t.21088-.0755c.07173-.02173.144-.03983.21748-.05457q.11012-.0218.22165-.03283.11183-.0111.22386-.011h2.96511q.11214,0,.22393.011.11154.011.22165.03283.11011.02211.21747.05457.1073.03261.211.0755.10365.04309.2026.09589.09882.053.19218.11539.09315.06228.18013.13344.0866.07135.16593.15065.07923.07933.15045.16614.07137.087.13364.18013.06237.09347.1152.19237.05288.09912.09568.20274.0431.10366.07556.21108.03251.10759.05451.21768.0218.10982.0329.22178.011.11163.0109.22394v.46193a6.96281,6.96281,0,0,1,1.68926.47673,7.03708,7.03708,0,0,1,.69118.33772V4.91173a.45357.45357,0,0,0-.03472-.17482.45188.45188,0,0,0-.09891-.14816.45473.45473,0,0,0-.06931-.05686.44657.44657,0,0,0-.07892-.04226.45357.45357,0,0,0-.17482-.03472H24.97789a.44037.44037,0,0,0-.08909.00868.454.454,0,0,0-.08573.026.44732.44732,0,0,0-.07893.04212.455.455,0,0,0-.06924.05679.458.458,0,0,0-.09911.14837.45033.45033,0,0,0-.02591.08573.45593.45593,0,0,0-.00888.08909V7.33544H7.32659V4.91173a.45593.45593,0,0,0-.00888-.08909.45291.45291,0,0,0-.0681-.16479.46225.46225,0,0,0-.126-.126.45907.45907,0,0,0-.16458-.0683.45748.45748,0,0,0-.08916-.00868H5.4027a.45289.45289,0,0,0-.17482.03472.447.447,0,0,0-.07893.04226.45813.45813,0,0,0-.12609.126.467.467,0,0,0-.04213.07906.45357.45357,0,0,0-.03472.17482V14.94866a7.05046,7.05046,0,0,1,2.38058-.8775Z"/><path d="M23.46229,14.23917H8.53771A6.79088,6.79088,0,0,0,1.7489,21.03236v3.12289h1.888V22.48376a1.00385,1.00385,0,0,1,.45406-.80705,1.69474,1.69474,0,0,1,.97944-.29324H26.92937a1.69567,1.69567,0,0,1,.97944.29324,1.004,1.004,0,0,1,.45419.80705v1.67149h1.8881V21.03236A6.79135,6.79135,0,0,0,23.46229,14.23917Z"/><path d="M26.92937,21.65457H5.07043c-.64206,0-1.1624.37136-1.1624.82919v5.67909c0,.17993.20429.32548.45668.32548H5.83179c.2522,0,.45668-.146.45668-.32548V26.15566H25.71132v2.00773c0,.18013.20449.32547.45669.32547h1.46721c.25226,0,.45668-.14574.45668-.32547V22.48376C28.0919,22.02593,27.57143,21.65457,26.92937,21.65457Z"/></svg>
+ <span class="property-badge-text">1</span>
+                        </span>
+                                            <span class="property-badge">
+                            <svg class="property-badge-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="currentColor" aria-hidden="true"><path d="M31.05816,18.69944v-.01889a.07022.07022,0,0,1-.00473-.02834.24918.24918,0,0,0-.00473-.06142.16064.16064,0,0,0-.00473-.04726c0-.01888-.0047-.0378-.0047-.052a.17.17,0,0,1-.00945-.052c-.00473-.01891-.00473-.03307-.00946-.052,0-.01889-.00473-.03305-.00473-.052-.00943-.05669-.01889-.11338-.033-.16533-.00946-.04726-.02365-.09449-.03308-.137l-.01418-.05669a.45578.45578,0,0,0-.02834-.09919.69026.69026,0,0,0-.02362-.09449c-.00473-.01418-.01419-.03307-.02361-.06141a2.04223,2.04223,0,0,0-.274-.43461c-.03307-.03781-.06615-.08034-.104-.12284-.54326-.6094-1.75263-1.88965-2.48017-2.655.22678-.01419.45826-.03781.69919-.06615.39682-.052.77-.12283,1.11489-.20313a.48981.48981,0,0,0,.34015-.38266,3.12745,3.12745,0,0,0,.06612-.64247,3.51666,3.51666,0,0,0-.06142-.63778.47987.47987,0,0,0-.36846-.39208,7.73774,7.73774,0,0,0-1.16688-.09921,7.24052,7.24052,0,0,0-1.2566.09448.48317.48317,0,0,0-.3732.4535c-.01418.13229-.02364.274-.02834.41573l-.06142-.11338-.68027-1.27079L25.89,11.03688l-.16533-.30705-.49606-.93067-.4913-.91175a.6049.6049,0,0,0-.05195-.09449c-.00946-.00943-.01419-.02361-.02362-.033-.00946-.01419-.01891-.03307-.02834-.04726-.01419-.01416-.02365-.03307-.0378-.04723a1.90172,1.90172,0,0,0-.16064-.17952,2.2282,2.2282,0,0,0-1.37471-.58106c-.20786-.00945-.411-.02364-.61886-.0378-.1937-.01418-.38738-.02361-.58578-.0378-.17009-.00946-.34016-.01416-.51495-.02361l-.52437-.02835c-.58578-.02834-1.1763-.04726-1.78573-.06614h-.00473c-.052-.00473-.10865-.00473-.1606-.00473-.7039-.01889-1.422-.03307-2.15421-.03777H15.27486c-.72754.00942-1.44561.01888-2.1495.03777-.64248.01891-1.27079.04253-1.88965.07087-.09446.00473-.18422.00946-.27871.01416-.137.00473-.274.01419-.41573.01891-.13229.00943-.26928.01416-.40157.02362-.1984.01416-.39208.02361-.58578.03307-.20787.01416-.41573.02835-.61886.0425a2.20218,2.20218,0,0,0-1.37471.58109,1.14984,1.14984,0,0,0-.16063.17952c-.01416.01416-.02362.033-.03778.04723a.40806.40806,0,0,0-.03307.04723A.09855.09855,0,0,1,7.31,8.79292c-.01889.03307-.03778.06142-.05669.09449l-.48657.91648-.49606.92594-.16533.31178-.33542.62832L5.08961,12.936l-.06139.11811c-.00946-.14645-.01418-.28817-.02834-.42046a.48231.48231,0,0,0-.378-.4535,7.18411,7.18411,0,0,0-1.25188-.09448,7.85953,7.85953,0,0,0-1.17161.09921.48108.48108,0,0,0-.36373.39208,3.24438,3.24438,0,0,0,.00473,1.28025.48238.48238,0,0,0,.34012.38266,11.00145,11.00145,0,0,0,1.11489.20313c.24093.02834.47714.052.70389.06615-.72751.7653-1.93688,2.04555-2.48017,2.65968-.03777.0425-.07557.0803-.10865.11811a2.042,2.042,0,0,0-.274.43934.44089.44089,0,0,0-.01889.06141.75219.75219,0,0,0-.03307.09449.78222.78222,0,0,1-.02835.09919.20047.20047,0,0,1-.00945.052c-.01416.04726-.02362.08976-.03305.137-.01418.05668-.02364.11337-.03307.16533a.237.237,0,0,0-.00946.05669c-.00473.01418-.00473.03307-.00945.052,0,.01416-.00473.033-.00473.04723-.0047.01889-.0047.0378-.00943.052a.14557.14557,0,0,1-.00473.04726.24946.24946,0,0,1-.00473.06142c0,.00942-.00473.01888-.00473.02834v.01889L.78594,22.35591V22.559a3.6982,3.6982,0,0,0,.64247,2.31484v2.40456A1.15122,1.15122,0,0,0,2.5811,28.43113H5.15575a1.15524,1.15524,0,0,0,1.15742-1.15269V25.45966H25.6821v1.81878a1.15122,1.15122,0,0,0,1.15269,1.15269h2.57938a1.15122,1.15122,0,0,0,1.15269-1.15269V24.87388a3.69826,3.69826,0,0,0,.64248-2.31484,1.02815,1.02815,0,0,0,.00472-.1181v-.085Zm-25.7087-4.658.02834-.0378.00943-.02834,1.044-1.95107.33543-.62832.16533-.30705.496-.93067.4866-.91175A.17737.17737,0,0,0,7.943,9.19922c.00473-.00473.00473-.00946.00946-.01419l.0047-.00473a.06559.06559,0,0,1,.01419-.01888c.00472-.00946.01415-.01889.01888-.02835.02835-.03307.06142-.06614.08976-.09448a1.4648,1.4648,0,0,1,.907-.3732c.2362-.01891.43464-.02834.61416-.04253.19367-.01416.38738-.02361.58105-.03307.13229-.00943.26455-.01889.40154-.02362.137-.00945.274-.01415.411-.01888.09449-.00473.18425-.00946.274-.01419.61886-.02834,1.2519-.052,1.88022-.07084.71332-.01892,1.4314-.03308,2.13056-.0378h1.42669c.7039.00472,1.422.01415,2.14.0378.052,0,.10392,0,.15587.0047h.01892c.59052.01418,1.181.0378,1.76209.06614.17006.00946.34485.01892.51494.02362h.02362c.16533.00945.33069.01891.4913.02834.1937.00946.38738.02364.58106.0378.18424.00946.37795.02362.61416.0378a1.46483,1.46483,0,0,1,.907.3732.52969.52969,0,0,1,.085.09449.12486.12486,0,0,1,.02362.02834.0645.0645,0,0,0,.01418.01889l.00473.00945c.0047.00473.0047.00946.00943.01419l.02834.0425.4866.91648.496.92594.16533.31178.33543.62359L26.64581,14.032v.00473c.00946.01889.01892.0425.02835.05669H5.32112A.526.526,0,0,0,5.34946,14.04145Zm20.23342,1.43613c-.34012.496-.822,1.2141-1.20937,1.79516-.274.42045-.51492.77949-.61413.92594-.01416.01889-.02835.0425-.03781.05669l-.1228-.08976a.49688.49688,0,0,0,.03777-.052c.09922-.14645.34016-.50076.61416-.92121.38736-.58106.874-1.30387,1.20938-1.79989ZM8.3965,18.17034l-.1228.085L8.269,18.24591a.2888.2888,0,0,0-.03307-.04723c-.09922-.14172-.33543-.496-.61414-.91175-.38738-.58579-.86925-1.31333-1.20937-1.80463l.12283-.085c.34012.496.822,1.21881,1.21408,1.80462.274.41573.51494.77.60943.91176.00943.01416.02361.03307.03307.04723ZM4.99515,23.88179a.31053.31053,0,0,1-.30708.31181H3.45035a.31053.31053,0,0,1-.30708-.31181v-.55271a.30646.30646,0,0,1,.30708-.30706H4.68807a.30646.30646,0,0,1,.30708.30706ZM3.86135,21.208a1.0227,1.0227,0,0,1-.55272-.12284,1.19823,1.19823,0,0,1-.38738-.6,4.347,4.347,0,0,1-.44407-2.0786.88393.88393,0,0,1,.17006-.47714.95694.95694,0,0,1,.94483-.17006,13.39275,13.39275,0,0,1,3.7368,1.45974,2.42037,2.42037,0,0,1,.70862.5291,1.25157,1.25157,0,0,1,.15588,1.34639.19886.19886,0,0,1-.02362.03307.942.942,0,0,1-.79365.222Q5.61875,21.27883,3.86135,21.208Zm4.89419,2.67384a.31456.31456,0,0,1-.31178.31181H5.80769a.3105.3105,0,0,1-.30705-.31181v-.55271a.30643.30643,0,0,1,.30705-.30706H8.44376a.3105.3105,0,0,1,.31178.30706Zm13.563-4.36509-.61886,1.88492a.50524.50524,0,0,1-.48187.34488h-10.445a.50373.50373,0,0,1-.47714-.34488L9.67675,19.5167a.50367.50367,0,0,1,.47714-.66136H21.84138A.50165.50165,0,0,1,22.31852,19.5167Zm4.17614,4.36509a.31052.31052,0,0,1-.30708.31181h-2.6408a.3105.3105,0,0,1-.307-.31181v-.55271a.30644.30644,0,0,1,.307-.30706h2.6408a.30646.30646,0,0,1,.30708.30706Zm2.35734,0a.31053.31053,0,0,1-.30708.31181H27.3072a.31053.31053,0,0,1-.30708-.31181v-.55271a.30646.30646,0,0,1,.30708-.30706h1.23772a.30646.30646,0,0,1,.30708.30706Zm.222-3.39665a1.20549,1.20549,0,0,1-.39211.6.99706.99706,0,0,1-.548.12284q-1.75736.07084-3.51948.14171a.93644.93644,0,0,1-.78892-.222.19827.19827,0,0,1-.02361-.03307,1.26,1.26,0,0,1,.15117-1.34639,2.48312,2.48312,0,0,1,.70862-.5291,13.47834,13.47834,0,0,1,3.7415-1.45974.9482.9482,0,0,1,.9401.17006.88867.88867,0,0,1,.17479.47714A4.40316,4.40316,0,0,1,29.074,20.48514Z"/></svg> <span class="property-badge-text">1</span>
+                        </span>
+                                            <span class="property-badge">
+                            <span class="property-badge-text">Freehold</span>
+                        </span>
+                                            <span class="property-badge">
+                            <span class="property-badge-text">RM876 psf</span>
+                        </span>
+                                    </div>
+                
+                <div class="border-t border-[#e8e8e8]">
+                    <div class="mt-2 flex flex-col gap-2 xl:flex-row xl:items-center xl:justify-between">
+                        <div>
+                                                        <p class="text-[15px] italic text-[#262626] lg:text-[15px]">
+                                Built Up: <span class="font-bold">1,141 sq.ft</span>
+                            </p>
+                                                                                                                    <p class="text-[15px] italic text-red-600 lg:text-[15px]">
+                                    To be auctioned  <span class="font-bold">today at 9:00 AM</span>
+                                </p>
+                                                    </div>
+                        <div class="flex items-baseline gap-x-3 gap-y-1 xl:flex-col xl:items-center xl:justify-start xl:gap-0">
+                            <span class="text-2xl font-bold leading-none tracking-[-0.04em] text-[#edbe1c] xl:order-2 xl:text-xl xl:font-semibold xl:tracking-normal">
+                                RM 1,000,000
+                            </span>
+                                                    </div>
+                    </div>
+                </div>
+            </a>
+        </div>
+
+            </article>
+<article
+            data-card-url="https://www.ngchanmau.com/property/134256/Pangsapuri-Seroja-Shah-Alam-Selangor"
+            class="w-full select-none cursor-pointer overflow-hidden rounded-[16px] border shadow-[0_1px_6px_rgba(0,0,0,0.08)] h-full transition hover:shadow-[0_4px_14px_rgba(0,0,0,0.12)] border-[#d8d8d8] bg-white">
+        <div class="grid h-full w-full grid-cols-1 items-stretch xl:grid-cols-[240px_minmax(0,1fr)]">
+            <div class="relative h-[270px] overflow-hidden xl:h-auto xl:self-stretch">
+                                                        <div x-data="{
+                        active: 0,
+                        ready: false,
+                        images: [&quot;https:\/\/cdn.ngchanmau.com\/lt-auction\/property-img\/134256\/17823072642375.jpg&quot;,&quot;https:\/\/cdn.ngchanmau.com\/lt-auction\/property-img\/134256\/17824515582179.jpg&quot;,&quot;https:\/\/cdn.ngchanmau.com\/lt-auction\/property-img\/134256\/17823072743541.jpg&quot;],
+                        timer: null,
+
+                        start() {
+                            if (this.timer || this.images.length <= 1) return;
+
+                            const next = () => {
+
+                                // Last slide -> return to first then stop
+                                if (this.active >= this.images.length - 1) {
+                                    this.timer = setTimeout(() => {
+                                        this.active = 0;
+                                        this.timer = null;
+                                    }, 3500);
+
+                                    return;
+                                }
+
+                                this.timer = setTimeout(() => {
+                                    this.active++;
+                                    next();
+                                }, 3500);
+                            };
+
+                            next();
+                        },
+
+                        stop() {
+                            clearTimeout(this.timer);
+                            this.timer = null;
+                        },
+
+                        init() {
+                            this.ready = true;
+
+                            const observer = new IntersectionObserver((entries) => {
+                                entries.forEach((entry) => {
+                                    if (entry.isIntersecting) {
+                                        this.start();
+                                    } else {
+                                        this.stop();
+                                    }
+                                });
+                            }, {
+                                threshold: 0.35
+                            });
+
+                            observer.observe(this.$el);
+                        }
+                    }"
+                         class="absolute inset-0 overflow-hidden">
+                                                    <img src="https://cdn.ngchanmau.com/lt-auction/property-img/134256/thumb-17823072642375.jpg" alt="Apartment"
+                                 class="absolute inset-0 block h-full w-full object-cover"
+                                 x-show="!ready">
+                                                <div class="flex h-full transition-transform duration-500 ease-in-out" x-show="ready" :style="`transform: translateX(-${active * 100}%)`">
+                            <template x-for="(img, i) in images" :key="i">
+                                <img :src="img" :alt="'Property image ' + (i+1)"
+                                     class="block h-full w-full min-w-full flex-shrink-0 object-cover">
+                            </template>
+                        </div>
+                        <template x-if="images.length > 1">
+                            <div>
+                                <button type="button" data-card-ignore @click.stop.prevent="active = (active - 1 + images.length) % images.length"
+                                        class="absolute left-2 top-1/2 z-20 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full bg-black/40 text-white transition hover:bg-black/70">
+                                    <i class="fa-solid fa-chevron-left text-[11px]"></i>
+                                </button>
+                                <button type="button" data-card-ignore @click.stop.prevent="active = (active + 1) % images.length"
+                                        class="absolute right-2 top-1/2 z-20 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full bg-black/40 text-white transition hover:bg-black/70">
+                                    <i class="fa-solid fa-chevron-right text-[11px]"></i>
+                                </button>
+                            </div>
+                        </template>
+                        <template x-if="images.length > 1">
+                            <div class="absolute bottom-2 left-1/2 z-20 flex -translate-x-1/2 gap-1.5">
+                                <template x-for="(img, i) in images" :key="i">
+                                    <button type="button" data-card-ignore @click.stop.prevent="active = i"
+                                            class="h-1.5 rounded-full transition-all duration-300"
+                                            :class="active === i ? 'w-4 bg-white' : 'w-1.5 bg-white/50'">
+                                    </button>
+                                </template>
+                            </div>
+                        </template>
+                    </div>
+                
+                
+                            </div>
+
+            <a href="https://www.ngchanmau.com/property/134256/Pangsapuri-Seroja-Shah-Alam-Selangor"
+               class="flex h-full flex-col justify-between p-4 xl:p-3 hover:no-underline">
+                <div class="flex items-start justify-between gap-3">
+                    <div class="min-w-0">
+                        <p class="text-lg leading-[1.3] font-semibold text-[#262626] lg:text-base">Apartment</p>
+                        <p class="text-lg leading-[1.3] font-semibold text-[#262626] lg:text-base">Pangsapuri Seroja, Shah Alam, Selangor</p>
+                    </div>
+                    <div class="flex shrink-0 items-center gap-2">
+                                                <button type="button" data-card-ignore @click.stop.prevent="window.open($el.closest('article').dataset.cardUrl, '_blank')" class="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#999997] px-2.5 py-1.5 text-xs text-white transition hover:bg-[#C7C7C7] hover:italic xl:justify-center xl:gap-1.5 xl:font-semibold">
+                            <i class="fa-solid fa-download text-[10px]"></i>
+                            Auc Doc
+                        </button>
+                                                <button type="button"
+                                data-card-ignore
+                                @click.stop.prevent="toggleFav()"
+                                aria-label="Wishlist"
+                                class="hidden h-7 w-7 shrink-0 items-center justify-center rounded-full transition xl:inline-flex"
+                                :class="fav ? 'bg-[#EDBE1C] text-white' : 'bg-[#d4d4d4] text-white hover:bg-[#EDBE1C]'">
+
+                            <span class="flex h-full w-full items-center justify-center">
+                                <svg class="h-5 w-5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="currentColor"><path d="M30.08271,9.5902a8.20334,8.20334,0,0,0-4.21265-4.19458,8.49316,8.49316,0,0,0-5.99322-.28381,9.1229,9.1229,0,0,0-3.87671,2.585A9.13072,9.13072,0,0,0,12.123,5.11163a8.49367,8.49367,0,0,0-5.993.284A8.20606,8.20606,0,0,0,1.91712,9.59014,9.80971,9.80971,0,0,0,1.705,16.20281a18.04664,18.04664,0,0,0,6.11152,8.61884A46.79853,46.79853,0,0,0,13.603,28.91157,5.20775,5.20775,0,0,0,16,29.77727a5.18541,5.18541,0,0,0,2.38072-.92126,49.2768,49.2768,0,0,0,5.803-4.03436,18.0503,18.0503,0,0,0,6.11151-8.61884v-.00012A9.80912,9.80912,0,0,0,30.08271,9.5902Z"/></svg>
+
+                            </span>
+                        </button>
+                    </div>
+                </div>
+
+                <p class="mt-1 mb-3 text-base leading-[1.3] text-[#555] lg:text-sm">Block 2, Pangsapuri Seroja, No. 2, Jalan Setia Murni U13/50, Setia Alam, Seksyen U13, 40170 Shah Alam, Selangor</p>
+
+                                <div class="mb-3 space-y-1 lg:space-y-0.5">
+                                            <div class="flex items-start gap-2 text-base leading-[1.3] text-[#999997] lg:text-sm">
+                            <i class="fa-solid fa-check mt-[4px] text-sm leading-none lg:mt-[3px] lg:text-sm"></i>
+                            <span>Next to Persiaran Setia Alam</span>
+                        </div>
+                                            <div class="flex items-start gap-2 text-base leading-[1.3] text-[#999997] lg:text-sm">
+                            <i class="fa-solid fa-check mt-[4px] text-sm leading-none lg:mt-[3px] lg:text-sm"></i>
+                            <span>3 min to Setia City Mall</span>
+                        </div>
+                                    </div>
+                
+                                <div class="mb-3 flex flex-wrap gap-1.5">
+                                            <span class="property-badge">
+                            <span class="property-badge-text">Freehold</span>
+                        </span>
+                                            <span class="property-badge">
+                            <span class="property-badge-text">RM170 psf</span>
+                        </span>
+                                    </div>
+                
+                <div class="border-t border-[#e8e8e8]">
+                    <div class="mt-2 flex flex-col gap-2 xl:flex-row xl:items-center xl:justify-between">
+                        <div>
+                                                        <p class="text-[15px] italic text-[#262626] lg:text-[15px]">
+                                Built Up: <span class="font-bold">667 sq.ft</span>
+                            </p>
+                                                                                                                    <p class="text-[15px] italic text-red-600 lg:text-[15px]">
+                                    To be auctioned  <span class="font-bold">today at 9:00 AM</span>
+                                </p>
+                                                    </div>
+                        <div class="flex items-baseline gap-x-3 gap-y-1 xl:flex-col xl:items-center xl:justify-start xl:gap-0">
+                            <span class="text-2xl font-bold leading-none tracking-[-0.04em] text-[#edbe1c] xl:order-2 xl:text-xl xl:font-semibold xl:tracking-normal">
+                                RM 114,000
+                            </span>
+                                                            <span class="relative text-[20px] font-semibold leading-none tracking-[-0.04em] text-black xl:text-lg xl:tracking-normal">
+                                    RM 140,000
+                                    <span class="price-strike-line bg-black"></span>
+                                </span>
+                                                    </div>
+                    </div>
+                </div>
+            </a>
+        </div>
+
+            </article>
+<article
+            data-card-url="https://www.ngchanmau.com/property/134260/Taman-Mutiara-Indah-Puchong-Selangor"
+            class="w-full select-none cursor-pointer overflow-hidden rounded-[16px] border shadow-[0_1px_6px_rgba(0,0,0,0.08)] h-full transition hover:shadow-[0_4px_14px_rgba(0,0,0,0.12)] border-[#d8d8d8] bg-white">
+        <div class="grid h-full w-full grid-cols-1 items-stretch xl:grid-cols-[240px_minmax(0,1fr)]">
+            <div class="relative h-[270px] overflow-hidden xl:h-auto xl:self-stretch">
+                                                        <div x-data="{
+                        active: 0,
+                        ready: false,
+                        images: [&quot;https:\/\/cdn.ngchanmau.com\/lt-auction\/property-img\/134260\/1783045860012.jpeg&quot;,&quot;https:\/\/cdn.ngchanmau.com\/lt-auction\/property-img\/134260\/17829747293571.jpg&quot;],
+                        timer: null,
+
+                        start() {
+                            if (this.timer || this.images.length <= 1) return;
+
+                            const next = () => {
+
+                                // Last slide -> return to first then stop
+                                if (this.active >= this.images.length - 1) {
+                                    this.timer = setTimeout(() => {
+                                        this.active = 0;
+                                        this.timer = null;
+                                    }, 3500);
+
+                                    return;
+                                }
+
+                                this.timer = setTimeout(() => {
+                                    this.active++;
+                                    next();
+                                }, 3500);
+                            };
+
+                            next();
+                        },
+
+                        stop() {
+                            clearTimeout(this.timer);
+                            this.timer = null;
+                        },
+
+                        init() {
+                            this.ready = true;
+
+                            const observer = new IntersectionObserver((entries) => {
+                                entries.forEach((entry) => {
+                                    if (entry.isIntersecting) {
+                                        this.start();
+                                    } else {
+                                        this.stop();
+                                    }
+                                });
+                            }, {
+                                threshold: 0.35
+                            });
+
+                            observer.observe(this.$el);
+                        }
+                    }"
+                         class="absolute inset-0 overflow-hidden">
+                                                    <img src="https://cdn.ngchanmau.com/lt-auction/property-img/134260/thumb-1783045860012.jpeg" alt="2 Storey Terrace House, Intermediate"
+                                 class="absolute inset-0 block h-full w-full object-cover"
+                                 x-show="!ready">
+                                                <div class="flex h-full transition-transform duration-500 ease-in-out" x-show="ready" :style="`transform: translateX(-${active * 100}%)`">
+                            <template x-for="(img, i) in images" :key="i">
+                                <img :src="img" :alt="'Property image ' + (i+1)"
+                                     class="block h-full w-full min-w-full flex-shrink-0 object-cover">
+                            </template>
+                        </div>
+                        <template x-if="images.length > 1">
+                            <div>
+                                <button type="button" data-card-ignore @click.stop.prevent="active = (active - 1 + images.length) % images.length"
+                                        class="absolute left-2 top-1/2 z-20 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full bg-black/40 text-white transition hover:bg-black/70">
+                                    <i class="fa-solid fa-chevron-left text-[11px]"></i>
+                                </button>
+                                <button type="button" data-card-ignore @click.stop.prevent="active = (active + 1) % images.length"
+                                        class="absolute right-2 top-1/2 z-20 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full bg-black/40 text-white transition hover:bg-black/70">
+                                    <i class="fa-solid fa-chevron-right text-[11px]"></i>
+                                </button>
+                            </div>
+                        </template>
+                        <template x-if="images.length > 1">
+                            <div class="absolute bottom-2 left-1/2 z-20 flex -translate-x-1/2 gap-1.5">
+                                <template x-for="(img, i) in images" :key="i">
+                                    <button type="button" data-card-ignore @click.stop.prevent="active = i"
+                                            class="h-1.5 rounded-full transition-all duration-300"
+                                            :class="active === i ? 'w-4 bg-white' : 'w-1.5 bg-white/50'">
+                                    </button>
+                                </template>
+                            </div>
+                        </template>
+                    </div>
+                
+                
+                            </div>
+
+            <a href="https://www.ngchanmau.com/property/134260/Taman-Mutiara-Indah-Puchong-Selangor"
+               class="flex h-full flex-col justify-between p-4 xl:p-3 hover:no-underline">
+                <div class="flex items-start justify-between gap-3">
+                    <div class="min-w-0">
+                        <p class="text-lg leading-[1.3] font-semibold text-[#262626] lg:text-base">2 Storey Terrace House, Intermediate</p>
+                        <p class="text-lg leading-[1.3] font-semibold text-[#262626] lg:text-base">Taman Mutiara Indah, Puchong, Selangor</p>
+                    </div>
+                    <div class="flex shrink-0 items-center gap-2">
+                                                <button type="button" data-card-ignore @click.stop.prevent="window.open($el.closest('article').dataset.cardUrl, '_blank')" class="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#999997] px-2.5 py-1.5 text-xs text-white transition hover:bg-[#C7C7C7] hover:italic xl:justify-center xl:gap-1.5 xl:font-semibold">
+                            <i class="fa-solid fa-download text-[10px]"></i>
+                            Auc Doc
+                        </button>
+                                                <button type="button"
+                                data-card-ignore
+                                @click.stop.prevent="toggleFav()"
+                                aria-label="Wishlist"
+                                class="hidden h-7 w-7 shrink-0 items-center justify-center rounded-full transition xl:inline-flex"
+                                :class="fav ? 'bg-[#EDBE1C] text-white' : 'bg-[#d4d4d4] text-white hover:bg-[#EDBE1C]'">
+
+                            <span class="flex h-full w-full items-center justify-center">
+                                <svg class="h-5 w-5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="currentColor"><path d="M30.08271,9.5902a8.20334,8.20334,0,0,0-4.21265-4.19458,8.49316,8.49316,0,0,0-5.99322-.28381,9.1229,9.1229,0,0,0-3.87671,2.585A9.13072,9.13072,0,0,0,12.123,5.11163a8.49367,8.49367,0,0,0-5.993.284A8.20606,8.20606,0,0,0,1.91712,9.59014,9.80971,9.80971,0,0,0,1.705,16.20281a18.04664,18.04664,0,0,0,6.11152,8.61884A46.79853,46.79853,0,0,0,13.603,28.91157,5.20775,5.20775,0,0,0,16,29.77727a5.18541,5.18541,0,0,0,2.38072-.92126,49.2768,49.2768,0,0,0,5.803-4.03436,18.0503,18.0503,0,0,0,6.11151-8.61884v-.00012A9.80912,9.80912,0,0,0,30.08271,9.5902Z"/></svg>
+
+                            </span>
+                        </button>
+                    </div>
+                </div>
+
+                <p class="mt-1 mb-3 text-base leading-[1.3] text-[#555] lg:text-sm">Jalan Mutiara Indah 2/8, Taman Mutiara Indah, 47160 Puchong, Selangor</p>
+
+                                <div class="mb-3 space-y-1 lg:space-y-0.5">
+                                            <div class="flex items-start gap-2 text-base leading-[1.3] text-[#999997] lg:text-sm">
+                            <i class="fa-solid fa-check mt-[4px] text-sm leading-none lg:mt-[3px] lg:text-sm"></i>
+                            <span>Guard &amp; Gated Community</span>
+                        </div>
+                                            <div class="flex items-start gap-2 text-base leading-[1.3] text-[#999997] lg:text-sm">
+                            <i class="fa-solid fa-check mt-[4px] text-sm leading-none lg:mt-[3px] lg:text-sm"></i>
+                            <span>8 min to AEON BiG Puchong Utama</span>
+                        </div>
+                                    </div>
+                
+                                <div class="mb-3 flex flex-wrap gap-1.5">
+                                            <span class="property-badge">
+                            <span class="property-badge-text">RM170 psf</span>
+                        </span>
+                                    </div>
+                
+                <div class="border-t border-[#e8e8e8]">
+                    <div class="mt-2 flex flex-col gap-2 xl:flex-row xl:items-center xl:justify-between">
+                        <div>
+                                                        <p class="text-[15px] italic text-[#262626] lg:text-[15px]">
+                                Built Up: <span class="font-bold">1,995 sq.ft</span>
+                            </p>
+                                                                                                                    <p class="text-[15px] italic text-red-600 lg:text-[15px]">
+                                    To be auctioned  <span class="font-bold">today at 9:00 AM</span>
+                                </p>
+                                                    </div>
+                        <div class="flex items-baseline gap-x-3 gap-y-1 xl:flex-col xl:items-center xl:justify-start xl:gap-0">
+                            <span class="text-2xl font-bold leading-none tracking-[-0.04em] text-[#edbe1c] xl:order-2 xl:text-xl xl:font-semibold xl:tracking-normal">
+                                RM 454,000
+                            </span>
+                                                            <span class="relative text-[20px] font-semibold leading-none tracking-[-0.04em] text-black xl:text-lg xl:tracking-normal">
+                                    RM 870,000
+                                    <span class="price-strike-line bg-black"></span>
+                                </span>
+                                                    </div>
+                    </div>
+                </div>
+            </a>
+        </div>
+
+            </article>
+<article
+            data-card-url="https://www.ngchanmau.com/property/134267/Pangsapuri-Laguna-Biru-Rawang-Selangor"
+            class="w-full select-none cursor-pointer overflow-hidden rounded-[16px] border shadow-[0_1px_6px_rgba(0,0,0,0.08)] h-full transition hover:shadow-[0_4px_14px_rgba(0,0,0,0.12)] border-[#d8d8d8] bg-white">
+        <div class="grid h-full w-full grid-cols-1 items-stretch xl:grid-cols-[240px_minmax(0,1fr)]">
+            <div class="relative h-[270px] overflow-hidden xl:h-auto xl:self-stretch">
+                                                        <div x-data="{
+                        active: 0,
+                        ready: false,
+                        images: [&quot;https:\/\/cdn.ngchanmau.com\/lt-auction\/property-img\/134267\/17818826788004.jpg&quot;,&quot;https:\/\/cdn.ngchanmau.com\/lt-auction\/property-img\/134267\/17821981102568.jpg&quot;,&quot;https:\/\/cdn.ngchanmau.com\/lt-auction\/property-img\/134267\/&quot;],
+                        timer: null,
+
+                        start() {
+                            if (this.timer || this.images.length <= 1) return;
+
+                            const next = () => {
+
+                                // Last slide -> return to first then stop
+                                if (this.active >= this.images.length - 1) {
+                                    this.timer = setTimeout(() => {
+                                        this.active = 0;
+                                        this.timer = null;
+                                    }, 3500);
+
+                                    return;
+                                }
+
+                                this.timer = setTimeout(() => {
+                                    this.active++;
+                                    next();
+                                }, 3500);
+                            };
+
+                            next();
+                        },
+
+                        stop() {
+                            clearTimeout(this.timer);
+                            this.timer = null;
+                        },
+
+                        init() {
+                            this.ready = true;
+
+                            const observer = new IntersectionObserver((entries) => {
+                                entries.forEach((entry) => {
+                                    if (entry.isIntersecting) {
+                                        this.start();
+                                    } else {
+                                        this.stop();
+                                    }
+                                });
+                            }, {
+                                threshold: 0.35
+                            });
+
+                            observer.observe(this.$el);
+                        }
+                    }"
+                         class="absolute inset-0 overflow-hidden">
+                                                    <img src="https://cdn.ngchanmau.com/lt-auction/property-img/134267/thumb-17821981102568.jpg" alt="Apartment"
+                                 class="absolute inset-0 block h-full w-full object-cover"
+                                 x-show="!ready">
+                                                <div class="flex h-full transition-transform duration-500 ease-in-out" x-show="ready" :style="`transform: translateX(-${active * 100}%)`">
+                            <template x-for="(img, i) in images" :key="i">
+                                <img :src="img" :alt="'Property image ' + (i+1)"
+                                     class="block h-full w-full min-w-full flex-shrink-0 object-cover">
+                            </template>
+                        </div>
+                        <template x-if="images.length > 1">
+                            <div>
+                                <button type="button" data-card-ignore @click.stop.prevent="active = (active - 1 + images.length) % images.length"
+                                        class="absolute left-2 top-1/2 z-20 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full bg-black/40 text-white transition hover:bg-black/70">
+                                    <i class="fa-solid fa-chevron-left text-[11px]"></i>
+                                </button>
+                                <button type="button" data-card-ignore @click.stop.prevent="active = (active + 1) % images.length"
+                                        class="absolute right-2 top-1/2 z-20 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full bg-black/40 text-white transition hover:bg-black/70">
+                                    <i class="fa-solid fa-chevron-right text-[11px]"></i>
+                                </button>
+                            </div>
+                        </template>
+                        <template x-if="images.length > 1">
+                            <div class="absolute bottom-2 left-1/2 z-20 flex -translate-x-1/2 gap-1.5">
+                                <template x-for="(img, i) in images" :key="i">
+                                    <button type="button" data-card-ignore @click.stop.prevent="active = i"
+                                            class="h-1.5 rounded-full transition-all duration-300"
+                                            :class="active === i ? 'w-4 bg-white' : 'w-1.5 bg-white/50'">
+                                    </button>
+                                </template>
+                            </div>
+                        </template>
+                    </div>
+                
+                
+                            </div>
+
+            <a href="https://www.ngchanmau.com/property/134267/Pangsapuri-Laguna-Biru-Rawang-Selangor"
+               class="flex h-full flex-col justify-between p-4 xl:p-3 hover:no-underline">
+                <div class="flex items-start justify-between gap-3">
+                    <div class="min-w-0">
+                        <p class="text-lg leading-[1.3] font-semibold text-[#262626] lg:text-base">Apartment</p>
+                        <p class="text-lg leading-[1.3] font-semibold text-[#262626] lg:text-base">Pangsapuri Laguna Biru, Rawang, Selangor</p>
+                    </div>
+                    <div class="flex shrink-0 items-center gap-2">
+                                                <button type="button" data-card-ignore @click.stop.prevent="window.open($el.closest('article').dataset.cardUrl, '_blank')" class="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#999997] px-2.5 py-1.5 text-xs text-white transition hover:bg-[#C7C7C7] hover:italic xl:justify-center xl:gap-1.5 xl:font-semibold">
+                            <i class="fa-solid fa-download text-[10px]"></i>
+                            Auc Doc
+                        </button>
+                                                <button type="button"
+                                data-card-ignore
+                                @click.stop.prevent="toggleFav()"
+                                aria-label="Wishlist"
+                                class="hidden h-7 w-7 shrink-0 items-center justify-center rounded-full transition xl:inline-flex"
+                                :class="fav ? 'bg-[#EDBE1C] text-white' : 'bg-[#d4d4d4] text-white hover:bg-[#EDBE1C]'">
+
+                            <span class="flex h-full w-full items-center justify-center">
+                                <svg class="h-5 w-5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="currentColor"><path d="M30.08271,9.5902a8.20334,8.20334,0,0,0-4.21265-4.19458,8.49316,8.49316,0,0,0-5.99322-.28381,9.1229,9.1229,0,0,0-3.87671,2.585A9.13072,9.13072,0,0,0,12.123,5.11163a8.49367,8.49367,0,0,0-5.993.284A8.20606,8.20606,0,0,0,1.91712,9.59014,9.80971,9.80971,0,0,0,1.705,16.20281a18.04664,18.04664,0,0,0,6.11152,8.61884A46.79853,46.79853,0,0,0,13.603,28.91157,5.20775,5.20775,0,0,0,16,29.77727a5.18541,5.18541,0,0,0,2.38072-.92126,49.2768,49.2768,0,0,0,5.803-4.03436,18.0503,18.0503,0,0,0,6.11151-8.61884v-.00012A9.80912,9.80912,0,0,0,30.08271,9.5902Z"/></svg>
+
+                            </span>
+                        </button>
+                    </div>
+                </div>
+
+                <p class="mt-1 mb-3 text-base leading-[1.3] text-[#555] lg:text-sm">Pangsapuri Laguna Biru, Jalan Tasik Biru 17, Kundang, 48050 Rawang, Selangor</p>
+
+                                <div class="mb-3 space-y-1 lg:space-y-0.5">
+                                            <div class="flex items-start gap-2 text-base leading-[1.3] text-[#999997] lg:text-sm">
+                            <i class="fa-solid fa-check mt-[4px] text-sm leading-none lg:mt-[3px] lg:text-sm"></i>
+                            <span>Highest Floor unit</span>
+                        </div>
+                                            <div class="flex items-start gap-2 text-base leading-[1.3] text-[#999997] lg:text-sm">
+                            <i class="fa-solid fa-check mt-[4px] text-sm leading-none lg:mt-[3px] lg:text-sm"></i>
+                            <span>Located near a scenic lake; Surrounded by a green ambience</span>
+                        </div>
+                                    </div>
+                
+                                <div class="mb-3 flex flex-wrap gap-1.5">
+                                            <span class="property-badge">
+                            <span class="property-badge-text">RM158 psf</span>
+                        </span>
+                                    </div>
+                
+                <div class="border-t border-[#e8e8e8]">
+                    <div class="mt-2 flex flex-col gap-2 xl:flex-row xl:items-center xl:justify-between">
+                        <div>
+                                                        <p class="text-[15px] italic text-[#262626] lg:text-[15px]">
+                                Built Up: <span class="font-bold">850 sq.ft</span>
+                            </p>
+                                                                                                                    <p class="text-[15px] italic text-red-600 lg:text-[15px]">
+                                    To be auctioned  <span class="font-bold">today at 9:00 AM</span>
+                                </p>
+                                                    </div>
+                        <div class="flex items-baseline gap-x-3 gap-y-1 xl:flex-col xl:items-center xl:justify-start xl:gap-0">
+                            <span class="text-2xl font-bold leading-none tracking-[-0.04em] text-[#edbe1c] xl:order-2 xl:text-xl xl:font-semibold xl:tracking-normal">
+                                RM 135,000
+                            </span>
+                                                            <span class="relative text-[20px] font-semibold leading-none tracking-[-0.04em] text-black xl:text-lg xl:tracking-normal">
+                                    RM 190,000
+                                    <span class="price-strike-line bg-black"></span>
+                                </span>
+                                                    </div>
+                    </div>
+                </div>
+            </a>
+        </div>
+
+            </article>
+<article
+            data-card-url="https://www.ngchanmau.com/property/134307/Desa-Satu-Apartment-Kepong-Kuala-Lumpur"
+            class="w-full select-none cursor-pointer overflow-hidden rounded-[16px] border shadow-[0_1px_6px_rgba(0,0,0,0.08)] h-full transition hover:shadow-[0_4px_14px_rgba(0,0,0,0.12)] border-[#d8d8d8] bg-white">
+        <div class="grid h-full w-full grid-cols-1 items-stretch xl:grid-cols-[240px_minmax(0,1fr)]">
+            <div class="relative h-[270px] overflow-hidden xl:h-auto xl:self-stretch">
+                                                        <div x-data="{
+                        active: 0,
+                        ready: false,
+                        images: [&quot;https:\/\/cdn.ngchanmau.com\/lt-auction\/property-img\/134307\/17811609047906.jpg&quot;],
+                        timer: null,
+
+                        start() {
+                            if (this.timer || this.images.length <= 1) return;
+
+                            const next = () => {
+
+                                // Last slide -> return to first then stop
+                                if (this.active >= this.images.length - 1) {
+                                    this.timer = setTimeout(() => {
+                                        this.active = 0;
+                                        this.timer = null;
+                                    }, 3500);
+
+                                    return;
+                                }
+
+                                this.timer = setTimeout(() => {
+                                    this.active++;
+                                    next();
+                                }, 3500);
+                            };
+
+                            next();
+                        },
+
+                        stop() {
+                            clearTimeout(this.timer);
+                            this.timer = null;
+                        },
+
+                        init() {
+                            this.ready = true;
+
+                            const observer = new IntersectionObserver((entries) => {
+                                entries.forEach((entry) => {
+                                    if (entry.isIntersecting) {
+                                        this.start();
+                                    } else {
+                                        this.stop();
+                                    }
+                                });
+                            }, {
+                                threshold: 0.35
+                            });
+
+                            observer.observe(this.$el);
+                        }
+                    }"
+                         class="absolute inset-0 overflow-hidden">
+                                                    <img src="https://cdn.ngchanmau.com/lt-auction/property-img/134307/thumb-17811609047906.jpg" alt="Apartment, End Lot, Low Cost"
+                                 class="absolute inset-0 block h-full w-full object-cover"
+                                 x-show="!ready">
+                                                <div class="flex h-full transition-transform duration-500 ease-in-out" x-show="ready" :style="`transform: translateX(-${active * 100}%)`">
+                            <template x-for="(img, i) in images" :key="i">
+                                <img :src="img" :alt="'Property image ' + (i+1)"
+                                     class="block h-full w-full min-w-full flex-shrink-0 object-cover">
+                            </template>
+                        </div>
+                        <template x-if="images.length > 1">
+                            <div>
+                                <button type="button" data-card-ignore @click.stop.prevent="active = (active - 1 + images.length) % images.length"
+                                        class="absolute left-2 top-1/2 z-20 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full bg-black/40 text-white transition hover:bg-black/70">
+                                    <i class="fa-solid fa-chevron-left text-[11px]"></i>
+                                </button>
+                                <button type="button" data-card-ignore @click.stop.prevent="active = (active + 1) % images.length"
+                                        class="absolute right-2 top-1/2 z-20 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full bg-black/40 text-white transition hover:bg-black/70">
+                                    <i class="fa-solid fa-chevron-right text-[11px]"></i>
+                                </button>
+                            </div>
+                        </template>
+                        <template x-if="images.length > 1">
+                            <div class="absolute bottom-2 left-1/2 z-20 flex -translate-x-1/2 gap-1.5">
+                                <template x-for="(img, i) in images" :key="i">
+                                    <button type="button" data-card-ignore @click.stop.prevent="active = i"
+                                            class="h-1.5 rounded-full transition-all duration-300"
+                                            :class="active === i ? 'w-4 bg-white' : 'w-1.5 bg-white/50'">
+                                    </button>
+                                </template>
+                            </div>
+                        </template>
+                    </div>
+                
+                
+                            </div>
+
+            <a href="https://www.ngchanmau.com/property/134307/Desa-Satu-Apartment-Kepong-Kuala-Lumpur"
+               class="flex h-full flex-col justify-between p-4 xl:p-3 hover:no-underline">
+                <div class="flex items-start justify-between gap-3">
+                    <div class="min-w-0">
+                        <p class="text-lg leading-[1.3] font-semibold text-[#262626] lg:text-base">Apartment, End Lot, Low Cost</p>
+                        <p class="text-lg leading-[1.3] font-semibold text-[#262626] lg:text-base">Desa Satu Apartment, Kepong, Kuala Lumpur</p>
+                    </div>
+                    <div class="flex shrink-0 items-center gap-2">
+                                                <button type="button" data-card-ignore @click.stop.prevent="window.open($el.closest('article').dataset.cardUrl, '_blank')" class="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#999997] px-2.5 py-1.5 text-xs text-white transition hover:bg-[#C7C7C7] hover:italic xl:justify-center xl:gap-1.5 xl:font-semibold">
+                            <i class="fa-solid fa-download text-[10px]"></i>
+                            Auc Doc
+                        </button>
+                                                <button type="button"
+                                data-card-ignore
+                                @click.stop.prevent="toggleFav()"
+                                aria-label="Wishlist"
+                                class="hidden h-7 w-7 shrink-0 items-center justify-center rounded-full transition xl:inline-flex"
+                                :class="fav ? 'bg-[#EDBE1C] text-white' : 'bg-[#d4d4d4] text-white hover:bg-[#EDBE1C]'">
+
+                            <span class="flex h-full w-full items-center justify-center">
+                                <svg class="h-5 w-5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="currentColor"><path d="M30.08271,9.5902a8.20334,8.20334,0,0,0-4.21265-4.19458,8.49316,8.49316,0,0,0-5.99322-.28381,9.1229,9.1229,0,0,0-3.87671,2.585A9.13072,9.13072,0,0,0,12.123,5.11163a8.49367,8.49367,0,0,0-5.993.284A8.20606,8.20606,0,0,0,1.91712,9.59014,9.80971,9.80971,0,0,0,1.705,16.20281a18.04664,18.04664,0,0,0,6.11152,8.61884A46.79853,46.79853,0,0,0,13.603,28.91157,5.20775,5.20775,0,0,0,16,29.77727a5.18541,5.18541,0,0,0,2.38072-.92126,49.2768,49.2768,0,0,0,5.803-4.03436,18.0503,18.0503,0,0,0,6.11151-8.61884v-.00012A9.80912,9.80912,0,0,0,30.08271,9.5902Z"/></svg>
+
+                            </span>
+                        </button>
+                    </div>
+                </div>
+
+                <p class="mt-1 mb-3 text-base leading-[1.3] text-[#555] lg:text-sm">Block 7, Desa Satu Apartment, Off Lorong D1/5, Desa Aman Puri, 52100 Kepong, Kuala Lumpur</p>
+
+                                <div class="mb-3 space-y-1 lg:space-y-0.5">
+                                            <div class="flex items-start gap-2 text-base leading-[1.3] text-[#999997] lg:text-sm">
+                            <i class="fa-solid fa-check mt-[4px] text-sm leading-none lg:mt-[3px] lg:text-sm"></i>
+                            <span>Surrounded by commercial area</span>
+                        </div>
+                                            <div class="flex items-start gap-2 text-base leading-[1.3] text-[#999997] lg:text-sm">
+                            <i class="fa-solid fa-check mt-[4px] text-sm leading-none lg:mt-[3px] lg:text-sm"></i>
+                            <span>6 min to Sri Damansara Timur MRT Station</span>
+                        </div>
+                                    </div>
+                
+                                <div class="mb-3 flex flex-wrap gap-1.5">
+                                            <span class="property-badge">
+                            <svg class="property-badge-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="currentColor" aria-hidden="true"><path d="M7.32659,14.07116v-.48649q0-.11214.011-.22394T7.3704,13.139q.0221-.11022.05457-.21768.03259-.10728.07549-.21108.04279-.10365.09575-.20274.05289-.09881.11534-.19237.06226-.09317.1335-.18013.07106-.08661.15045-.16614.07923-.07923.16613-.15065.08661-.07106.17993-.13344.09317-.06237.19218-.11539.0991-.05289.20253-.09589.10367-.04269.21109-.0755.10728-.03259.21747-.05457.10992-.0218.22165-.03283.11152-.0111.22393-.011h2.9647q.11214,0,.22374.011.11183.011.22178.03283.1099.02211.21734.05457.10728.03261.211.0755.10367.04309.20261.09589.0991.053.19217.11539.09347.06228.18013.13344.08659.07135.16593.15065.07953.07933.15066.16614.07106.087.13343.18013.06237.09347.1152.19237.05289.09912.09588.20274.04279.10366.0755.21108.0326.10759.05437.21768a2.23344,2.23344,0,0,1,.03284.22178q.0111.11163.01116.22394v.3834h2.12953v-.3834q0-.11214.011-.22394a2.2281,2.2281,0,0,1,.033-.22178q.0218-.11022.05437-.21768.03249-.10728.07549-.21108c.02853-.0691.06063-.13666.09575-.20274q.05289-.0991.11534-.19237c.04151-.06211.08585-.12233.13343-.18013q.07116-.08661.15052-.16614.07923-.07923.16613-.15065.08661-.07106.17986-.13344.09347-.06257.19218-.11539.09912-.05289.2028-.09589t.21088-.0755c.07173-.02173.144-.03983.21748-.05457q.11012-.0218.22165-.03283.11183-.0111.22386-.011h2.96511q.11214,0,.22393.011.11154.011.22165.03283.11011.02211.21747.05457.1073.03261.211.0755.10365.04309.2026.09589.09882.053.19218.11539.09315.06228.18013.13344.0866.07135.16593.15065.07923.07933.15045.16614.07137.087.13364.18013.06237.09347.1152.19237.05288.09912.09568.20274.0431.10366.07556.21108.03251.10759.05451.21768.0218.10982.0329.22178.011.11163.0109.22394v.46193a6.96281,6.96281,0,0,1,1.68926.47673,7.03708,7.03708,0,0,1,.69118.33772V4.91173a.45357.45357,0,0,0-.03472-.17482.45188.45188,0,0,0-.09891-.14816.45473.45473,0,0,0-.06931-.05686.44657.44657,0,0,0-.07892-.04226.45357.45357,0,0,0-.17482-.03472H24.97789a.44037.44037,0,0,0-.08909.00868.454.454,0,0,0-.08573.026.44732.44732,0,0,0-.07893.04212.455.455,0,0,0-.06924.05679.458.458,0,0,0-.09911.14837.45033.45033,0,0,0-.02591.08573.45593.45593,0,0,0-.00888.08909V7.33544H7.32659V4.91173a.45593.45593,0,0,0-.00888-.08909.45291.45291,0,0,0-.0681-.16479.46225.46225,0,0,0-.126-.126.45907.45907,0,0,0-.16458-.0683.45748.45748,0,0,0-.08916-.00868H5.4027a.45289.45289,0,0,0-.17482.03472.447.447,0,0,0-.07893.04226.45813.45813,0,0,0-.12609.126.467.467,0,0,0-.04213.07906.45357.45357,0,0,0-.03472.17482V14.94866a7.05046,7.05046,0,0,1,2.38058-.8775Z"/><path d="M23.46229,14.23917H8.53771A6.79088,6.79088,0,0,0,1.7489,21.03236v3.12289h1.888V22.48376a1.00385,1.00385,0,0,1,.45406-.80705,1.69474,1.69474,0,0,1,.97944-.29324H26.92937a1.69567,1.69567,0,0,1,.97944.29324,1.004,1.004,0,0,1,.45419.80705v1.67149h1.8881V21.03236A6.79135,6.79135,0,0,0,23.46229,14.23917Z"/><path d="M26.92937,21.65457H5.07043c-.64206,0-1.1624.37136-1.1624.82919v5.67909c0,.17993.20429.32548.45668.32548H5.83179c.2522,0,.45668-.146.45668-.32548V26.15566H25.71132v2.00773c0,.18013.20449.32547.45669.32547h1.46721c.25226,0,.45668-.14574.45668-.32547V22.48376C28.0919,22.02593,27.57143,21.65457,26.92937,21.65457Z"/></svg>
+ <span class="property-badge-text">3</span>
+                        </span>
+                                            <span class="property-badge">
+                            <span class="property-badge-text">Freehold</span>
+                        </span>
+                                            <span class="property-badge">
+                            <span class="property-badge-text">RM191 psf</span>
+                        </span>
+                                    </div>
+                
+                <div class="border-t border-[#e8e8e8]">
+                    <div class="mt-2 flex flex-col gap-2 xl:flex-row xl:items-center xl:justify-between">
+                        <div>
+                                                        <p class="text-[15px] italic text-[#262626] lg:text-[15px]">
+                                Built Up: <span class="font-bold">657 sq.ft</span>
+                            </p>
+                                                                                                                    <p class="text-[15px] italic text-red-600 lg:text-[15px]">
+                                    To be auctioned  <span class="font-bold">today at 9:00 AM</span>
+                                </p>
+                                                    </div>
+                        <div class="flex items-baseline gap-x-3 gap-y-1 xl:flex-col xl:items-center xl:justify-start xl:gap-0">
+                            <span class="text-2xl font-bold leading-none tracking-[-0.04em] text-[#edbe1c] xl:order-2 xl:text-xl xl:font-semibold xl:tracking-normal">
+                                RM 126,000
+                            </span>
+                                                    </div>
+                    </div>
+                </div>
+            </a>
+        </div>
+
+            </article>
+<article
+            data-card-url="https://www.ngchanmau.com/property/134309/Taman-Lestari-Putra-Seri-Kembangan-Selangor"
+            class="w-full select-none cursor-pointer overflow-hidden rounded-[16px] border shadow-[0_1px_6px_rgba(0,0,0,0.08)] h-full transition hover:shadow-[0_4px_14px_rgba(0,0,0,0.12)] border-[#d8d8d8] bg-white">
+        <div class="grid h-full w-full grid-cols-1 items-stretch xl:grid-cols-[240px_minmax(0,1fr)]">
+            <div class="relative h-[270px] overflow-hidden xl:h-auto xl:self-stretch">
+                                                        <div x-data="{
+                        active: 0,
+                        ready: false,
+                        images: [&quot;https:\/\/cdn.ngchanmau.com\/lt-auction\/property-img\/134309\/17828719335001.jpeg&quot;,&quot;https:\/\/cdn.ngchanmau.com\/lt-auction\/property-img\/134309\/17827431711258.jpg&quot;,&quot;https:\/\/cdn.ngchanmau.com\/lt-auction\/property-img\/134309\/17827431988602.jpg&quot;],
+                        timer: null,
+
+                        start() {
+                            if (this.timer || this.images.length <= 1) return;
+
+                            const next = () => {
+
+                                // Last slide -> return to first then stop
+                                if (this.active >= this.images.length - 1) {
+                                    this.timer = setTimeout(() => {
+                                        this.active = 0;
+                                        this.timer = null;
+                                    }, 3500);
+
+                                    return;
+                                }
+
+                                this.timer = setTimeout(() => {
+                                    this.active++;
+                                    next();
+                                }, 3500);
+                            };
+
+                            next();
+                        },
+
+                        stop() {
+                            clearTimeout(this.timer);
+                            this.timer = null;
+                        },
+
+                        init() {
+                            this.ready = true;
+
+                            const observer = new IntersectionObserver((entries) => {
+                                entries.forEach((entry) => {
+                                    if (entry.isIntersecting) {
+                                        this.start();
+                                    } else {
+                                        this.stop();
+                                    }
+                                });
+                            }, {
+                                threshold: 0.35
+                            });
+
+                            observer.observe(this.$el);
+                        }
+                    }"
+                         class="absolute inset-0 overflow-hidden">
+                                                    <img src="https://cdn.ngchanmau.com/lt-auction/property-img/134309/thumb-17828719335001.jpeg" alt="2 Storey Terrace House, Intermediate"
+                                 class="absolute inset-0 block h-full w-full object-cover"
+                                 x-show="!ready">
+                                                <div class="flex h-full transition-transform duration-500 ease-in-out" x-show="ready" :style="`transform: translateX(-${active * 100}%)`">
+                            <template x-for="(img, i) in images" :key="i">
+                                <img :src="img" :alt="'Property image ' + (i+1)"
+                                     class="block h-full w-full min-w-full flex-shrink-0 object-cover">
+                            </template>
+                        </div>
+                        <template x-if="images.length > 1">
+                            <div>
+                                <button type="button" data-card-ignore @click.stop.prevent="active = (active - 1 + images.length) % images.length"
+                                        class="absolute left-2 top-1/2 z-20 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full bg-black/40 text-white transition hover:bg-black/70">
+                                    <i class="fa-solid fa-chevron-left text-[11px]"></i>
+                                </button>
+                                <button type="button" data-card-ignore @click.stop.prevent="active = (active + 1) % images.length"
+                                        class="absolute right-2 top-1/2 z-20 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full bg-black/40 text-white transition hover:bg-black/70">
+                                    <i class="fa-solid fa-chevron-right text-[11px]"></i>
+                                </button>
+                            </div>
+                        </template>
+                        <template x-if="images.length > 1">
+                            <div class="absolute bottom-2 left-1/2 z-20 flex -translate-x-1/2 gap-1.5">
+                                <template x-for="(img, i) in images" :key="i">
+                                    <button type="button" data-card-ignore @click.stop.prevent="active = i"
+                                            class="h-1.5 rounded-full transition-all duration-300"
+                                            :class="active === i ? 'w-4 bg-white' : 'w-1.5 bg-white/50'">
+                                    </button>
+                                </template>
+                            </div>
+                        </template>
+                    </div>
+                
+                
+                            </div>
+
+            <a href="https://www.ngchanmau.com/property/134309/Taman-Lestari-Putra-Seri-Kembangan-Selangor"
+               class="flex h-full flex-col justify-between p-4 xl:p-3 hover:no-underline">
+                <div class="flex items-start justify-between gap-3">
+                    <div class="min-w-0">
+                        <p class="text-lg leading-[1.3] font-semibold text-[#262626] lg:text-base">2 Storey Terrace House, Intermediate</p>
+                        <p class="text-lg leading-[1.3] font-semibold text-[#262626] lg:text-base">Seksyen 6, Seri Kembangan, Selangor</p>
+                    </div>
+                    <div class="flex shrink-0 items-center gap-2">
+                                                <button type="button" data-card-ignore @click.stop.prevent="window.open($el.closest('article').dataset.cardUrl, '_blank')" class="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#999997] px-2.5 py-1.5 text-xs text-white transition hover:bg-[#C7C7C7] hover:italic xl:justify-center xl:gap-1.5 xl:font-semibold">
+                            <i class="fa-solid fa-download text-[10px]"></i>
+                            Auc Doc
+                        </button>
+                                                <button type="button"
+                                data-card-ignore
+                                @click.stop.prevent="toggleFav()"
+                                aria-label="Wishlist"
+                                class="hidden h-7 w-7 shrink-0 items-center justify-center rounded-full transition xl:inline-flex"
+                                :class="fav ? 'bg-[#EDBE1C] text-white' : 'bg-[#d4d4d4] text-white hover:bg-[#EDBE1C]'">
+
+                            <span class="flex h-full w-full items-center justify-center">
+                                <svg class="h-5 w-5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="currentColor"><path d="M30.08271,9.5902a8.20334,8.20334,0,0,0-4.21265-4.19458,8.49316,8.49316,0,0,0-5.99322-.28381,9.1229,9.1229,0,0,0-3.87671,2.585A9.13072,9.13072,0,0,0,12.123,5.11163a8.49367,8.49367,0,0,0-5.993.284A8.20606,8.20606,0,0,0,1.91712,9.59014,9.80971,9.80971,0,0,0,1.705,16.20281a18.04664,18.04664,0,0,0,6.11152,8.61884A46.79853,46.79853,0,0,0,13.603,28.91157,5.20775,5.20775,0,0,0,16,29.77727a5.18541,5.18541,0,0,0,2.38072-.92126,49.2768,49.2768,0,0,0,5.803-4.03436,18.0503,18.0503,0,0,0,6.11151-8.61884v-.00012A9.80912,9.80912,0,0,0,30.08271,9.5902Z"/></svg>
+
+                            </span>
+                        </button>
+                    </div>
+                </div>
+
+                <p class="mt-1 mb-3 text-base leading-[1.3] text-[#555] lg:text-sm">Jalan LEP 6/31, Taman Lestari Putra, Bandar Putra Permai, 43300 Seri Kembangan, Selangor</p>
+
+                                <div class="mb-3 space-y-1 lg:space-y-0.5">
+                                            <div class="flex items-start gap-2 text-base leading-[1.3] text-[#999997] lg:text-sm">
+                            <i class="fa-solid fa-check mt-[4px] text-sm leading-none lg:mt-[3px] lg:text-sm"></i>
+                            <span>6 min to Putra Permai MRT Station</span>
+                        </div>
+                                            <div class="flex items-start gap-2 text-base leading-[1.3] text-[#999997] lg:text-sm">
+                            <i class="fa-solid fa-check mt-[4px] text-sm leading-none lg:mt-[3px] lg:text-sm"></i>
+                            <span>8 min to Giant Seri Kembangan</span>
+                        </div>
+                                    </div>
+                
+                                <div class="mb-3 flex flex-wrap gap-1.5">
+                                            <span class="property-badge">
+                            <span class="property-badge-text">RM411 psf</span>
+                        </span>
+                                    </div>
+                
+                <div class="border-t border-[#e8e8e8]">
+                    <div class="mt-2 flex flex-col gap-2 xl:flex-row xl:items-center xl:justify-between">
+                        <div>
+                                                        <p class="text-[15px] italic text-[#262626] lg:text-[15px]">
+                                Built Up: <span class="font-bold">1,956 sq.ft</span>
+                            </p>
+                                                                                                                    <p class="text-[15px] italic text-red-600 lg:text-[15px]">
+                                    To be auctioned  <span class="font-bold">today at 9:00 AM</span>
+                                </p>
+                                                    </div>
+                        <div class="flex items-baseline gap-x-3 gap-y-1 xl:flex-col xl:items-center xl:justify-start xl:gap-0">
+                            <span class="text-2xl font-bold leading-none tracking-[-0.04em] text-[#edbe1c] xl:order-2 xl:text-xl xl:font-semibold xl:tracking-normal">
+                                RM 576,000
+                            </span>
+                                                    </div>
+                    </div>
+                </div>
+            </a>
+        </div>
+
+            </article>
+<div class="flex items-center justify-center gap-3 pt-8 lg:gap-5 lg:pt-12 ">
+        <a href="#"
+           class="min-w-7 cursor-pointer border-0 bg-transparent px-0.5 py-1 text-center text-xl font-semibold text-[#333] transition-colors hover:text-[#e8b91e] pointer-events-none cursor-default opacity-30">
+            <i class="fa-solid fa-chevron-left text-sm lg:text-base"></i>
+        </a>
+
+                            
+            <a href="https://www.ngchanmau.com/property/?page=1"
+               class="min-w-7 cursor-pointer border-0 bg-transparent px-0.5 py-1 text-center text-xl font-semibold text-[#333] transition-colors hover:text-[#e8b91e] !font-bold !text-[#e8b91e]">
+                1
+            </a>
+
+                                
+            <a href="https://www.ngchanmau.com/property/?page=2"
+               class="min-w-7 cursor-pointer border-0 bg-transparent px-0.5 py-1 text-center text-xl font-semibold text-[#333] transition-colors hover:text-[#e8b91e] ">
+                2
+            </a>
+
+                                                <span class="px-0.5 py-1 text-[15px] text-[#999]">...</span>
+            
+            <a href="https://www.ngchanmau.com/property/?page=557"
+               class="min-w-7 cursor-pointer border-0 bg-transparent px-0.5 py-1 text-center text-xl font-semibold text-[#333] transition-colors hover:text-[#e8b91e] ">
+                557
+            </a>
+
+                    
+        <a href="https://www.ngchanmau.com/property/?page=2"
+           class="min-w-7 cursor-pointer border-0 bg-transparent px-0.5 py-1 text-center text-xl font-semibold text-[#333] transition-colors hover:text-[#e8b91e] ">
+            <i class="fa-solid fa-chevron-right text-sm lg:text-base"></i>
+        </a>
+    </div>
+                            </div>
+        </div>
+    </div>
+
+</main>
+</body>
+</html>

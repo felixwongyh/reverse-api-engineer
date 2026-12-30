@@ -244,7 +244,7 @@ def detail_markup(detail: dict, token: str, back: list[dict] | None = None) -> d
     rows.append([button("🏟 Arena 核对", f"a:{token}")])
     rows.append([button("📜 Heritage 核对", f"g:{token}")])
     rows.append([button("🏷 Palma 核对", f"t:{token}"), button("🏠 PAH 核对", f"k:{token}")])
-    rows.append([button("🔔 Praise 核对", f"p:{token}")])
+    rows.append([button("🔔 Praise 核对", f"p:{token}"), button("🏦 NCM 核对", f"c:{token}")])
     rows.append([url_button("🔗 打开网页", detail["url"])])
     tail = [button("🏠 菜单", "m")]
     if back:
@@ -431,6 +431,46 @@ def pah_view(detail: dict, matches: list[dict], back: list[dict] | None = None) 
         "Property Auction House",
         footer="PAH 的 POS 挂在 eBid 的公开接口上（下载后的文件名就是 lot reference），点「📄 POS」直接把 PDF 发到聊天里。",
     )
+
+
+def ncm_view(detail: dict, matches: list[dict], back: list[dict] | None = None) -> tuple[str, dict]:
+    lines = ["<b>🏦 Ng Chan Mau 公开数据</b>", esc(truncate(detail.get("address") or "—", 120)), ""]
+    if not matches:
+        lines.append("Ng Chan Mau 的清单里没有匹配到这套房产。")
+        lines.append("（他们按地址关键词过滤；换个写法再试，或用 <code>auction ncm list --html 页面.html</code> 离线核对）")
+        return "\n".join(lines), {"inline_keyboard": [_tail_rows(back)]}
+
+    rows: list[list[dict]] = []
+    for position, entry in enumerate(matches):
+        extra = entry.get("detail") or {}
+        reserve = entry.get("reserve_price")
+        was = extra.get("previous_price")
+        price = f"RM {reserve:,.0f}" if reserve else "—"
+        if was and reserve and was > reserve:
+            price += f"（原 RM {was:,.0f}，降 {100 - reserve / was * 100:.0f}%）"
+        lines.append(f"<b>{esc(entry.get('ref') or '—')}</b> · {esc(truncate(extra.get('property_type') or '—', 40))} · {price}")
+        when = " ".join(part for part in (entry.get("auction_date"), entry.get("auction_time")) if part)
+        facts = [
+            when or entry.get("auction_label"),
+            extra.get("area"),
+            extra.get("psf_price"),
+            extra.get("tenure"),
+        ]
+        fact_line = " · ".join(esc(fact) for fact in facts if fact)
+        if fact_line:
+            lines.append(f"🗓 {fact_line}")
+        if extra.get("has_document"):
+            lines.append("📄 有 POS（Auc Doc）")
+        matched = entry.get("address") or ""
+        lines.append(f"匹配度 {entry.get('score', 0):.2f} · {esc(truncate(matched, 90))}")
+        lines.append("")
+        if position == 0:
+            rows.append([url_button("🔗 网页", entry["url"])])
+        else:
+            rows.append([url_button(f"🔗 {entry.get('ref') or '网页'}", entry["url"])])
+    lines.append("卡片级数据：储备价 / 降价 / POS 标记 / 面积；POS 原件在他们自己的详情页上。")
+    rows.append(_tail_rows(back))
+    return "\n".join(lines), {"inline_keyboard": rows}
 
 
 def praise_view(detail: dict, matches: list[dict], back: list[dict] | None = None) -> tuple[str, dict]:
