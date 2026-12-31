@@ -115,6 +115,7 @@ def main_menu(cookie_hint: bool = False, login_hint: bool = False) -> tuple[str,
         "/history 227984 — 历次拍卖日期\n"
         "/cross 227984 — 一键核对 10 家拍卖行\n"
         "/sold [地址] — 这套房卖了没（本地历史档案）\n"
+        "/sync — 从本机 Firefox 直接读 Cookie（不用复制）\n"
         "/login — 导入 AuctionNetwork 会话（会员字段 / POS，可选）\n"
         "/ncm login — 导入 Ng Chan Mau 会话（可选）\n"
         "/watch 关键词 max=300000 — 关注新房源 / 降价 / 改期\n"
@@ -306,11 +307,14 @@ def login_help(site: object, minutes: int = 15) -> str:
     return (
         f"<b>🔑 导入 {esc(site.label)} 会话</b>\n\n"
         f"{intro}\n\n"
-        "<b>怎么拿 Cookie</b>\n"
+        "<b>Firefox 用户（bot 和浏览器同一台电脑）</b>\n"
+        f"登录完直接发 <code>/sync</code>（或再发一次 <code>{command}</code>）—— "
+        "我直接从 Firefox 的 cookies.sqlite 里读，你不用复制任何东西。\n\n"
+        "<b>其他浏览器：一次「Copy as cURL」就够了</b>\n"
         f"1. 浏览器打开 <a href=\"{url}\">{esc(host)}</a> 登录\n"
-        f"2. F12 → Network → 刷新页面 → 点第一个 <code>{esc(host)}</code> 请求 → "
-        "Request Headers → 复制整行 <code>Cookie:</code>\n"
-        "3. 把那一行直接发给我（下一条消息），或者把浏览器插件导出的 <code>cookies.txt</code> 发文件给我\n\n"
+        "2. F12 → Network → 刷新页面 → 右键第一个请求 → <b>Copy</b> → <b>Copy as cURL</b>\n"
+        "3. 整段粘给我（里面有 <code>-H 'Cookie: …'</code>，我认得），"
+        "或只粘 <code>Cookie:</code> 那一行，或发 <code>cookies.txt</code> 文件\n\n"
         f"⏳ {minutes} 分钟内有效，过期要重新 <code>{command}</code>。\n"
         "⚠️ 那条消息里是你的登录凭证：我存好后立刻删掉它（删不掉会告诉你手动删）。"
         f"文件存在 <code>~/.config/auctionnetwork/{site.filename}</code>（0600），只发给 {esc(site.domain)}。\n"
@@ -318,17 +322,30 @@ def login_help(site: object, minutes: int = 15) -> str:
     )
 
 
-def login_done(site: object, cookie: str, path: object, signed_in: bool) -> str:
+def login_done(
+    site: object, cookie: str, path: object, signed_in: bool, source: str = "chat"
+) -> str:
     lines = [
         f"<b>✅ 已保存 {esc(site.label)} 会话</b>",
         "",
         f"<code>{esc(ncm_session.mask(cookie))}</code>",
     ]
+    if source == "firefox":
+        lines.insert(1, "直接从 Firefox 读到的，没经过聊天记录。")
     if not signed_in:
         lines.append("⚠️ 里面没看到 laravel_session 这类会话名，可能不是登录后的 Cookie。")
     _intro, _url, _host, after = LOGIN_STEPS[site.key]
     lines += [f"文件：<code>{esc(path)}</code>（0600）", "", after]
     return "\n".join(lines)
+
+
+def firefox_missing(site: object) -> str:
+    return (
+        f"🦊 没在这台机器上找到 {esc(site.label)} 的 Firefox Cookie。\n\n"
+        "可能是：这台机器上没有 Firefox / 你的 Firefox 里还没登录过 / "
+        "bot 跑在服务器上而浏览器在你自己的电脑上。\n\n"
+        "那就走复制那条路：<code>/login</code> 看步骤，或者用 <code>Copy as cURL</code> 整段粘过来。"
+    )
 
 
 def session_view(site: object, cookie: str | None, path: object) -> str:

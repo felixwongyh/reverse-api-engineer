@@ -1876,10 +1876,12 @@ def cmd_login(args: argparse.Namespace, store=session.AN_STORE) -> int:
         except OSError as exc:
             print(f"error: cannot read {args.file}: {exc}", file=sys.stderr)
             return 1
+    elif sys.stdin.isatty() and (text := store.from_firefox()):
+        print("从 Firefox 直接读到 Cookie（不用粘贴）；想改用别的方式请加 --file 或 --firefox <路径>。")
     elif sys.stdin.isatty():
         print(
             f"把浏览器里的 Cookie 粘进来（登录 {store.site.label} 后：F12 → Network → 任一请求 → "
-            "Request Headers 的 Cookie 那行），回车结束："
+            "右键 Copy as cURL 整段，或 Request Headers 的 Cookie 那行），回车结束："
         )
         text = sys.stdin.readline()
     else:

@@ -294,3 +294,26 @@ class AnStoreTest(unittest.TestCase):
         session.AN_STORE.save("laravel_session=fromfile")
         args = argparse.Namespace(cookie="laravel_session=explicit", timeout=5.0, delay=0)
         self.assertEqual(cli.make_client(args).http._cookie, "laravel_session=explicit")
+
+
+class CookieTextTest(unittest.TestCase):
+    """Whatever the browser hands you, one paste is enough."""
+
+    def test_a_doubled_cookie_prefix_keeps_the_session(self):
+        cookie = session.parse("Cookie: Cookie: laravel_session=abc; XSRF-TOKEN=def")
+        self.assertEqual(cookie, "laravel_session=abc; XSRF-TOKEN=def")
+
+    def test_copy_as_curl_header(self):
+        text = (
+            "curl 'https://www.ngchanmau.com/search?q=1' \\\n"
+            "  -H 'accept: text/html' \\\n"
+            "  -H 'cookie: laravel_session=abc; XSRF-TOKEN=def' \\\n"
+            "  --compressed"
+        )
+        self.assertEqual(session.parse(text), "laravel_session=abc; XSRF-TOKEN=def")
+
+    def test_curl_cookie_jar_flag(self):
+        self.assertEqual(
+            session.parse("curl -b 'laravel_session=abc; XSRF-TOKEN=def' https://x"),
+            "laravel_session=abc; XSRF-TOKEN=def",
+        )

@@ -1,4 +1,6 @@
+import contextlib
 import os
+import sqlite3
 import tempfile
 import time
 import unittest
@@ -1164,6 +1166,63 @@ class CrossBotTest(BotHarness):
     def test_cross_command_needs_target(self):
         self.message("/cross")
         self.assertIn("用法", self.api.messages[-1]["text"])
+
+
+class FirefoxSyncTest(BotHarness):
+    """When the bot shares a machine with Firefox, nobody has to copy anything."""
+
+    def setUp(self):
+        super().setUp()
+        from auctionnetwork_cli import session
+
+        self.session = session
+        self.store = Path(tempfile.mkdtemp()) / "ncm-cookie"
+        os.environ["AUCTIONNETWORK_COOKIE_FILE"] = str(self.store)
+        self.addCleanup(os.environ.pop, "AUCTIONNETWORK_COOKIE_FILE", None)
+        self.bot.allowed_chats = {"42"}
+        self.profile = Path(tempfile.mkdtemp())
+        old_dirs = session.FIREFOX_DIRS
+        session.FIREFOX_DIRS = (str(self.profile),)
+        self.addCleanup(setattr, session, "FIREFOX_DIRS", old_dirs)
+
+    def write_profile(self):
+        db = self.profile / "abc123.default" / "cookies.sqlite"
+        db.parent.mkdir(parents=True)
+        with contextlib.closing(sqlite3.connect(str(db))) as conn:
+            conn.execute(
+                "CREATE TABLE moz_cookies (host TEXT, name TEXT, value TEXT, "
+                "path TEXT, expiry INTEGER, lastAccessed INTEGER)"
+            )
+            conn.execute(
+                "INSERT INTO moz_cookies VALUES (?,?,?,?,?,?)",
+                (".ngchanmau.com", "laravel_session", "fresh123", "/", 4102444800, 300),
+            )
+            conn.commit()
+
+    def test_login_reads_firefox_instead_of_asking(self):
+        self.write_profile()
+        self.message("/ncm login")
+        text = self.api.last_text()
+        self.assertIn("Firefox", text)
+        self.assertIn("已保存", text)
+        self.assertNotIn("fresh123", text)
+        self.assertEqual(self.store.read_text(encoding="utf-8").strip(), "laravel_session=fresh123")
+        self.assertFalse(self.bot.awaiting_cookie(42))
+
+    def test_without_a_profile_the_paste_flow_still_opens(self):
+        self.message("/ncm login")
+        self.assertIn("F12", self.api.last_text())
+        self.assertTrue(self.bot.awaiting_cookie(42))
+
+    def test_sync_says_when_firefox_has_nothing(self):
+        self.message("/sync")
+        self.assertIn("没在这台机器上找到", self.api.last_text())
+
+    def test_sync_imports_after_a_late_login(self):
+        self.write_profile()
+        self.message("/sync")
+        self.assertEqual(self.store.read_text(encoding="utf-8").strip(), "laravel_session=fresh123")
+        self.assertEqual(self.bot.ncm.http._cookie, "laravel_session=fresh123")
 
 
 class NcmLoginTest(BotHarness):

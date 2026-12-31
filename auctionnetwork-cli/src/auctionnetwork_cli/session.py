@@ -21,6 +21,8 @@ from pathlib import Path
 
 _PAIR = re.compile(r"^\s*([A-Za-z0-9_.\-]+)\s*=\s*(.*?)\s*$")
 _SKIP_NAMES = {"path", "domain", "expires", "max-age", "secure", "httponly", "samesite", "priority"}
+_CURL_HEADER = re.compile(r"""['"]\s*Cookie:\s*([^'"]+)['"]""", re.I)
+_CURL_JAR = re.compile(r"""-b\s+['"]([^'"]+)['"]""")
 
 FIREFOX_DIRS = (
     "~/.mozilla/firefox",
@@ -93,10 +95,13 @@ def _from_netscape(text: str, domain: str) -> str | None:
 
 
 def _from_header(text: str) -> str | None:
-    """`Cookie: a=b; c=d` or bare `a=b; c=d`."""
-    body = text.strip()
-    if body.lower().startswith("cookie:"):
-        body = body.split(":", 1)[1]
+    """`Cookie: a=b; c=d`, bare `a=b; c=d`, or DevTools' "Copy as cURL"."""
+    quoted = _CURL_HEADER.search(text)
+    jar = None if quoted else _CURL_JAR.search(text)
+    body = (quoted or jar).group(1) if (quoted or jar) else text.strip()
+    # People paste the header twice ("Cookie: Cookie: ..."), so peel every copy.
+    while body.lower().startswith("cookie:"):
+        body = body.split(":", 1)[1].strip()
     pairs = []
     for chunk in body.replace("\n", ";").split(";"):
         match = _PAIR.match(chunk)

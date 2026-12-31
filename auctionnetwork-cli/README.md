@@ -116,8 +116,9 @@ auction docs 227984 -o ./docs       # 用你自己账号的 Cookie
 和 NCM 一样：工具**不替你登录**，你在浏览器登录一次，把会话交进来，之后所有 `show / docs / search` 自动带上。
 
 ```bash
-auction login --firefox              # Firefox 用户：直接读本机 auctionnetwork.com.my 的 Cookie，不用复制
-auction login                        # 粘贴 `Cookie:` 那一行（F12 → Network → Request Headers）
+auction login                        # 本机有 Firefox 且已登录 → 直接读，什么都不用粘
+auction login --firefox <cookies.sqlite>  # 指定 profile 文件
+auction login                        # 没有 Firefox → 提示粘贴（F12 → 右键请求 → Copy as cURL 整段，或 Cookie: 那一行）
 auction login --file cookies.txt      # 插件导出的 Netscape 格式
 auction session                       # 看存了什么（只显示前 4 位）
 auction logout                        # 删掉
@@ -126,7 +127,9 @@ auction logout                        # 删掉
 - 存在 `~/.config/auctionnetwork/cookie`（`0600`，`$AUCTIONNETWORK_AN_COOKIE_FILE` / `$XDG_CONFIG_HOME` 可改），不在仓库里、不打印完整值。
 - 优先级：`--cookie` > `$AUCTIONNETWORK_COOKIE` > 本地文件。所以要临时换账号，`AUCTIONNETWORK_COOKIE=... auction show 227984` 就行。
 - 存了但页面还是会员墙：`show` 会在 stderr 提醒「Cookie 可能已过期」，`docs` 报 members-only 时也会补一句。
-- Telegram 里同样能导：`/login`（见下），`/session`、`/logout`。
+- Telegram 里同样能导：`/login`（见下）、`/sync`、`/session`、`/logout`。
+- 为什么不能「发个链接给我、我登录、你自动抓」：Cookie 是在**你的浏览器**里生成的，bot 在另一台机器上看不到；想让它看到只有两条路 —— 在你电脑上跑（就是现在的 `/sync`），或者做一个代理去截登录请求，那是钓鱼站的做法，也过不了 Cloudflare，本项目不做。
+- 粘贴不用那么麻烦：DevTools 右键请求 → **Copy as cURL** 整段发过来就行（`-H 'Cookie: …'`、`curl -b '…'` 都认），`Cookie: Cookie: …` 这种重复前缀也认。
 
 **Silver 就够。** 他们的档位是 Silver（90 天 RM180）/ Gold（1 年 RM480）/ Platinum（2 年 RM900）；Silver 已包含 **Full Auction Particular**（银行、拍卖官、场地、借款人、律师、描述）和 **E-POS**（就是 `auction docs` 下载的那份 PDF），还有 Advance Search、Upcoming Auction、Private Auction、Auction Flyer。只有 Gold 以上才多出 **Expired Listing** 和 **Transacted Sales** —— 这两样本项目没有做，所以 Silver 不会缺东西。
 

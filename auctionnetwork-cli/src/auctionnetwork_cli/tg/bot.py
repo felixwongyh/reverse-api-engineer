@@ -364,11 +364,31 @@ class AuctionNetworkBot:
                 f"{store.site.label} 的登录导入。没有白名单时任何人都能往这个 bot 里塞 Cookie。",
             )
             return
+        if self.import_from_firefox(chat_id, store, quiet=True):
+            return
         self._cookie_wait[(chat_id, store.site.key)] = time.monotonic() + COOKIE_WAIT_SECONDS
         self.api.send_message(chat_id, ui.login_help(store.site, COOKIE_WAIT_SECONDS // 60))
 
+    def import_from_firefox(self, chat_id: Any, store: Store, quiet: bool = False) -> bool:
+        """Pick the cookie straight out of a Firefox profile on this machine.
+
+        Only works when the bot and the browser share a filesystem, which is the
+        normal case when the bot runs on the user's own computer.
+        """
+        cookie = store.from_firefox()
+        if not cookie:
+            if not quiet:
+                self.api.send_message(chat_id, ui.firefox_missing(store.site))
+            return False
+        return self.save_cookie(chat_id, cookie, None, store=store, source="firefox")
+
     def save_cookie(
-        self, chat_id: Any, text: str, message_id: int | None = None, store: Store | None = None
+        self,
+        chat_id: Any,
+        text: str,
+        message_id: int | None = None,
+        store: Store | None = None,
+        source: str = "chat",
     ) -> bool:
         store = store or cookies.NCM_STORE
         cookie = store.parse(text)
@@ -387,7 +407,7 @@ class AuctionNetworkBot:
                 self.api.delete_message(chat_id, message_id)
             except TelegramError:
                 note = "\n\n⚠️ 我删不掉你刚发的那条消息（机器人没有删除权限或已超时），请手动删掉它。"
-        body = ui.login_done(store.site, cookie, path, store.looks_signed_in(cookie)) + note
+        body = ui.login_done(store.site, cookie, path, store.looks_signed_in(cookie), source) + note
         self.api.send_message(chat_id, body)
         return True
 
@@ -495,6 +515,8 @@ class AuctionNetworkBot:
                     login_hint=not cookies.AN_STORE.load(),
                 )
                 self.api.send_message(chat_id, body, markup)
+            elif command in ("/sync", "/firefox"):
+                self.import_from_firefox(chat_id, cookies.NCM_STORE)
             elif command in ("/sold", "/archive"):
                 self.show_sold(chat_id, rest)
             elif command == "/login":
