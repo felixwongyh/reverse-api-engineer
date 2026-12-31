@@ -1,0 +1,290 @@
+<main id="main-content">
+        <section class="property-list-hero">
+    <div class="container">
+        <div class="eyebrow"><span></span> Auction property catalogue</div>
+        <h1>Properties</h1>
+        <p>Search active auction listings across Malaysia. Every listing is structured for fast discovery and clear agency review.</p>
+    </div>
+</section>
+
+<section class="search-wrap" id="discover" aria-label="Property search">
+    <div class="container">
+        <form class="quick-search qs-locked qs-advanced-collapsed" action="https://www.auctionnetwork.com.my/explore" method="get" data-quick-search>
+            <div class="qs-main">
+                
+                <label class="qs-field"><input type="search" name="q" value="" placeholder="Property ID, address or location" autocomplete="off"></label>
+                <label class="qs-field"><select name="state"><option value="">-- All States --</option><option value="Johor" >Johor</option><option value="Kedah" >Kedah</option><option value="Kelantan" >Kelantan</option><option value="Kuala Lumpur" >Kuala Lumpur</option><option value="Labuan" >Labuan</option><option value="Melaka" >Melaka</option><option value="Negeri Sembilan" >Negeri Sembilan</option><option value="Pahang" >Pahang</option><option value="Penang" >Penang</option><option value="Perak" >Perak</option><option value="Perlis" >Perlis</option><option value="Putrajaya" >Putrajaya</option><option value="Sabah" >Sabah</option><option value="Sarawak" >Sarawak</option><option value="Selangor" >Selangor</option><option value="Terengganu" >Terengganu</option></select></label>
+
+                <div class="qs-field span-2 qs-premium-field qs-multi is-locked" title="Premium members only" data-multi data-multi-placeholder="-- Bank/Mortgage Company --" data-multi-noun="bank">
+                    <button type="button" class="qs-multi-toggle" data-multi-toggle disabled>
+                        <span data-multi-label>-- Bank/Mortgage Company --</span>
+                        <span class="qs-multi-caret" aria-hidden="true">&#9662;</span>
+                    </button>
+                                        <span class="qs-lock" aria-hidden="true">&#128274;</span>                </div>
+
+                <label class="qs-field"><select name="category"><option value="">-- Property Category --</option><option value="Apartment/ Condo/ SOHO" >Apartment/ Condo/ SOHO</option><option value="Factory/ Warehouse/ Workshop" >Factory/ Warehouse/ Workshop</option><option value="Flat" >Flat</option><option value="Hotel/ Resort/ Clubhouse" >Hotel/ Resort/ Clubhouse</option><option value="Land" >Land</option><option value="Semi Detached/ Bungalow/ Villa" >Semi Detached/ Bungalow/ Villa</option><option value="Shop/ Office/ Retail" >Shop/ Office/ Retail</option><option value="Terrace / Link / Townhouse" >Terrace / Link / Townhouse</option></select></label>
+                                <label class="qs-field"  title="Your membership covers live auctions only" >
+                    <select name="status">
+                                                <option value="active" selected>Active</option>
+                                            </select>
+                </label>
+
+                <label class="qs-field qs-premium-field" title="Premium members only">
+                    <input type="text" name="auction_date" value="" placeholder="-- Auction Date --" onfocus="this.type='date'" onblur="if(!this.value)this.type='text'" disabled>
+                    <span class="qs-lock" aria-hidden="true">&#128274;</span>                </label>
+                <label class="qs-field qs-premium-field" title="Premium members only">
+                    <input type="text" name="listing_date" value="" placeholder="-- Listing Date --" onfocus="this.type='date'" onblur="if(!this.value)this.type='text'" disabled>
+                    <span class="qs-lock" aria-hidden="true">&#128274;</span>                </label>
+
+                <label class="qs-field"><input type="number" name="min_price" value="" placeholder="Min Price (RM)" min="0"></label>
+                <label class="qs-field"><input type="number" name="max_price" value="" placeholder="Max Price (RM)" min="0"></label>
+                                <label class="qs-field"><select name="listing_type"><option value="">-- Listing Type --</option><option value="Auction" selected>Auction</option><option value="For Sale" >For Sale</option><option value="Private Treaty" >Private Treaty</option></select></label>
+
+                <div class="qs-actions">
+                    <a class="button qs-reset" href="https://www.auctionnetwork.com.my/explore">&#8634; Reset</a>
+                    <button class="button qs-advanced-toggle" type="button" data-advanced-toggle aria-expanded="false">
+                        <span>Advanced Search</span><span class="qs-advanced-caret" aria-hidden="true">&#8964;</span>
+                    </button>
+                    <button class="button qs-search" type="submit">Search</button>
+                </div>
+            </div>
+        </form>
+    </div>
+</section>
+
+<section class="property-results-section">
+    <div class="container property-results-layout">
+        <aside class="property-filter-panel">
+            <form action="https://www.auctionnetwork.com.my/properties" method="get">
+                <h2>Filter listings</h2>
+                                <label class="admin-field"><span>Keyword</span><input type="search" name="q" value="" placeholder="Ref, area, postcode"></label>
+                <label class="admin-field"><span>State</span><select name="state"><option value="">All states</option><option value="Johor" >Johor</option><option value="Kedah" >Kedah</option><option value="Kelantan" >Kelantan</option><option value="Kuala Lumpur" >Kuala Lumpur</option><option value="Labuan" >Labuan</option><option value="Melaka" >Melaka</option><option value="Negeri Sembilan" >Negeri Sembilan</option><option value="Pahang" >Pahang</option><option value="Penang" >Penang</option><option value="Perak" >Perak</option><option value="Perlis" >Perlis</option><option value="Putrajaya" >Putrajaya</option><option value="Sabah" >Sabah</option><option value="Sarawak" >Sarawak</option><option value="Selangor" >Selangor</option><option value="Terengganu" >Terengganu</option></select></label>
+                <label class="admin-field"><span>Category</span><select name="category"><option value="">All categories</option><option value="Apartment/ Condo/ SOHO" >Apartment/ Condo/ SOHO</option><option value="Factory/ Warehouse/ Workshop" >Factory/ Warehouse/ Workshop</option><option value="Flat" >Flat</option><option value="Hotel/ Resort/ Clubhouse" >Hotel/ Resort/ Clubhouse</option><option value="Land" >Land</option><option value="Semi Detached/ Bungalow/ Villa" >Semi Detached/ Bungalow/ Villa</option><option value="Shop/ Office/ Retail" >Shop/ Office/ Retail</option><option value="Terrace / Link / Townhouse" >Terrace / Link / Townhouse</option></select></label>
+                <label class="admin-field"><span>Price range</span><select name="price"><option value="">Any price</option><option value="below-300k" >Below RM 300,000</option><option value="300k-500k" >RM 300,000 - RM 500,000</option><option value="500k-1m" >RM 500,000 - RM 1 million</option><option value="above-1m" >Above RM 1 million</option></select></label>
+                <button class="button button-accent full-filter-button" type="submit">Search properties</button>
+                            </form>
+        </aside>
+
+        <div class="property-results-main">
+            <div class="results-head">
+                <div><strong>3,504</strong> properties found</div>
+                <form class="sort-form" action="https://www.auctionnetwork.com.my/explore" method="get">
+                                        <label for="sort-by">Sort By:</label>
+                    <select id="sort-by" name="sort" onchange="this.form.submit()">
+                        <option value="">-- Sort By --</option>
+                        <option value="latest_auction" >Latest Auction</option>
+                        <option value="latest_listing" selected>Latest Listing</option>
+                        <option value="lowest_price" >Lowest Price</option>
+                        <option value="highest_price" >Highest Price</option>
+                    </select>
+                </form>
+            </div>
+
+            <div class="listing-rows">
+                                                        <article class="listing-row">
+                        <a class="listing-photo no-photo" href="https://www.auctionnetwork.com.my/properties/dataran-setia-5-taman-bemban-setia-31000-batu-gajah-perak-1"
+                                                      aria-label="View Dataran Setia 5, Taman Bemban Setia, 31000 Batu Gajah, Perak">
+                            <span class="listing-ribbon active">Active</span>
+                                                            <span class="no-photo-text"><strong>Single Storey Terrace House</strong><small>(No image available)</small></span>
+                                                    </a>
+                        <div class="listing-detail">
+                            <h3><a href="https://www.auctionnetwork.com.my/properties/dataran-setia-5-taman-bemban-setia-31000-batu-gajah-perak-1">Dataran Setia 5, Taman Bemban Setia, 31000 Batu Gajah, Perak</a></h3>
+                            <p class="listing-subtype">Single Storey Terrace House</p>                            <p class="listing-price">RM 228,000.00</p>
+                            <table class="listing-specs"><tbody>
+                                <tr><th>Auction Date</th><td class="sep">:</td><td><span class="">28th January 2027 (Thurs)</span></td></tr>
+                                <tr><th>Tenure</th><td class="sep">:</td><td>Leasehold</td></tr>                                <tr><th>Land Area</th><td class="sep">:</td><td>1,399.00 sq. ft.</td></tr>                                                            </tbody></table>
+                        </div>
+                    </article>
+                                                        <article class="listing-row">
+                        <a class="listing-photo no-photo" href="https://www.auctionnetwork.com.my/properties/taman-manjung-point-seksyen-2-32040-seri-manjung-perak"
+                                                      aria-label="View Taman Manjung Point Seksyen 2, 32040 Seri Manjung, Perak">
+                            <span class="listing-ribbon active">Active</span>
+                                                            <span class="no-photo-text"><strong>Double Storey Terrace House</strong><small>(No image available)</small></span>
+                                                    </a>
+                        <div class="listing-detail">
+                            <h3><a href="https://www.auctionnetwork.com.my/properties/taman-manjung-point-seksyen-2-32040-seri-manjung-perak">Taman Manjung Point Seksyen 2, 32040 Seri Manjung, Perak</a></h3>
+                            <p class="listing-subtype">Double Storey Terrace House</p>                            <p class="listing-price">RM 360,000.00</p>
+                            <table class="listing-specs"><tbody>
+                                <tr><th>Auction Date</th><td class="sep">:</td><td><span class="">28th January 2027 (Thurs)</span></td></tr>
+                                <tr><th>Tenure</th><td class="sep">:</td><td>Freehold</td></tr>                                <tr><th>Land Area</th><td class="sep">:</td><td>3,606.00 sq. ft.</td></tr>                                                            </tbody></table>
+                        </div>
+                    </article>
+                                                        <article class="listing-row">
+                        <a class="listing-photo no-photo" href="https://www.auctionnetwork.com.my/properties/lorong-dato-abdul-rashid-salleh-1-perumahan-dato-abdul-rashid-salleh-jalan-kuantan-bypass-25350-kuantan-pahang"
+                                                      aria-label="View Lorong Dato Abdul Rashid Salleh 1, Perumahan Dato Abdul Rashid Salleh, Jalan Kuantan Bypass, 25350 Kuantan, Pahang">
+                            <span class="listing-ribbon active">Active</span>
+                                                            <span class="no-photo-text"><strong>An Extended Double Storey Terrace House (Corner Lot)</strong><small>(No image available)</small></span>
+                                                    </a>
+                        <div class="listing-detail">
+                            <h3><a href="https://www.auctionnetwork.com.my/properties/lorong-dato-abdul-rashid-salleh-1-perumahan-dato-abdul-rashid-salleh-jalan-kuantan-bypass-25350-kuantan-pahang">Lorong Dato Abdul Rashid Salleh 1, Perumahan Dato Abdul Rashid Salleh, Jalan Kuantan Bypass, 25350 Kuantan, Pahang</a></h3>
+                            <p class="listing-subtype">An Extended Double Storey Terrace House (Corner Lot)</p>                            <p class="listing-price">RM 259,816.00</p>
+                            <table class="listing-specs"><tbody>
+                                <tr><th>Auction Date</th><td class="sep">:</td><td><span class="">28th January 2027 (Thurs)</span></td></tr>
+                                <tr><th>Tenure</th><td class="sep">:</td><td>Freehold</td></tr>                                <tr><th>Land Area</th><td class="sep">:</td><td>2,713.00 sq. ft.</td></tr>                                                            </tbody></table>
+                        </div>
+                    </article>
+                                                        <article class="listing-row">
+                        <a class="listing-photo no-photo" href="https://www.auctionnetwork.com.my/properties/kampung-gong-kua-16800-pasir-puteh-kelantan"
+                                                      aria-label="View Kampung Gong Kua, 16800 Pasir Puteh, Kelantan">
+                            <span class="listing-ribbon active">Active</span>
+                                                            <span class="no-photo-text"><strong>Four Storey Shop House</strong><small>(No image available)</small></span>
+                                                    </a>
+                        <div class="listing-detail">
+                            <h3><a href="https://www.auctionnetwork.com.my/properties/kampung-gong-kua-16800-pasir-puteh-kelantan">Kampung Gong Kua, 16800 Pasir Puteh, Kelantan</a></h3>
+                            <p class="listing-subtype">Four Storey Shop House</p>                            <p class="listing-price">RM 70,607.39</p>
+                            <table class="listing-specs"><tbody>
+                                <tr><th>Auction Date</th><td class="sep">:</td><td><span class="">28th January 2027 (Thurs)</span></td></tr>
+                                <tr><th>Tenure</th><td class="sep">:</td><td>Freehold</td></tr>                                <tr><th>Land Area</th><td class="sep">:</td><td>1,195.00 sq. ft.</td></tr>                                <tr><th>Restriction</th><td class="sep">:</td><td>Malay Reserved</td></tr>                            </tbody></table>
+                        </div>
+                    </article>
+                                                        <article class="listing-row">
+                        <a class="listing-photo no-photo" href="https://www.auctionnetwork.com.my/properties/kampung-baloh-panji-16150-kota-bharu-kelantan-1"
+                                                      aria-label="View Kampung Baloh, Panji, 16150 Kota Bharu, Kelantan">
+                            <span class="listing-ribbon active">Active</span>
+                                                            <span class="no-photo-text"><strong>Double Storey Terrace House</strong><small>(No image available)</small></span>
+                                                    </a>
+                        <div class="listing-detail">
+                            <h3><a href="https://www.auctionnetwork.com.my/properties/kampung-baloh-panji-16150-kota-bharu-kelantan-1">Kampung Baloh, Panji, 16150 Kota Bharu, Kelantan</a></h3>
+                            <p class="listing-subtype">Double Storey Terrace House</p>                            <p class="listing-price">RM 252,000.00</p>
+                            <table class="listing-specs"><tbody>
+                                <tr><th>Auction Date</th><td class="sep">:</td><td><span class="">28th January 2027 (Thurs)</span></td></tr>
+                                <tr><th>Tenure</th><td class="sep">:</td><td>Freehold</td></tr>                                <tr><th>Land Area</th><td class="sep">:</td><td>1,400.00 sq. ft.</td></tr>                                <tr><th>Restriction</th><td class="sep">:</td><td>Malay Reserved</td></tr>                            </tbody></table>
+                        </div>
+                    </article>
+                                                        <article class="listing-row">
+                        <a class="listing-photo no-photo" href="https://www.auctionnetwork.com.my/properties/pusat-perniagaan-dataran-rakyat-bandar-baru-tunjong-16010-kota-bharu-kelantan-5"
+                                                      aria-label="View Pusat Perniagaan Dataran Rakyat, Bandar Baru Tunjong, 16010 Kota Bharu, Kelantan">
+                            <span class="listing-ribbon active">Active</span>
+                                                            <span class="no-photo-text"><strong>Shop Lot</strong><small>(No image available)</small></span>
+                                                    </a>
+                        <div class="listing-detail">
+                            <h3><a href="https://www.auctionnetwork.com.my/properties/pusat-perniagaan-dataran-rakyat-bandar-baru-tunjong-16010-kota-bharu-kelantan-5">Pusat Perniagaan Dataran Rakyat, Bandar Baru Tunjong, 16010 Kota Bharu, Kelantan</a></h3>
+                            <p class="listing-subtype">Shop Lot</p>                            <p class="listing-price">RM 39,860.00</p>
+                            <table class="listing-specs"><tbody>
+                                <tr><th>Auction Date</th><td class="sep">:</td><td><span class="">28th January 2027 (Thurs)</span></td></tr>
+                                <tr><th>Tenure</th><td class="sep">:</td><td>Leasehold</td></tr>                                <tr><th>Built Up</th><td class="sep">:</td><td>129.00 sq. ft.</td></tr>                                <tr><th>Restriction</th><td class="sep">:</td><td>Malay Reserved</td></tr>                            </tbody></table>
+                        </div>
+                    </article>
+                                                        <article class="listing-row">
+                        <a class="listing-photo no-photo" href="https://www.auctionnetwork.com.my/properties/kampung-gong-china-tanjong-16020-bachok-kelantan"
+                                                      aria-label="View Kampung Gong China, Tanjong, 16020, Bachok, Kelantan">
+                            <span class="listing-ribbon active">Active</span>
+                                                            <span class="no-photo-text"><strong>Single Storey Bungalow House</strong><small>(No image available)</small></span>
+                                                    </a>
+                        <div class="listing-detail">
+                            <h3><a href="https://www.auctionnetwork.com.my/properties/kampung-gong-china-tanjong-16020-bachok-kelantan">Kampung Gong China, Tanjong, 16020, Bachok, Kelantan</a></h3>
+                            <p class="listing-subtype">Single Storey Bungalow House</p>                            <p class="listing-price">RM 355,500.00</p>
+                            <table class="listing-specs"><tbody>
+                                <tr><th>Auction Date</th><td class="sep">:</td><td><span class="">28th January 2027 (Thurs)</span></td></tr>
+                                <tr><th>Tenure</th><td class="sep">:</td><td>Freehold</td></tr>                                <tr><th>Land Area</th><td class="sep">:</td><td>9,365.00 sq. ft.</td></tr>                                <tr><th>Restriction</th><td class="sep">:</td><td>Malay Reserved</td></tr>                            </tbody></table>
+                        </div>
+                    </article>
+                                                        <article class="listing-row">
+                        <a class="listing-photo no-photo" href="https://www.auctionnetwork.com.my/properties/kampung-banggol-lepah-16450-kota-bharu-kelantan-1"
+                                                      aria-label="View Kampung Banggol Lepah, 16450 Kota Bharu, Kelantan">
+                            <span class="listing-ribbon active">Active</span>
+                                                            <span class="no-photo-text"><strong>Land</strong><small>(No image available)</small></span>
+                                                    </a>
+                        <div class="listing-detail">
+                            <h3><a href="https://www.auctionnetwork.com.my/properties/kampung-banggol-lepah-16450-kota-bharu-kelantan-1">Kampung Banggol Lepah, 16450 Kota Bharu, Kelantan</a></h3>
+                            <p class="listing-subtype">Land</p>                            <p class="listing-price">RM 67,230.00</p>
+                            <table class="listing-specs"><tbody>
+                                <tr><th>Auction Date</th><td class="sep">:</td><td><span class="">28th January 2027 (Thurs)</span></td></tr>
+                                <tr><th>Tenure</th><td class="sep">:</td><td>Freehold</td></tr>                                <tr><th>Land Area</th><td class="sep">:</td><td>4,596.00 sq. ft.</td></tr>                                <tr><th>Restriction</th><td class="sep">:</td><td>Malay Reserved</td></tr>                            </tbody></table>
+                        </div>
+                    </article>
+                                                        <article class="listing-row">
+                        <a class="listing-photo no-photo" href="https://www.auctionnetwork.com.my/properties/kampung-banggol-lepah-16450-kota-bharu-kelantan"
+                                                      aria-label="View Kampung Banggol Lepah, 16450 Kota Bharu, Kelantan">
+                            <span class="listing-ribbon active">Active</span>
+                                                            <span class="no-photo-text"><strong>Land</strong><small>(No image available)</small></span>
+                                                    </a>
+                        <div class="listing-detail">
+                            <h3><a href="https://www.auctionnetwork.com.my/properties/kampung-banggol-lepah-16450-kota-bharu-kelantan">Kampung Banggol Lepah, 16450 Kota Bharu, Kelantan</a></h3>
+                            <p class="listing-subtype">Land</p>                            <p class="listing-price">RM 66,420.00</p>
+                            <table class="listing-specs"><tbody>
+                                <tr><th>Auction Date</th><td class="sep">:</td><td><span class="">28th January 2027 (Thurs)</span></td></tr>
+                                <tr><th>Tenure</th><td class="sep">:</td><td>Freehold</td></tr>                                <tr><th>Land Area</th><td class="sep">:</td><td>4,542.00 sq. ft.</td></tr>                                <tr><th>Restriction</th><td class="sep">:</td><td>Malay Reserved</td></tr>                            </tbody></table>
+                        </div>
+                    </article>
+                                                        <article class="listing-row">
+                        <a class="listing-photo no-photo" href="https://www.auctionnetwork.com.my/properties/taman-sheikh-fadzir-09310-baling-kedah"
+                                                      aria-label="View Taman Sheikh Fadzir, 09310 Baling, Kedah">
+                            <span class="listing-ribbon active">Active</span>
+                                                            <span class="no-photo-text"><strong>Single Storey Terrace House</strong><small>(No image available)</small></span>
+                                                    </a>
+                        <div class="listing-detail">
+                            <h3><a href="https://www.auctionnetwork.com.my/properties/taman-sheikh-fadzir-09310-baling-kedah">Taman Sheikh Fadzir, 09310 Baling, Kedah</a></h3>
+                            <p class="listing-subtype">Single Storey Terrace House</p>                            <p class="listing-price">RM 135,000.00</p>
+                            <table class="listing-specs"><tbody>
+                                <tr><th>Auction Date</th><td class="sep">:</td><td><span class="">28th January 2027 (Thurs)</span></td></tr>
+                                <tr><th>Tenure</th><td class="sep">:</td><td>Freehold</td></tr>                                <tr><th>Land Area</th><td class="sep">:</td><td>1,001.00 sq. ft.</td></tr>                                                            </tbody></table>
+                        </div>
+                    </article>
+                                                        <article class="listing-row">
+                        <a class="listing-photo no-photo" href="https://www.auctionnetwork.com.my/properties/lorong-astana-78-bandar-seri-astana-08000-sungai-petani-kedah"
+                                                      aria-label="View Lorong Astana 7/8, Bandar Seri Astana, 08000 Sungai Petani, Kedah">
+                            <span class="listing-ribbon active">Active</span>
+                                                            <span class="no-photo-text"><strong>Double Storey Terrace House</strong><small>(No image available)</small></span>
+                                                    </a>
+                        <div class="listing-detail">
+                            <h3><a href="https://www.auctionnetwork.com.my/properties/lorong-astana-78-bandar-seri-astana-08000-sungai-petani-kedah">Lorong Astana 7/8, Bandar Seri Astana, 08000 Sungai Petani, Kedah</a></h3>
+                            <p class="listing-subtype">Double Storey Terrace House</p>                            <p class="listing-price">RM 324,000.00</p>
+                            <table class="listing-specs"><tbody>
+                                <tr><th>Auction Date</th><td class="sep">:</td><td><span class="">28th January 2027 (Thurs)</span></td></tr>
+                                <tr><th>Tenure</th><td class="sep">:</td><td>Freehold</td></tr>                                <tr><th>Land Area</th><td class="sep">:</td><td>1,539.00 sq. ft.</td></tr>                                                            </tbody></table>
+                        </div>
+                    </article>
+                                                        <article class="listing-row">
+                        <a class="listing-photo no-photo" href="https://www.auctionnetwork.com.my/properties/jalan-kota-kenari-3-taman-kota-kenari-09000-kulim-kedah"
+                                                      aria-label="View Jalan Kota Kenari 3, Taman Kota Kenari, 09000 Kulim, Kedah">
+                            <span class="listing-ribbon active">Active</span>
+                                                            <span class="no-photo-text"><strong>Single Storey Terrace House</strong><small>(No image available)</small></span>
+                                                    </a>
+                        <div class="listing-detail">
+                            <h3><a href="https://www.auctionnetwork.com.my/properties/jalan-kota-kenari-3-taman-kota-kenari-09000-kulim-kedah">Jalan Kota Kenari 3, Taman Kota Kenari, 09000 Kulim, Kedah</a></h3>
+                            <p class="listing-subtype">Single Storey Terrace House</p>                            <p class="listing-price">RM 283,500.00</p>
+                            <table class="listing-specs"><tbody>
+                                <tr><th>Auction Date</th><td class="sep">:</td><td><span class="">28th January 2027 (Thurs)</span></td></tr>
+                                <tr><th>Tenure</th><td class="sep">:</td><td>Freehold</td></tr>                                <tr><th>Land Area</th><td class="sep">:</td><td>1,399.00 sq. ft.</td></tr>                                                            </tbody></table>
+                        </div>
+                    </article>
+                            </div>
+
+                            <nav class="public-pagination" aria-label="Property pagination">
+        <div class="public-pagination-links">
+                                        
+                                    <span class="public-pagination-current" aria-current="page">1</span>
+                
+                                            
+                                    <a href="https://www.auctionnetwork.com.my/explore?page=2" aria-label="Go to page 2">2</a>
+                
+                                            
+                                    <a href="https://www.auctionnetwork.com.my/explore?page=3" aria-label="Go to page 3">3</a>
+                
+                                            
+                                    <a href="https://www.auctionnetwork.com.my/explore?page=4" aria-label="Go to page 4">4</a>
+                
+                                            
+                                    <a href="https://www.auctionnetwork.com.my/explore?page=5" aria-label="Go to page 5">5</a>
+                
+                                                                <span class="public-pagination-ellipsis" aria-hidden="true">...</span>
+                
+                                    <a href="https://www.auctionnetwork.com.my/explore?page=291" aria-label="Go to page 291">291</a>
+                
+                                            
+                                    <a href="https://www.auctionnetwork.com.my/explore?page=292" aria-label="Go to page 292">292</a>
+                
+                                    </div>
+
+        <form class="public-pagination-jump" action="https://www.auctionnetwork.com.my/explore" method="get">
+                        <label for="pagination-page">Go to page</label>
+            <input id="pagination-page" type="number" name="page" min="1" max="292" value="1" inputmode="numeric" required>
+            <button class="button button-dark button-small" type="submit">Go</button>
+        </form>
+    </nav>
+
+                    </div>
+    </div>
+</section>
+    </main>

@@ -1,0 +1,97 @@
+{
+ "isSuccess": true,
+ "result": {
+  "number": 0,
+  "size": 2,
+  "totalElements": 141,
+  "totalPages": 71,
+  "first": true,
+  "last": false,
+  "numberOfElements": 2,
+  "content": [
+   {
+    "uuid": "571baed7-dfaf-4cf0-9381-66881f7d998c",
+    "room": {
+     "id": 3674,
+     "uuid": "d4a88b8c-80f0-4768-a111-b3bebf6df74f",
+     "roomName": "(Koperasi) KUALA LUMPUR 31-12-2026",
+     "auctionDate": "2026-12-31T02:30:00.000+00:00",
+     "manualBid": false,
+     "statusName": "Active Record",
+     "bank": {
+      "uuid": "686ce139-8ef2-46a7-8e70-e3a66a52a3dd",
+      "name": "Koperasi Co-opbank Pertama Malaysia Berhad",
+      "shortName": "Co-opbank Pertama"
+     }
+    },
+    "assetProperty": {
+     "uuid": "399deabb-4725-45ec-aa46-77b592ead52e",
+     "fileReference": "PAH42520",
+     "lotNum": 1,
+     "description": "a three (3) rooms apartment unit ",
+     "address": "No. C-16-10, Block C, Pangsapuri Nadayu 801, No. 1, Jalan Zuhrah U5/163, Subang Murni, Seksyen U5, 40150 Shah Alam, Selangor Darul Ehsan",
+     "area": "Square Feet",
+     "size": "1079",
+     "propertyType": "Apartment",
+     "landType": "Leasehold",
+     "reservePrice": 550000.0,
+     "solicitor": "M/S Goh Rafidah Tan",
+     "propertyUploadedPOSUuid": "77090068-ef29-43f6-812c-9ee32400e218",
+     "bankName": "Koperasi Co-opbank Pertama Malaysia Berhad",
+     "status": {
+      "statusId": 201005,
+      "name": "Withdrawn",
+      "description": "Asset: Withdrawn"
+     },
+     "propertyImages": [
+      {
+       "uuid": "326bef70-1782-4b18-ba12-70039aa0cc54",
+       "fileName": "pah42520.JPG"
+      }
+     ]
+    }
+   },
+   {
+    "uuid": "bc403d55-300a-499c-bcf5-6037caad8afc",
+    "room": {
+     "id": 3630,
+     "uuid": "35198d33-9c50-44bc-9ad0-ac23f05048b9",
+     "roomName": "(Ambank)(High Court) JOHOR BAHRU 04-01-2027",
+     "auctionDate": "2027-01-04T03:00:00.000+00:00",
+     "manualBid": true,
+     "statusName": "Active Record",
+     "bank": {
+      "uuid": "ccc81fb0-8efd-4c7b-8616-7a83ccfe9fe6",
+      "name": "AmBank (M) Berhad ",
+      "shortName": "AmBank (M) Berhad "
+     }
+    },
+    "assetProperty": {
+     "uuid": "f25c65fa-dd35-4866-a739-5a135ccd4ef7",
+     "fileReference": "PAHJ/8065(1)/11/2026 (SA)",
+     "lotNum": 1,
+     "description": "AN END APARTMENT UNIT",
+     "address": "UNIT NO. 52-00-14, BLOCK 52, BAYVIEW COURT 1D, JALAN SERI SENTOSA 8 (JALAN 8/133), TAMAN SRI SENTOSA, OFF JALAN KLANG LAMA, 58000 KUALA LUMPUR.",
+     "area": "Square Feet",
+     "size": "753",
+     "propertyType": "Apartment",
+     "landType": "Leasehold",
+     "reservePrice": 243000.0,
+     "solicitor": "M/S GOH & PARTNERS",
+     "propertyUploadedPOSUuid": null,
+     "bankName": "AmBank (M) Berhad ",
+     "status": {
+      "statusId": 201003,
+      "name": "Ready",
+      "description": "Asset: New"
+     },
+     "propertyImages": null
+    }
+   }
+  ],
+  "pageable": {
+   "pageNumber": 0,
+   "pageSize": 2
+  }
+ }
+}
