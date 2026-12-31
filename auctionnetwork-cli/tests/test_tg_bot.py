@@ -1079,6 +1079,7 @@ class BotTest(BotHarness):
         bot = AuctionNetworkBot(self.api, self.client, allowed_chats={"99"}, state_path=self.state)
         bot.handle_update({"update_id": 1, "message": {"chat": {"id": 42}, "text": "/start"}})
         self.assertIn("未授权", self.api.messages[-1]["text"])
+        self.assertIn("<code>42</code>", self.api.messages[-1]["text"])
         self.assertEqual(self.client.search_calls, [])
 
     def test_unknown_command_shows_menu(self):
@@ -1163,9 +1164,34 @@ class CrossBotTest(BotHarness):
         self.callback(f"x:{token}")
         self.assertIn("AR-9", self.api.edits[-1]["text"])
 
-    def test_cross_command_needs_target(self):
+    def test_cross_command_without_target_asks_for_one(self):
         self.message("/cross")
-        self.assertIn("用法", self.api.messages[-1]["text"])
+        text = self.api.messages[-1]["text"]
+        self.assertIn("一键核对", text)
+        self.assertIn("Praise", text)
+        self.assertTrue(self.bot.awaiting_cross(42))
+
+    def test_cross_menu_button_asks_for_a_property(self):
+        self.message("/start")
+        self.assertIn("cx", callback_data(self.api.messages[-1]["markup"]))
+        self.callback("cx")
+        self.assertIn("一键核对", self.api.edits[-1]["text"])
+        self.assertIn("m", callback_data(self.api.edits[-1]["markup"]))
+        self.assertTrue(self.bot.awaiting_cross(42))
+
+    def test_the_next_message_runs_the_cross_check(self):
+        self.install_cross(arena=type("A", (), {"find": lambda self, address, limit=2: [
+            {"ref": "AR-7", "address": "0 Jalan Demo", "score": 0.9}
+        ]})())
+        self.callback("cx")
+        self.message("demo-property-0")
+        self.assertIn("AR-7", self.api.messages[-1]["text"])
+        self.assertFalse(self.bot.awaiting_cross(42))
+
+    def test_another_command_cancels_the_wait(self):
+        self.callback("cx")
+        self.message("/start")
+        self.assertTrue(self.bot.awaiting_cross(42))
 
 
 class FirefoxSyncTest(BotHarness):

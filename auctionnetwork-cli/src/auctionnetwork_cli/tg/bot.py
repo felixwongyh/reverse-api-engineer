@@ -74,6 +74,7 @@ class AuctionNetworkBot:
         self.ncm = self._make_ncm()
         self._filters: dict[Any, dict] = {}
         self._cookie_wait: dict[tuple[Any, str], float] = {}
+        self._cross_wait: dict[Any, float] = {}
         self._details: dict[str, tuple[dict, float]] = {}
         self._links: dict[str, tuple[str, str]] = {}
         self._fairs: dict[str, dict] = {}
@@ -344,6 +345,20 @@ class AuctionNetworkBot:
             return False
         return True
 
+    def awaiting_cross(self, chat_id: Any) -> bool:
+        deadline = self._cross_wait.get(chat_id)
+        if deadline is None:
+            return False
+        if time.monotonic() > deadline:
+            self._cross_wait.pop(chat_id, None)
+            return False
+        return True
+
+    def start_cross(self, chat_id: Any, message_id: int | None = None) -> None:
+        body, markup = ui.cross_prompt()
+        self.render(chat_id, message_id, body, markup)
+        self._cross_wait[chat_id] = time.monotonic() + COOKIE_WAIT_SECONDS
+
     def waiting_store(self, chat_id: Any) -> Store | None:
         """The site whose login prompt is still open, newest deadline first."""
         open_waits = [
@@ -502,7 +517,11 @@ class AuctionNetworkBot:
         chat_id = (message.get("chat") or {}).get("id")
         if chat_id is None or not self.allowed(chat_id):
             if chat_id is not None:
-                self.api.send_message(chat_id, "未授权的会话。")
+                self.api.send_message(
+                    chat_id,
+                    f"未授权的会话。你的 chat id 是 <code>{chat_id}</code>，"
+                    "把它加进 TELEGRAM_ALLOWED_CHATS（逗号分隔）再重启就行。",
+                )
             return
         if message.get("document"):
             self.handle_document(chat_id, message)
@@ -516,6 +535,13 @@ class AuctionNetworkBot:
             if self.awaiting_cookie(chat_id, store.site.key) and store.looks_like_cookie(text):
                 self.save_cookie(chat_id, text, message.get("message_id"), store=store)
                 return
+
+        if self.awaiting_cross(chat_id) and not text.startswith("/"):
+            self._cross_wait.pop(chat_id, None)
+            slug = self._slug_for(chat_id, text)
+            if slug:
+                self.show_cross(chat_id, slug)
+            return
 
         if text.startswith("/"):
             command, _, rest = text.partition(" ")
@@ -652,10 +678,7 @@ class AuctionNetworkBot:
                         self.show_ncm(chat_id, slug)
             elif command == "/cross":
                 if not rest:
-                    self.api.send_message(
-                        chat_id,
-                        "用法：<code>/cross 227984</code> — 一次问完 10 家拍卖行（Arena / Heritage / PAH / Palma / Vision / Rajan / Leong / Ehsan / NCM / Praise），只回一张对照表",
-                    )
+                    self.start_cross(chat_id)
                 else:
                     slug = self._slug_for(chat_id, rest)
                     if slug:
@@ -1048,6 +1071,8 @@ class AuctionNetworkBot:
             self.render(chat_id, message_id, body, markup)
         elif head == "n":
             self.start_search(chat_id, message_id)
+        elif head == "cx":
+            self.start_cross(chat_id, message_id)
         elif head == "lg":
             body, markup = ui.login_chooser()
             self.render(chat_id, message_id, body, markup)

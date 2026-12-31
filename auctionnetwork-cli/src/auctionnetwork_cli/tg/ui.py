@@ -106,6 +106,18 @@ def filters_summary(filters: dict) -> str:
 HELPER_URL = "http://127.0.0.1:8765"
 
 
+def cross_prompt() -> tuple[str, dict]:
+    text = (
+        "<b>🔎 一键核对 10 家拍卖行</b>\n\n"
+        "把房产编号、地址或 AN 链接发给我，我拿这套房同时去问：\n"
+        "Arena · Heritage · PAH · Palma · Vision · Rajan · Leong · Ehsan · NCM · Praise\n\n"
+        "例：<code>227984</code> 或 <code>Arte Mont Kiara</code>\n"
+        "通常 1–2 分钟。核对只到储备价 / 银行 / 场次 / POS —— 成交价是站方 Gold 专享，拿不到。"
+    )
+    markup = {"inline_keyboard": [[button("🏠 菜单", "m")]]}
+    return text, markup
+
+
 def login_chooser() -> tuple[str, dict]:
     text = (
         "<b>🔑 导入会员会话</b>\n\n"
@@ -184,7 +196,8 @@ def main_menu(cookie_hint: bool = False, login_hint: bool = False) -> tuple[str,
         "inline_keyboard": [
             [button("🏠 搜索在售", "n:1"), button("⚙️ 筛选", "f")],
             [button("🎪 拍卖会", "fa"), button("🔔 我的关注", "w:list")],
-            [button("📼 已成交", "sd"), button("🔑 会员登录", "lg")],
+            [button("📼 已成交", "sd"), button("🔎 一键核对", "cx")],
+            [button("🔑 会员登录", "lg")],
         ]
     }
     return text, markup
