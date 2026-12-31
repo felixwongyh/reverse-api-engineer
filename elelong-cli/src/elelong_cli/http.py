@@ -77,13 +77,29 @@ class HttpClient:
 
     # --------------------------------------------------------------- requests
 
-    def get(self, url: str, params: dict | None = None) -> str:
-        return self.request(url, params=params)
+    def get(self, url: str, params: dict | None = None, headers: dict | None = None) -> str:
+        return self.request(url, params=params, headers=headers)
 
-    def post_form(self, url: str, data: dict) -> str:
-        return self.request(url, data=data)
+    def post_form(self, url: str, data: dict, headers: dict | None = None) -> str:
+        return self.request(url, data=data, headers=headers)
 
-    def request(self, url: str, params: dict | None = None, data: dict | None = None) -> str:
+    def post_bytes(self, url: str, body: bytes, content_type: str, headers: dict | None = None) -> str:
+        merged = {"Content-Type": content_type}
+        merged.update(headers or {})
+        return self.request(url, data=body, headers=merged)
+
+    def get_bytes(self, url: str, headers: dict | None = None) -> tuple[bytes, str, dict]:
+        """Download a file: (body, content_type, response headers)."""
+        return self.request(url, headers=headers, raw=True)
+
+    def request(
+        self,
+        url: str,
+        params: dict | None = None,
+        data=None,
+        headers: dict | None = None,
+        raw: bool = False,
+    ):
         if params:
             clean = {k: v for k, v in params.items() if v is not None and v != ""}
             if clean:
@@ -91,7 +107,9 @@ class HttpClient:
                 url = f"{url}{sep}{urllib.parse.urlencode(clean, doseq=True)}"
 
         body = None
-        if data is not None:
+        if isinstance(data, bytes):
+            body = data
+        elif data is not None:
             clean = {k: v for k, v in data.items() if v is not None}
             body = urllib.parse.urlencode(clean, doseq=True).encode()
 
@@ -103,18 +121,23 @@ class HttpClient:
             request.add_header("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
             request.add_header("Accept-Language", "en-US,en;q=0.9,ms;q=0.8")
             request.add_header("Accept-Encoding", "gzip, deflate")
-            if body is not None:
+            for name, value in (headers or {}).items():
+                request.add_header(name, value)
+            if body is not None and not (headers or {}).get("Content-Type"):
                 request.add_header("Content-Type", "application/x-www-form-urlencoded")
             try:
                 with self._opener.open(request, timeout=self.timeout) as response:
-                    raw = response.read()
+                    payload = response.read()
                     encoding = (response.headers.get("Content-Encoding") or "").lower()
                     charset = response.headers.get_content_charset() or "utf-8"
+                    meta = dict(response.headers.items())
                 if encoding == "gzip":
-                    raw = gzip.decompress(raw)
+                    payload = gzip.decompress(payload)
                 elif encoding == "deflate":
-                    raw = zlib.decompress(raw)
-                return raw.decode(charset, errors="replace")
+                    payload = zlib.decompress(payload)
+                if raw:
+                    return payload, meta.get("Content-Type", ""), meta
+                return payload.decode(charset, errors="replace")
             except urllib.error.HTTPError as exc:
                 last_error = exc
                 if exc.code < 500 and exc.code != 429:

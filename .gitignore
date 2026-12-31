@@ -125,3 +125,6 @@ macos/DerivedData/
 
 # The homepage demo videos are served from the site.
 !website/public/demo/*.mp4
+
+# HAR captures stay out of git: they carry live session tokens
+*.har

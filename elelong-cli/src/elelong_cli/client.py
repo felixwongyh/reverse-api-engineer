@@ -1,69 +1,228 @@
-"""BidderWeb client.
+"""BidderWeb client: token, JSON search, detail page, POS download.
 
-Status: the portal only answers Malaysian IPs, so the parsers are still waiting on
-captured markup (see README). What is implemented here is the part that does not
-depend on the markup: the session, the postback payload and a page inspector that
-reports what a capture actually contains.
+The portal is ASP.NET MVC. `Home/Index` embeds an antiforgery token; the search
+itself is `POST Home/SearchAuction` returning JSON; each listing has an HTML
+detail page whose inline script carries the Proclamation of Sale document id.
 """
 
 from __future__ import annotations
 
+import json
+import math
 import re
 
 from . import forms, parse
-from .http import HttpClient
+from .http import HttpClient, HttpError
 
 BASE = "https://elelong.kehakiman.gov.my/BidderWeb"
+EFS_BASE = "https://efs.kehakiman.gov.my/EFSWeb/DocDownloader.aspx"
 
-STATES = [
-    "JOHOR",
-    "KEDAH",
-    "KELANTAN",
-    "MELAKA",
-    "NEGERI SEMBILAN",
-    "PAHANG",
-    "PERAK",
-    "PERLIS",
-    "PULAU PINANG",
-    "SABAH",
-    "SARAWAK",
-    "SELANGOR",
-    "TERENGGANU",
-    "KUALA LUMPUR",
-    "LABUAN",
-    "PUTRAJAYA",
-]
+STATES = {
+    "johor": 5,
+    "kedah": 6,
+    "kelantan": 7,
+    "melaka": 8,
+    "negeri sembilan": 9,
+    "pahang": 10,
+    "perak": 12,
+    "perlis": 13,
+    "pulau pinang": 11,
+    "penang": 11,
+    "selangor": 16,
+    "terengganu": 17,
+    "kuala lumpur": 2,
+    "wp kuala lumpur": 2,
+    "wilayah persekutuan kuala lumpur": 2,
+    "kl": 2,
+    "putrajaya": 4,
+    "wilayah persekutuan putrajaya": 4,
+}
+
+LAND_USE = {"agriculture": 1, "building": 2, "commercial": 3, "residential": 4, "others": 5}
+TENURE = {"freehold": 1, "leasehold": 2}
+RESTRICTION = {
+    "bumiputera": 1,
+    "bumiputera lot": 1,
+    "malay reserved": 2,
+    "malay reserved land": 2,
+    "others": 3,
+}
+PRICE_RANGES = {
+    "0": 0,
+    "<=500k": 500000,
+    "0-500k": 500000,
+    "500k-1m": 1000000,
+    "1m-10m": 10000000,
+    ">10m": 10000001,
+}
+
+STATE_NAMES = {5: "Johor", 6: "Kedah", 7: "Kelantan", 8: "Melaka", 9: "Negeri Sembilan",
+               10: "Pahang", 11: "Pulau Pinang", 12: "Perak", 13: "Perlis", 16: "Selangor",
+               17: "Terengganu", 2: "WP Kuala Lumpur", 4: "WP Putrajaya"}
+LAND_USE_NAMES = {1: "Agriculture", 2: "Building", 3: "Commercial", 4: "Residential", 5: "Others"}
 
 
-def absolute(target: str) -> str:
-    if target.startswith("http"):
-        return target
-    return f"{BASE}/{target.lstrip('/')}"
+def _code(table: dict, value, name: str) -> int:
+    if value is None or value == "":
+        return 0
+    if isinstance(value, int):
+        return value
+    text = str(value).strip().lower()
+    if text.isdigit():
+        return int(text)
+    if text in table:
+        return table[text]
+    raise ValueError(f"unknown {name} {value!r}; try one of: {', '.join(sorted(table))}")
+
+
+def detail_id(target: str) -> str:
+    match = re.search(r"/Detail/(\d+)", str(target))
+    if match:
+        return match.group(1)
+    text = str(target).strip()
+    if text.isdigit():
+        return text
+    raise ValueError(f"need a listing id or a /Home/Detail/<id> URL, got {target!r}")
+
+
+def normalise(auction: dict) -> dict:
+    properties = auction.get("Properties") or []
+    first = properties[0] if properties else {}
+    row_id = auction.get("RowId")
+    return {
+        "id": row_id,
+        "case_number": auction.get("CaseNumber"),
+        "court": auction.get("CourtName"),
+        "state": STATE_NAMES.get(auction.get("AuctionStatecode"), auction.get("AuctionStatecode")),
+        "land_use": LAND_USE_NAMES.get(auction.get("LandTitle"), auction.get("LandTitle")),
+        "reserved_price": auction.get("ReservedPrice"),
+        "auction_at": parse.ms_date(auction.get("AuctionDate")),
+        "auction_number": auction.get("NumberOfAuction"),
+        "deposit_percent": auction.get("DepositPercentage"),
+        "minimum_bid": auction.get("MinimumBid"),
+        "status": auction.get("Status"),
+        "cancelled_reason": auction.get("CancelledReason"),
+        "address": first.get("PostalAddress"),
+        "property_type": first.get("PropertyType"),
+        "built_up": first.get("BuiltUp"),
+        "land_area": first.get("LandArea"),
+        "tenure": first.get("Tenure"),
+        "title_number": first.get("TitleNumber"),
+        "lot_number": first.get("LotNumber"),
+        "mukim": first.get("Mukim"),
+        "district": first.get("District"),
+        "city": first.get("City"),
+        "postcode": first.get("Postcode"),
+        "bank": first.get("BankName"),
+        "owner": first.get("RegisterOwner"),
+        "properties": properties,
+        "url": f"{BASE}/Home/Detail/{row_id}",
+    }
 
 
 class ElelongClient:
     def __init__(self, http: HttpClient | None = None, cookie: str | None = None) -> None:
         self.http = http or HttpClient(cookie=cookie)
+        self._token: str | None = None
 
-    def fetch(self, target: str = "") -> str:
-        return self.http.get(absolute(target))
+    def home(self) -> str:
+        return self.http.get(f"{BASE}/Home/Index")
 
-    def page_info(self, target: str = "") -> dict:
-        """Summarise a page: title, form action, hidden fields, selects, tables."""
-        page = self.fetch(target)
+    def token(self, refresh: bool = False) -> str:
+        if refresh or not self._token:
+            page = self.home()
+            self._token = forms.hidden_fields(page).get("__RequestVerificationToken")
+            if not self._token:
+                raise HttpError("home page carried no __RequestVerificationToken")
+        return self._token
+
+    def search(
+        self,
+        state=None,
+        price_range=None,
+        land_use=None,
+        restriction=None,
+        tenure=None,
+        auction_date=None,
+        address=None,
+        page: int = 1,
+        page_size: int = 20,
+    ) -> dict:
+        data = {
+            "__RequestVerificationToken": self.token(),
+            "state": _code(STATES, state, "state"),
+            "priceRange": _code(PRICE_RANGES, price_range, "price range"),
+            "landUsed": _code(LAND_USE, land_use, "land use"),
+            "restrictionInInterest": _code(RESTRICTION, restriction, "restriction"),
+            "tenure": _code(TENURE, tenure, "tenure"),
+            "auctionDate": auction_date or "",
+            "propertyAddress": address or "",
+            "pageIndex": max(0, int(page) - 1),
+            "pageSize": int(page_size),
+        }
+        body = self.http.post_form(
+            f"{BASE}/Home/SearchAuction",
+            data,
+            headers={
+                "X-Requested-With": "XMLHttpRequest",
+                "Accept": "application/json, text/javascript, */*; q=0.01",
+                "Referer": f"{BASE}/Home/Index",
+            },
+        )
+        try:
+            payload = json.loads(body)
+        except ValueError as exc:
+            raise HttpError("search did not return JSON (session expired or blocked)") from exc
+        if not isinstance(payload, dict):
+            raise HttpError("unexpected search response")
+
+        auctions = [normalise(item) for item in payload.get("auctions") or []]
+        total = int(payload.get("totalCount") or 0)
         return {
-            "url": absolute(target),
-            "title": parse.title(page),
-            "action": forms.form_action(page),
-            "hidden": sorted(forms.hidden_fields(page)),
-            "selects": _select_names(page),
-            "tables": len(forms.grid_rows(page)),
-            "bytes": len(page),
+            "auctions": auctions,
+            "total": total,
+            "page": int(page),
+            "page_size": int(page_size),
+            "last_page": max(1, math.ceil(total / int(page_size))),
         }
 
-    def dump(self, target: str = "") -> str:
-        return self.fetch(target)
+    def detail(self, target: str) -> dict:
+        row_id = detail_id(target)
+        page = self.http.get(f"{BASE}/Home/Detail/{row_id}")
+        detail = parse.parse_detail(page)
+        detail["id"] = row_id
+        detail["url"] = f"{BASE}/Home/Detail/{row_id}"
+        return detail
+
+    def pos(self, target: str, inline: bool = False) -> dict:
+        detail = self.detail(target)
+        document_id = detail.get("pos_document_id")
+        if not document_id:
+            raise HttpError(f"listing {detail['id']} has no Proclamation of Sale document")
+        url = f"{EFS_BASE}?DocumentID={document_id}" + ("&Inline=true" if inline else "")
+        body, content_type, headers = self.http.get_bytes(url, headers={"Referer": detail["url"]})
+        if not body:
+            raise HttpError("empty POS document")
+        return {
+            "id": detail["id"],
+            "document_id": document_id,
+            "url": url,
+            "content": body,
+            "content_type": content_type,
+            "filename": filename(detail["id"], content_type, headers),
+            "detail": detail,
+        }
 
 
-def _select_names(page: str) -> list[str]:
-    return re.findall(r'<select\b[^>]*name="([^"]+)"', page, re.I)
+def filename(row_id: str, content_type: str, headers: dict | None = None) -> str:
+    disposition = (headers or {}).get("Content-Disposition") or ""
+    match = re.search(r"filename\*?=(?:UTF-8'')?\"?([^\";]+)\"?", disposition, re.I)
+    if match:
+        return match.group(1).strip()
+    extension = {
+        "application/pdf": ".pdf",
+        "image/jpeg": ".jpg",
+        "image/png": ".png",
+        "image/tiff": ".tif",
+    }.get((content_type or "").split(";")[0].strip().lower(), ".bin")
+    return f"POS-{row_id}{extension}"

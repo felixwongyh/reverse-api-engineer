@@ -3,13 +3,30 @@
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 import os
 import pathlib
 import sys
 
-from .client import STATES, ElelongClient
+from .client import (
+    LAND_USE,
+    PRICE_RANGES,
+    RESTRICTION,
+    STATES,
+    TENURE,
+    ElelongClient,
+)
 from .http import HttpError
+
+
+def money(value) -> str:
+    if value in (None, ""):
+        return "-"
+    try:
+        return f"RM{float(value):,.0f}"
+    except (TypeError, ValueError):
+        return str(value)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -17,14 +34,30 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--cookie", default=os.environ.get("ELELONG_COOKIE"), help="browser Cookie header")
     sub = parser.add_subparsers(dest="command", required=True)
 
-    check = sub.add_parser("check", help="reach the portal and report what the page contains")
-    check.add_argument("--path", default="", help="path under BidderWeb, default the home page")
+    search = sub.add_parser("search", help="search current auctions")
+    search.add_argument("-s", "--state", help="state name or code, e.g. Selangor")
+    search.add_argument("-k", "--address", help="address keyword")
+    search.add_argument("--range", dest="price_range", help="price bucket: <=500k, 500k-1m, 1m-10m, >10m")
+    search.add_argument("--land-use", help="agriculture, building, commercial, residential, others")
+    search.add_argument("--tenure", help="freehold or leasehold")
+    search.add_argument("--restriction", help="bumiputera, malay reserved, others")
+    search.add_argument("--date", dest="auction_date", help="auction date, dd/mm/yyyy")
+    search.add_argument("-p", "--page", type=int, default=1)
+    search.add_argument("-n", "--page-size", type=int, default=20)
+    search.add_argument("--all", action="store_true", help="walk every page")
+    search.add_argument("--max-pages", type=int, default=10)
+    search.add_argument("--json", action="store_true")
+    search.add_argument("--csv", action="store_true")
 
-    dump = sub.add_parser("dump", help="save a page's HTML and print its structure")
-    dump.add_argument("path", nargs="?", default="")
-    dump.add_argument("-o", "--output", help="write the HTML here")
+    show = sub.add_parser("show", help="detail page for one listing")
+    show.add_argument("target", help="listing id or /Home/Detail/<id> URL")
+    show.add_argument("--json", action="store_true")
 
-    sub.add_parser("lookups", help="print the state list")
+    pos = sub.add_parser("pos", help="download the Proclamation of Sale")
+    pos.add_argument("target", help="listing id or /Home/Detail/<id> URL")
+    pos.add_argument("-o", "--output", default=".", help="directory to save into")
+
+    sub.add_parser("lookups", help="print the filter values")
     return parser
 
 
@@ -32,41 +65,125 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
 
     if args.command == "lookups":
-        print("states: " + ", ".join(STATES))
+        print("states:      " + ", ".join(sorted(STATES)))
+        print("land use:    " + ", ".join(f"{v}={k}" for k, v in LAND_USE.items()))
+        print("tenure:      " + ", ".join(f"{v}={k}" for k, v in TENURE.items()))
+        print("restriction: " + ", ".join(f"{v}={k}" for k, v in RESTRICTION.items()))
+        print("price range: " + ", ".join(sorted(PRICE_RANGES)))
         return 0
 
     client = ElelongClient(cookie=args.cookie)
 
     try:
-        if args.command == "check":
-            info = client.page_info(args.path)
-            print(json.dumps(info, ensure_ascii=False, indent=2))
-            if info["hidden"]:
-                print(f"\npostback fields: {', '.join(info['hidden'])}")
+        if args.command == "search":
+            return run_search(client, args)
+        if args.command == "show":
+            detail = client.detail(args.target)
+            if args.json:
+                print(json.dumps(detail, ensure_ascii=False, indent=2))
             else:
-                print("\nno hidden fields found — the page may need JavaScript or a login")
+                print(render_detail(detail))
             return 0
-
-        if args.command == "dump":
-            page = client.dump(args.path)
-            target = pathlib.Path(args.output) if args.output else None
-            if target:
-                target.write_text(page, encoding="utf-8")
-                print(f"saved {len(page):,} bytes to {target}")
-            else:
-                print(page)
+        if args.command == "pos":
+            result = client.pos(args.target)
+            target_dir = pathlib.Path(args.output)
+            target_dir.mkdir(parents=True, exist_ok=True)
+            path = target_dir / result["filename"]
+            path.write_bytes(result["content"])
+            print(f"saved {len(result['content']):,} bytes to {path} ({result['content_type'] or 'unknown type'})")
             return 0
     except HttpError as exc:
         print(f"error: {exc}", file=sys.stderr)
-        if "timed out" in str(exc).lower() or "failed after" in str(exc).lower():
-            print(
-                "hint: the portal only answers Malaysian IPs; run this from a local connection "
-                "or hand over a HAR capture",
-                file=sys.stderr,
-            )
+        if "failed after" in str(exc):
+            print("hint: the portal only answers Malaysian IPs; run from a local connection", file=sys.stderr)
         return 1
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
 
     return 0
+
+
+def run_search(client: ElelongClient, args) -> int:
+    filters = {
+        "state": args.state,
+        "address": args.address,
+        "price_range": args.price_range,
+        "land_use": args.land_use,
+        "tenure": args.tenure,
+        "restriction": args.restriction,
+        "auction_date": args.auction_date,
+    }
+    result = client.search(page=args.page, page_size=args.page_size, **filters)
+    rows = list(result["auctions"])
+
+    if args.all:
+        page = 2
+        while page <= result["last_page"] and page <= args.max_pages:
+            more = client.search(page=page, page_size=args.page_size, **filters)
+            if not more["auctions"]:
+                break
+            rows.extend(more["auctions"])
+            page += 1
+        result["auctions"] = rows
+
+    if args.json:
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        return 0
+
+    if args.csv:
+        writer = csv.DictWriter(
+            sys.stdout,
+            fieldnames=["id", "auction_at", "reserved_price", "deposit_percent", "state",
+                        "property_type", "tenure", "land_area", "address", "case_number", "url"],
+            extrasaction="ignore",
+        )
+        writer.writeheader()
+        writer.writerows(rows)
+        return 0
+
+    print(f"page {result['page']}/{result['last_page']} · {result['total']} auction(s)")
+    print(render_table(rows))
+    return 0
+
+
+def render_table(rows: list[dict]) -> str:
+    header = f"{'ID':<8} {'AUCTION':<16} {'PRICE':<12} {'DEP':<5} {'STATE':<16} {'TYPE':<14} ADDRESS"
+    lines = [header, "-" * len(header)]
+    for row in rows:
+        deposit = f"{row['deposit_percent']:.0f}%" if row.get("deposit_percent") else "-"
+        lines.append(
+            f"{str(row.get('id') or '-'):<8} {(row.get('auction_at') or '-')[:16]:<16} "
+            f"{money(row.get('reserved_price')):<12} {deposit:<5} "
+            f"{str(row.get('state') or '-')[:16]:<16} {str(row.get('property_type') or '-')[:14]:<14} "
+            f"{(row.get('address') or '')[:60]}"
+        )
+    if not rows:
+        lines.append("no auctions matched")
+    return "\n".join(lines)
+
+
+def render_detail(detail: dict) -> str:
+    prop = detail.get("property") or {}
+    lines = [
+        f"#{detail.get('id')} · {detail.get('case_number') or '-'}",
+        f"court      {detail.get('court') or '-'}",
+        f"auction    {detail.get('auction_at') or '-'}",
+        f"reserved   {money(detail.get('reserved_price'))}",
+        f"deposit    {money(detail.get('deposit'))}",
+        f"address    {prop.get('address') or '-'}",
+        f"type       {prop.get('property_type') or '-'} · {prop.get('land_title') or '-'} · {prop.get('tenure') or '-'}",
+        f"built-up   {prop.get('built_up') or '-'} sq.ft",
+        f"land       {prop.get('land_area') or '-'} sq.ft ({prop.get('land_area_m2') or '-'} m2)",
+        f"title/lot  {prop.get('title_number') or '-'} / {prop.get('lot_number') or '-'}",
+        f"mukim      {prop.get('mukim') or '-'} · {prop.get('district') or '-'}",
+        f"restriction {prop.get('restriction') or '-'}",
+    ]
+    if detail.get("pos_document_id"):
+        lines.append(f"pos        {detail.get('pos_url')}")
+    else:
+        lines.append("pos        no Proclamation of Sale attached")
+    return "\n".join(lines)
 
 
 if __name__ == "__main__":

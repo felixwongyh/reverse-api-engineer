@@ -1,0 +1,679 @@
+<!doctype html><html><head><title>Detail - e-Lelong System High Court of Malaya</title></head><body><div class="row">
+                        <label class="col-xs-12 col-sm-12" style="font-weight: bold;">Auction Details</label>
+
+                        <div class="col-xs-12 col-sm-12">
+                            <label class="col-xs-6">Case Number:</label>
+                            <label class="col-xs-6"><b>WA-38-2673-06/2026</b></label>
+                        </div>
+
+                        <div class="col-xs-12 col-sm-12">
+                            <label class="col-xs-6">Proceeding ID:</label>
+                            <label class="col-xs-6"><b>2f7baa63-7d31-47fb-b1f5-63d447a3b019</b></label>
+                        </div>
+
+                        <div class="col-xs-12 col-sm-12">
+                            <label class="col-xs-6">Reserved Price (RM): </label>
+                            <label class="col-xs-6"><b>RM 480,000.00</b></label>
+                        </div>
+
+                        <div class="col-xs-12 col-sm-12">
+                            <label class="col-xs-6">Number of Properties in Auction:</label>
+                            <label class="col-xs-6"><b>1</b></label>
+                        </div>
+                        <div class="col-xs-12 col-sm-12">
+                            <label class="col-xs-6">Auction Date/Time:</label>
+                            <label class="col-xs-6" id="AuctionDt"></label>
+                        </div>
+                        <div class="col-xs-12 col-sm-12">
+                            <label class="col-xs-6">Number of Auction:</label>
+                            <label class="col-xs-6"><b>1</b></label>
+                        </div>
+                    </div>
+
+                    <div class="row" style="padding-top: 1em;">
+                        <label class="col-xs-12" style="font-weight: bold;">Payment Details</label>
+
+                        <div class="col-xs-12 col-sm-12">
+                            <label class="col-xs-6">Deposit (Refundable):</label>
+                            <label class="col-xs-6"><b>RM 48,000.00</b></label>
+                        </div>
+
+                        
+
+                        
+
+                        
+                    </div>
+
+                    <div class="row" style="padding-top: 1em;">
+                        <div class="col-xs-12 col-sm-12">
+                            <label class="col-xs-6"></label>
+                            <label class="col-xs-6">
+                                
+                                <a class="btn btn-success" id="dwAndViewPOS" style="text-decoration:underline;font-size:13.5px;color:ghostwhite">
+                                    <strong>Proclamation of Sale</strong> <span class="glyphicon glyphicon-download-alt fa-lg"></span>
+                                </a>
+                            </label>
+                        </div>
+                    </div>
+
+                    <!------------------  Auction details: End   ------------------>
+                </div>
+                <hr />
+
+                <div class="row">
+                    <!------------------  Property details: Start   ------------------>
+                    <div class="col-xs-12" style="padding-top: 3em;">
+                        <div id="divPropertyOption">
+                            <!----------  Dropdown menu  ---------->
+                            <div class="dropdown">
+                                <button class="dropdown-bar btn btn-dropdown dropdown-toggle" type="button" data-toggle="dropdown" aria-haspopup="true" aria-expanded="true" style="background-color: #ed1c24 !important; color: #ffffff; border:none; width: 100%;">
+                                    <span id="browse-property">Property 1</span>
+                                    <div class="pull-right"><span class="caret"></span></div>
+                                </button>
+                                <ul class="dropdown-menu" role="menu" aria-labelledby="buttonIdentityType" style="width: 100%;">
+                                        <li role="presentation"><a role="menuitem" class="prop-list" data-prop-index="0" tabindex="-1">Property 1</a></li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-xs-12" style="padding-top: 1em;">
+
+                        <div class="well well-sm property-address">
+                            <h4><strong id="prop-field-addr">No. 38, Jalan Damai Perdana 3/3A, Bandar Damai Perdana Cheras, 43200, Cheras, Selangor</strong></h4>
+                        </div>
+
+                        <div class="col-xs-12 col-sm-12" style="padding-top: 2em;">
+                            <label class="col-xs-6">Property Id:</label>
+                            <label class="col-xs-6" id="prop-field-id">210141</label>
+                        </div>
+
+                        <div class="col-xs-12 col-sm-12">
+                            <label class="col-xs-6">Annual Rent (RM) </label>
+                            <label class="col-xs-6" id="prop-annual-rent">RM 53.00</label>
+                        </div>
+
+                        <div class="col-xs-12 col-sm-12">
+                            <label class="col-xs-6">Title Number:</label>
+                            <label class="col-xs-6" id="prop-field-title-no">H.S.(D) 138664</label>
+                        </div>
+                    </div>
+
+                    <div class="col-xs-12 col-sm-12" style="padding-top: 1em">
+                        <label class="col-xs-12" style="font-weight: bold;">More Details:</label>
+
+                        <div class="col-xs-12 col-sm-12">
+                            <label class="col-xs-6">Lot Number:</label>
+                            <label class="col-xs-6" id="prop-field-lot-no">PT 52621</label>
+                        </div>
+
+                        <div class="col-xs-12 col-sm-12">
+                            <label class="col-xs-6">Parcel Number:</label>
+                            <label class="col-xs-6" id="prop-field-parcel-no">N/A</label>
+                        </div>
+
+                        <div class="col-xs-12 col-sm-12">
+                            <label class="col-xs-6">Storey Number:</label>
+                            <label class="col-xs-6" id="prop-field-storey-no">N/A</label>
+                        </div>
+
+                        <div class="col-xs-12 col-sm-12">
+                            <label class="col-xs-6">Building Number:</label>
+                            <label class="col-xs-6" id="prop-field-building-no">N/A</label>
+                        </div>
+
+                        <div class="col-xs-12 col-sm-12">
+                            <label class="col-xs-6">State:</label>
+                            <label class="col-xs-6" id="prop-field-state">Selangor</label>
+                        </div>
+
+                        <div class="col-xs-12 col-sm-12">
+                            <label class="col-xs-6">Mukim:</label>
+                            <label class="col-xs-6" id="prop-field-mukim">Cheras</label>
+                        </div>
+
+                        <div class="col-xs-12 col-sm-12">
+                            <label class="col-xs-6">District:</label>
+                            <label class="col-xs-6" id="prop-field-district">Ulu Langat</label>
+                        </div>
+
+                        <div class="col-xs-12 col-sm-12">
+                            <label class="col-xs-6">Coordinate GPS:</label>
+                            <label class="col-xs-6" id="prop-field-coordinate"></label>
+                        </div>
+
+                        <div class="col-xs-12 col-sm-12">
+                            <label class="col-xs-6">Property Type:</label>
+                            
+                            <label class="col-xs-6" id="prop-field-type">Terrace</label>
+                        </div>
+
+                        <div class="col-xs-12 col-sm-12">
+                            <label class="col-xs-6">Land Title:</label>
+                            <label class="col-xs-6">Building</label>
+                        </div>
+
+                        <div class="col-xs-12 col-sm-12">
+                            <label class="col-xs-6">Tenure:</label>
+                            <label class="col-xs-6" id="prop-field-tenure">Freehold</label>
+                        </div>
+
+                        <div class="col-xs-12 col-sm-12">
+                            <label class="col-xs-6">Built Up (Sf)</label>
+                            <label class="col-xs-6" id="prop-field-built-up">0</label>
+                        </div>
+
+                        <div class="col-xs-12 col-sm-12">
+                            
+                                <label class="col-xs-6">Land Size <span id="land-parameter">(ft&sup2;):</span></label>
+                            <label class="col-xs-6" id="prop-field-land-area">1,195.000000</label>
+                        </div>
+
+                        <div class="col-xs-12 col-sm-12">
+                            
+                                <label class="col-xs-6">Land Size <span id="land-parameter_m2">(m&sup2;):</span></label>
+                            <label class="col-xs-6" id="prop-field-land-areaM2">111.000000</label>
+                        </div>                      
+
+                        <div class="col-xs-12 col-sm-12">
+                            <label class="col-xs-6">Reserved Area (Malay Reserve/Lot Bumi):</label>
+                            <label class="col-xs-6" id="prop-field-reserved-area">N/A</label>
+                        </div>
+
+                        <div class="col-xs-12 col-sm-12">
+                            <label class="col-xs-6">Caveat:</label>
+                            <label class="col-xs-6" id="prop-field-caveat">N/A</label>
+                        </div>
+
+                    </div>
+
+                    <div class="col-xs-12" style="padding-top: 1em">
+                        <label class="col-xs-12" style="font-weight: bold;">
+                            Restriction in Interest:
+                        </label>
+
+                        <div class="col-xs-12">
+                            <label class="col-xs-12" id="prop-rii">Tiada</label>
+                        </div>
+                    </div>
+
+                    <div class="col-xs-12" style="padding-top: 1em">
+                        <label class="col-xs-12" style="font-weight: bold;">Facilities</label>
+
+                        <div class="col-xs-12">
+                            <label class="col-xs-12" id="prop-field-facilities">N/A</label>
+                        </div>
+                    </div>
+
+                    <div class="col-xs-12" style="padding-top: 1em">
+                        <label class="col-xs-12" style="font-weight: bold;">Encumbrances:</label>
+                        <div class="col-xs-12">
+                            <label class="col-xs-12" id="prop-field-remarks"></label>
+                        </div>
+
+                        
+                        
+
+                        <label class="col-xs-12" style="padding-top: 1em;">
+                            Disclaimer: Information extracted as per date of the Proclamation of Sale.
+                        </label>
+                    </div>
+
+                    
+                    <div class="col-xs-12" style="padding-top: 1em">
+                        <div class="right-action-button">
+                            <button type="button" class="btn btn-primary" id="back-auction" onclick="location.href='/BidderWeb/Home/Index'">Back</button>
+                            <button type="button" class="btn btn-primary" id="proceed-auction">Proceed</button>
+                        </div>
+                        
+                    </div>
+                    <!------------------  Property details: End   ------------------>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+<!------------------  All Auctions tab content: End   ------------------>
+
+<!------------------  Other Auctions side column: Start   ------------------>
+<div class="col-md-4 col-xs-12 other-auctions-col">
+    <div class="panel panel-default">
+        <div class="panel-heading">Other Auctions</div>
+        <div class="auction-sidebar">
+            <div class="panel-body">
+                        <div class="panel-container">
+                            <div class="col-sm-5 col-xs-12">
+                                <div class="thumbnail other-auctions-img" value="">
+                                    <a href="/BidderWeb/Home/Detail/100320">
+                                        <img src="https://efs.kehakiman.gov.my/EFSWeb/DocDownloader.aspx?DocumentID=0f0f0f0f-1111-2222-3333-444444444444" style="width: 100%;" alt="" />
+                                    </a>
+                                </div>
+                            </div>
+                            <div class="col-sm-7 col-xs-12 other-auction-details">
+
+                                <div class="form-group row" style="padding-top: 3px;">
+                                    <div class="col-sm-6 col-xs-12">Auction Date/Time:</div>
+                                    <div class="col-sm-6 col-xs-12">
+                                        <strong class="widgetAuctionDt">Mon, 4 Jan 2027 09:00:00</strong>
+                                    </div>
+                                </div>
+                                <div class="form-group row">
+                                    <div class="col-sm-6 col-xs-12">Land Title:</div>
+                                    <div class="col-sm-6 col-xs-12">
+                                        <strong>Building</strong>
+                                    </div>
+                                </div>
+                                <div class="form-group row">
+                                    <div class="col-sm-6 col-xs-12">State:</div>
+                                    <div class="col-sm-6 col-xs-12">
+                                        <strong>Wilayah Persekutuan Kuala Lumpur</strong>
+                                    </div>
+                                </div>
+                                <div class="form-group row">
+                                    <div class="col-sm-6 col-xs-12">Reserved Price (RM):</div>
+                                    <div class="col-sm-6 col-xs-12">
+                                        <strong>RM 649,539.00</strong>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="panel-container">
+                            <div class="col-sm-5 col-xs-12">
+                                <div class="thumbnail other-auctions-img" value="">
+                                    <a href="/BidderWeb/Home/Detail/100321">
+                                        <img src="https://efs.kehakiman.gov.my/EFSWeb/DocDownloader.aspx?DocumentID=0f0f0f0f-1111-2222-3333-444444444444" style="width: 100%;" alt="" />
+                                    </a>
+                                </div>
+                            </div>
+                            <div class="col-sm-7 col-xs-12 other-auction-details">
+
+                                <div class="form-group row" style="padding-top: 3px;">
+                                    <div class="col-sm-6 col-xs-12">Auction Date/Time:</div>
+                                    <div class="col-sm-6 col-xs-12">
+                                        <strong class="widgetAuctionDt">Mon, 4 Jan 2027 09:00:00</strong>
+                                    </div>
+                                </div>
+                                <div class="form-group row">
+                                    <div class="col-sm-6 col-xs-12">Land Title:</div>
+                                    <div class="col-sm-6 col-xs-12">
+                                        <strong>Building</strong>
+                                    </div>
+                                </div>
+                                <div class="form-group row">
+                                    <div class="col-sm-6 col-xs-12">State:</div>
+                                    <div class="col-sm-6 col-xs-12">
+                                        <strong>Wilayah Persekutuan Kuala Lumpur</strong>
+                                    </div>
+                                </div>
+                                <div class="form-group row">
+                                    <div class="col-sm-6 col-xs-12">Reserved Price (RM):</div>
+                                    <div class="col-sm-6 col-xs-12">
+                                        <strong>RM 170,586.00</strong>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="panel-container">
+                            <div class="col-sm-5 col-xs-12">
+                                <div class="thumbnail other-auctions-img" value="">
+                                    <a href="/BidderWeb/Home/Detail/100326">
+                                        <img src="https://efs.kehakiman.gov.my/EFSWeb/DocDownloader.aspx?DocumentID=0f0f0f0f-1111-2222-3333-444444444444" style="width: 100%;" alt="" />
+                                    </a>
+                                </div>
+                            </div>
+                            <div class="col-sm-7 col-xs-12 other-auction-details">
+
+                                <div class="form-group row" style="padding-top: 3px;">
+                                    <div class="col-sm-6 col-xs-12">Auction Date/Time:</div>
+                                    <div class="col-sm-6 col-xs-12">
+                                        <strong class="widgetAuctionDt">Mon, 4 Jan 2027 09:00:00</strong>
+                                    </div>
+                                </div>
+                                <div class="form-group row">
+                                    <div class="col-sm-6 col-xs-12">Land Title:</div>
+                                    <div class="col-sm-6 col-xs-12">
+                                        <strong>Building</strong>
+                                    </div>
+                                </div>
+                                <div class="form-group row">
+                                    <div class="col-sm-6 col-xs-12">State:</div>
+                                    <div class="col-sm-6 col-xs-12">
+                                        <strong>Wilayah Persekutuan Kuala Lumpur</strong>
+                                    </div>
+                                </div>
+                                <div class="form-group row">
+                                    <div class="col-sm-6 col-xs-12">Reserved Price (RM):</div>
+                                    <div class="col-sm-6 col-xs-12">
+                                        <strong>RM 243,000.00</strong>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="panel-container">
+                            <div class="col-sm-5 col-xs-12">
+                                <div class="thumbnail other-auctions-img" value="">
+                                    <a href="/BidderWeb/Home/Detail/100333">
+                                        <img src="https://efs.kehakiman.gov.my/EFSWeb/DocDownloader.aspx?DocumentID=0f0f0f0f-1111-2222-3333-444444444444" style="width: 100%;" alt="" />
+                                    </a>
+                                </div>
+                            </div>
+                            <div class="col-sm-7 col-xs-12 other-auction-details">
+
+                                <div class="form-group row" style="padding-top: 3px;">
+                                    <div class="col-sm-6 col-xs-12">Auction Date/Time:</div>
+                                    <div class="col-sm-6 col-xs-12">
+                                        <strong class="widgetAuctionDt">Mon, 4 Jan 2027 09:00:00</strong>
+                                    </div>
+                                </div>
+                                <div class="form-group row">
+                                    <div class="col-sm-6 col-xs-12">Land Title:</div>
+                                    <div class="col-sm-6 col-xs-12">
+                                        <strong>Building</strong>
+                                    </div>
+                                </div>
+                                <div class="form-group row">
+                                    <div class="col-sm-6 col-xs-12">State:</div>
+                                    <div class="col-sm-6 col-xs-12">
+                                        <strong>Wilayah Persekutuan Kuala Lumpur</strong>
+                                    </div>
+                                </div>
+                                <div class="form-group row">
+                                    <div class="col-sm-6 col-xs-12">Reserved Price (RM):</div>
+                                    <div class="col-sm-6 col-xs-12">
+                                        <strong>RM 518,400.00</strong>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="panel-container">
+                            <div class="col-sm-5 col-xs-12">
+                                <div class="thumbnail other-auctions-img" value="">
+                                    <a href="/BidderWeb/Home/Detail/100331">
+                                        <img src="https://efs.kehakiman.gov.my/EFSWeb/DocDownloader.aspx?DocumentID=0f0f0f0f-1111-2222-3333-444444444444" style="width: 100%;" alt="" />
+                                    </a>
+                                </div>
+                            </div>
+                            <div class="col-sm-7 col-xs-12 other-auction-details">
+
+                                <div class="form-group row" style="padding-top: 3px;">
+                                    <div class="col-sm-6 col-xs-12">Auction Date/Time:</div>
+                                    <div class="col-sm-6 col-xs-12">
+                                        <strong class="widgetAuctionDt">Mon, 4 Jan 2027 09:00:00</strong>
+                                    </div>
+                                </div>
+                                <div class="form-group row">
+                                    <div class="col-sm-6 col-xs-12">Land Title:</div>
+                                    <div class="col-sm-6 col-xs-12">
+                                        <strong>Building</strong>
+                                    </div>
+                                </div>
+                                <div class="form-group row">
+                                    <div class="col-sm-6 col-xs-12">State:</div>
+                                    <div class="col-sm-6 col-xs-12">
+                                        <strong>Wilayah Persekutuan Kuala Lumpur</strong>
+                                    </div>
+                                </div>
+                                <div class="form-group row">
+                                    <div class="col-sm-6 col-xs-12">Reserved Price (RM):</div>
+                                    <div class="col-sm-6 col-xs-12">
+                                        <strong>RM 360,000.00</strong>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+            </div>
+        </div>
+    </div>
+</div>
+<!------------------  Other Auctions side column: End   ------------------>
+
+
+<!------------------    RII T&C Popup Box: Start   ------------------>
+<div class="modal fade" id="proceedPopup" tabindex="-1" role="dialog" aria-labelledby="proceedPopup" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal"><span aria-hidden="true">&times;</span><span class="sr-only">Close</span></button>
+                <h4 class="modal-title">Attention</h4>
+            </div>
+            <div class="modal-body">
+                <div>
+                        <p class="text-center">Restriction in Interest :<strong> Tiada</strong></p>
+                        <div class="spacer-10"></div>
+                    <p class="text-center">By proceeding, you are bound by the  <a href="/BidderWeb/Home/Terms" target="_blank">Terms &amp; Conditions </a> set by the prevailing Laws &amp; Regulation relating to property acquired by way of public auction.</p>
+                    <div class="spacer-10"></div>
+                    <p class="text-center">Bidder will be responsible to understand and meet the criteria before proceeding to bid.</p>
+                    <div class="spacer-10"></div>
+                    <p class="text-center">Do you wish to proceed?</p>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <div class="text-center">
+                    <button class="btn btn-primary" data-dismiss="modal">Cancel</button>
+                    <a href="/BidderWeb/Deposit/PayOverCounter/99586" class="btn btn-primary" id="confirmProceed">Yes</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+<!------------------    RII T&C Popup Box: End    ------------------>
+
+<div id="divViewDocumentDialog" style="display:none">
+    <style>
+        div[aria-describedby="divViewDocumentDialog"] {
+            overflow: hidden;
+        }
+
+            div[aria-describedby="divViewDocumentDialog"] .ui-dialog-titlebar {
+                background-color: #989898;
+                border-color: #989898;
+            }
+
+        div[aria-describedby="divViewDocumentDialog"].ui-dialog {
+            border-width: 1px;
+            border-color: black;
+            border-style: solid;
+            padding: 0px;
+        }
+
+        div[aria-describedby="divViewDocumentDialog"] div[id="divViewDocumentDialog"] {
+            background-color: rgb(249, 250, 252);
+            margin: 0px;
+            overflow: hidden;
+            width: 100% !important;
+        }
+    </style>
+    <div style="background-color: lightgrey; width: 100%; height: 100%;">
+        <iframe style="width: 100%; height: 100%;"></iframe>
+    </div>
+</div>
+
+
+
+
+
+
+
+            </div>
+        </div>
+
+        <!------------------FOOTER--------------------->
+        
+    </div>
+
+    <!------------------SCRIPTS------------------>
+    <script type="text/javascript">
+            var CULTURE = "en-GB";
+            var BASE_URL = "/BidderWeb/";
+    </script>
+    
+
+
+    <script src="/BidderWeb/Scripts/Localize/Localize.en-GB.js"></script>
+
+    <script src="/BidderWeb/bundles/jquery?v=yuMp_AiknJx1CClwZg1H_FF6IUxqQeDHAjt3qZKPvCs1"></script>
+
+    <script type="text/javascript">
+            /*Previous Version*/
+            
+
+          var SessionTimer;
+          var isClearedSession = "false";
+            $(document).ready(function () {
+                if ('False' == "True" && isClearedSession.toLowerCase() == "false") {
+                      setInterval("fnSessionRun()", 1000);
+                  }
+                });
+
+                function fnSessionRun() {
+                    SessionTimer -= 1;
+                    if (SessionTimer == 0 && SessionTimer <= 0) {
+                        isClearedSession = "true";
+                        $("#userNotificationMsg").css("display", "none");
+                        $("#nextAction").css("display", "none");
+                        if ('False' == "True") {
+                            $("#LoggingOffMsg").css("display", "block");
+                            document.getElementById('logoutForm').submit();
+                        } else {
+                            window.location.href = "/";
+                        }
+                    }
+
+                    if ($("#hdnSessionExpNotice").val() >= SessionTimer) {
+                        $("#SessionExpNotice").modal('show');
+                    } else {
+                        $("#SessionExpNotice").modal('hide');
+                    }
+
+
+                   $("#SessionExpInSecs").text(SessionTimer);
+                    /*console.log("left." + SessionTimer);*/
+                }
+
+                function SessionOKClick() {
+                    var url = '/BidderWeb/Account/UserActivity';
+                        $.get(url, function (data) {
+                         $("#SessionExpNotice").modal('hide');
+                   });
+                    /*window.location.href = window.location.href;*/
+               }
+
+               $(document).ajaxStart(function (event, jqxhr, settings) {
+                   SessionTimer = parseInt($("#hdnSessionTimeout").val());
+                   /*console.log("2." + SessionTimer);*/
+            });
+
+
+            /*User Manual for PopUp Modal*/
+            $(document).ready(function () {
+            (function updateClock() {
+                var now = new Date();
+                $('#HeaderClock').html(now.toLocaleString(CULTURE, { weekday: 'long', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric', hour12: true }));
+                setTimeout(updateClock, 250);
+                })();
+        });
+
+        /*User Manual for PopUp Modal*/
+        function UserManualOnClick() {
+            var url = $('#UserManualDialog').data('url');
+            $.get(url, function (data) {
+                $('#UserManualDialog').html(data);
+                $('#UserManualDialog').modal('show');
+            });
+        }
+
+        function ebiddingViedoOnClick() {
+            var url = $('#eBiddingLinkDialog').data('url');
+            $.get(url, function (data) {
+                $('#eBiddingLinkDialog').html(data);
+                $('#eBiddingLinkDialog').modal('show');
+            });
+        }
+
+    </script>
+    <script src="/BidderWeb/bundles/ecourt/elelong/bidder?v=x7VUdut9ldcZAWMLYEczT5YlRmPfASmNBc5COKEtIFg1"></script>
+
+    <script src="/BidderWeb/bundles/bootstrap?v=-ktyuuYVm8reiCqek-REkH9kFQQZ53F1Ay-TXz9RIew1"></script>
+
+    <script src="/BidderWeb/bundles/jqueryval?v=KyQhYRVwcdlz57wYM_44uS1Wf6ZLZRm1Sqgdi6YjJtk1"></script>
+
+
+
+    <script src="/BidderWeb/Scripts/Shared/Layout.js"></script>
+
+
+    
+    <input name="__RequestVerificationToken" type="hidden" value="QmCncHrfGJSEbKCjWRJVWBYLhNzQZWITG5pOydWeTi99-sF5sd-_SDwSXSkEGmwZsdm7Kk2uMNq0BLducMHFrGlLOWk1" />
+
+    <!-- ✅ This is the hidden field your JS will read for session check URL -->
+    <input type="hidden" id="concurrentSessionCheckingURL" value="/BidderWeb/Account/CheckConcurrentSession" />
+
+    <!-- ✅ Load the SessionKick JavaScript -->
+    <script src="/BidderWeb/Scripts/_SessionKick.js"></script>
+
+    <!-- ✅ Call startInterval ONLY ONCE with correct isAuthenticated value -->
+    <script>
+    var isAuthenticated = false;
+    var checkSessionUrl = document.getElementById("concurrentSessionCheckingURL").value;
+    startInterval(checkSessionUrl, 30, isAuthenticated); // 30 seconds
+    </script>
+
+    
+    <!-- JS includes -->
+    
+    
+    <!-- CSS Includes -->
+    
+
+    <script src="/BidderWeb/Scripts/jquery-ui.js"></script>
+    <link href="/BidderWeb/Content/styles/jquery/jquery-ui.css" rel="stylesheet" type="text/css" />
+
+    <script type="text/javascript">
+        var date = new Date(Date.parse("Thu, 7 Jan 2027 09:00:00"));
+        $("#AuctionDt").html('<b>'+ date.localeFormat() + '</b>');
+        $(".widgetAuctionDt").each(function()
+        {
+            var dateInMs = new Date(Date.parse($(this).html()));
+            $(this).html(new Date(dateInMs).localeFormat());
+        });
+
+        $(document).ready(function () {
+            /*Start Document Viewer*/
+            $('#dwAndViewPOS').off('click')
+            $('#dwAndViewPOS').on('click', function (e) {
+            var divViewDocumentDialog = $("#divViewDocumentDialog");
+                divViewDocumentDialog.find('iframe').attr('src', 'https://efs.kehakiman.gov.my/EFSWeb/DocDownloader.aspx?DocumentID=0f0f0f0f-1111-2222-3333-444444444444&Inline=true');
+
+            var currentInnerWidth = window.innerWidth;
+            if (currentInnerWidth >= 950) {
+                currentInnerWidth = 950
+            } else {
+                currentInnerWidth = (currentInnerWidth - 60);
+            }
+
+            divViewDocumentDialog.dialog({
+                title: 'Proclamation of Sale',
+                /*minWidth: "",
+                minHeight: "",*/
+                width: currentInnerWidth,
+                height: 600,
+                responsive: true,
+                draggable: true,
+                modal: true,
+                /*position: { my: "right top", at: "right top", of: "body" },*/
+                open: function (event, ui) {
+                    $(this).closest(".ui-dialog").find("button.ui-dialog-titlebar-close").html("X")
+                }
+            });
+            divViewDocumentDialog.closest(".ui-dialog").css('z-index', 9999);
+           });
+           /*End Document Viewer*/
+        });
+    </script>
+    <script>
+        var properties = [{"RowId":103239,"CaseNumber":"WA-38-2673-06/2026","ProceedingId":"2f7baa63-7d31-47fb-b1f5-63d447a3b019","PropertyId":210141,"AnnualRent":53.00,"RestrictionInInterest":"Tiada","TitleNumber":"H.S.(D) 138664","BankName":"PUBLIC BANK BERHAD","Mukim":"Cheras","District":"Ulu Langat","LotNumber":"PT 52621","ParcelNumber":"","StoreyNumber":"","BuildingNumber":"","ExpressCondition":"Bangunan Kediaman","Tenure":"Freehold","BuiltUp":0.00,"LandArea":1195.0000000000,"LandAreaM2":111.0000000000,"RegisterOwner":"CHONG SAN LEIK","Facilities":"","Emcumbrances":"","PropertyType":"Terrace","PostalAddress":"No. 38, Jalan Damai Perdana 3/3A, Bandar Damai Perdana Cheras, 43200, Cheras, Selangor","UnitNumber":"No. 38","Floor":"","BuildingName":"","Street":"Jalan Damai Perdana 3/3A","Section":"Bandar Damai Perdana Cheras","Postcode":"43200","City":"Cheras","PostalStatecode":16,"CreatedDate":"\/Date(1791854123000)\/","CreatedBy":1,"ModifiedDate":"\/Date(1796007446000)\/","ModifiedBy":39960,"PublishedDate":"\/Date(1796007446000)\/","PublishedBy":39960,"CancelledDate":null,"CancelledBy":null,"ChargePresentationNumber":"","ChargePresentationDate":"\/Date(-2209017600000)\/","LawyerReferenceNumber":"48078/PBB/WCCC","Description":"Rumah Teres Dua Tingkat Unit Tengah","ReservedArea":null,"Caveat":null,"CoordinateGPS":"","ID":0}];
+    </script>
+    <script type="text/javascript" src="/BidderWeb/Scripts/ecourt.elelong.bidder.detail.home.js"></script>
+
+</body></html>

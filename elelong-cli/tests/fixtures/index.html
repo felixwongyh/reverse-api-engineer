@@ -1,0 +1,370 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <title>Home - e-Lelong System High Court of Malaya</title>
+    <link type="image/x-icon" rel="shortcut icon" href="/BidderWeb/Content/images/kehakiman.ico">
+    <link href="/BidderWeb/Content/fonts/fonts-bundle?v=lTC98h23iFcK8pmNDl1g0zCGOFkJm7kWDYnsJlxEroc1" rel="stylesheet"/>
+
+    <link href="/BidderWeb/Content/styles/styles-bundle?v=DLOYG5r-8gPMYEpFGVKNFYp9hHm3tQNisLp46vKJuyk1" rel="stylesheet"/>
+
+    <link href="/BidderWeb/Content/ecourt/elelong/bidder?v=9wEV6nMiFOKCtSQDVDxZyiry0XzLa9l9AmFtrCIDtDg1" rel="stylesheet"/>
+
+    
+
+    
+    <link type="text/css" rel="stylesheet" href="/BidderWeb/Content/styles/Home/Index.css" />
+    <!--[if IE]>
+    <link type="text/css" rel="stylesheet" href="/BidderWeb/Content/styles/Home/Index.ie.css" />
+    <![endif]-->
+
+
+</head>
+<body style="height: 100%;">
+    
+    
+    <input type="hidden" id="concurrentSessionCheckingURL" value="/BidderWeb/Account/CheckConcurrentSession" />
+    
+
+    <div class="body-wrapper">
+        <!----------------------HEADER------------------------>
+        <div id="Header">
+            <div class="container-fluid">
+                <a href="/BidderWeb/Home/Index" class="logo pull-left">
+                    <img src="/BidderWeb/Content/images/header-logo.png">
+                    <span>e-Lelong System High Court of Malaya</span>
+                </a>
+                <div class="pull-right">
+                    <div class="satu-malaysia">
+                        <span class="lz-clock" id="HeaderClock"></span>
+                        
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!--------------------navigation---------------------->
+        <div id="MenuBar" class="navbar-inverse">
+                <div id="SideMenu">
+                    <ul>
+                        <li><a href="#" style="opacity: 0;">Menu</a></li>
+                        <li><a href="/BidderWeb/Home/AboutUs">About Us</a></li>
+                        <li><a href="/BidderWeb/Home/Index">All Auctions</a></li>
+                        <li><a href="/BidderWeb/Home/Terms">Terms &amp; Conditions</a></li>
+                        <li><a href="/BidderWeb/Home/FAQ">FAQ</a></li>
+                        <li><a href="/BidderWeb/Home/ContactUs">Contact Us</a></li>
+                        <li>
+                            <a id="userManualModel" class="btn-bootstrap-dialog" onclick="return UserManualOnClick();" href="#">User Manual</a>
+                            <div id="UserManualDialog" class="modal fade" tabindex="-1" role="dialog" data-backdrop="static" aria-labelledby="myModal-label" aria-hidden="true" data-url="/BidderWeb/Home/UserManual"></div>
+                        </li>
+                        <li>
+                            <a id="eBiddingLinkModel" class="btn-bootstrap-dialog" onclick="return ebiddingViedoOnClick();" href="#">Video-Bidding Process</a>
+                            <div id="eBiddingLinkDialog" class="modal fade" tabindex="-1" role="dialog" data-backdrop="static" aria-labelledby="myModal-label" aria-hidden="true" data-url="/BidderWeb/Home/UserVideoManual"></div>
+                        </li>
+                    </ul>
+                    <div id="SideMenuBackground"></div>
+                </div>
+            <div class="container-fluid">
+                <div class="pull-left">
+                    <ul id="MainMenu">
+                        <li>
+                            <a href="#" class="menu" id="MainMenuToggleBtn"><span class="glyphicon glyphicon-menu-hamburger"></span>Menu</a>
+                        </li>
+
+                        
+                        
+                    </ul>
+                </div>
+                <div class="pull-right">
+                    
+
+
+    <ul id="AccountMenu">
+        <li><a class="btn" href="/BidderWeb/Account/Register">Registration</a></li>
+        <li class="plain"><a href="/BidderWeb/Account/Login" id="loginLink">Login</a></li>
+        <li class="plain">
+            <select id="AccountMenuLangSelect">
+                <option value="" style="display: none;">EN</option>
+                <option value="/BidderWeb/Account/ChangeCulture?lang=en-GB&amp;returnUrl=%2FBidderWeb%2FHome%2FIndex">English</option>
+                <option value="/BidderWeb/Account/ChangeCulture?lang=ms-MY&amp;returnUrl=%2FBidderWeb%2FHome%2FIndex">Bahasa Malaysia</option>
+            </select>
+        </li>
+    </ul>
+
+                </div>
+            </div>
+        </div>
+
+        <!----------------BODY CONTENT----------------------->
+        <div id="Main">
+            <div class="container-fluid body-content">
+                
+
+
+
+<input name="__RequestVerificationToken" type="hidden" value="FAKE-TOKEN-123" />
+<input id="urlForAuctionEnquiry" name="urlForAuctionEnquiry" type="hidden" value="/BidderWeb/Home/SearchAuction" />
+<input id="urlForHomeDetail" name="urlForHomeDetail" type="hidden" value="/BidderWeb/Home/Detail" />
+<input id="urlForHomeIndex" name="urlForHomeIndex" type="hidden" value="/BidderWeb/Home/Index" />
+<input id="urlForMyBid" name="urlForMyBid" type="hidden" value="/BidderWeb/MyBid/Index" />
+
+<ol class="breadcrumb">
+    <li><a href="/BidderWeb/Home">Home</a></li>
+    <li class="active">All Auctions</li>
+</ol>
+
+<div id="exTab3">
+    <ul class="nav nav-tabs">
+        <li class="active">
+            <a href="/BidderWeb/Home/Index">All Auctions</a>
+        </li>
+    </ul>
+    <div class="tab-content clearfix">
+        <div class="tab-pane active" id="divAllAuctions">
+            <div class="spacer-10"></div>
+            <div class="row">
+                <div class="col-md-6 col-xs-12">
+                    <div class="form-horizontal">
+                        <div class="form-group">
+                            <div for="" class="col-sm-4 control-label body-blue">State:</div>
+                            <div class="col-sm-8">
+                                <div class="btn-group search-dd dropdown">
+                                    <button class="dropdown-bar btn btn-dropdown btn-responsive dropdown-toggle" type="button" id="buttonState" data-toggle="dropdown" aria-haspopup="true" aria-expanded="true">
+                                        All&nbsp;
+                                        <div class="pull-right"><span class="caret"></span></div>
+                                    </button>
+                                    <ul class="dropdown-menu" aria-labelledby="buttonState">
+                                        <li><a href="#" name="0"><em>All</em></a></li>
+                                        <li role="separator" class="divider"></li>
+                                        <li><a href="#" name="5">Johor</a></li>
+                                        <li><a href="#" name="6">Kedah</a></li>
+                                        <li><a href="#" name="7">Kelantan</a></li>
+                                        <li><a href="#" name="8">Melaka</a></li>
+                                        <li><a href="#" name="9">Negeri Sembilan</a></li>
+                                        <li><a href="#" name="10">Pahang</a></li>
+                                        <li><a href="#" name="12">Perak</a></li>
+                                        <li><a href="#" name="13">Perlis</a></li>
+                                        <li><a href="#" name="11">Pulau Pinang</a></li>
+                                        <li><a href="#" name="16">Selangor</a></li>
+                                        <li><a href="#" name="17">Terengganu</a></li>
+                                        <li><a href="#" name="2">Wilayah Persekutuan Kuala Lumpur</a></li>
+                                        <li><a href="#" name="4">Wilayah Persekutuan Putrajaya</a></li>
+                                    </ul>
+                                    <input id="hiddenState" name="hiddenState" type="hidden" value="0" />
+                                </div>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <div for="" class="col-sm-4 control-label body-blue">Land Used:</div>
+                            <div class="col-sm-8">
+                                <div class="btn-group search-dd dropdown">
+                                    <button class="dropdown-bar btn btn-dropdown btn-responsive dropdown-toggle" type="button" id="buttonLandUsed" data-toggle="dropdown" aria-haspopup="true" aria-expanded="true">
+                                        All&nbsp;
+                                        <div class="pull-right"><span class="caret"></span></div>
+                                    </button>
+                                    <ul class="dropdown-menu" aria-labelledby="buttonLandUsed">
+                                        <li><a href="#" name="0"><em>All</em></a></li>
+                                        <li role="separator" class="divider"></li>
+                                        <li><a href="#" name="1">Agriculture</a></li>
+                                        <li><a href="#" name="2">Building</a></li>
+                                        <li><a href="#" name="3">Commercial</a></li>
+                                        <li><a href="#" name="4">Residential</a></li>
+                                        <li><a href="#" name="5">Others</a></li>
+                                    </ul>
+                                    <input id="hiddenLandUsed" name="hiddenLandUsed" type="hidden" value="0" />
+                                </div>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <div for="" class="col-sm-4 control-label body-blue">Auction Date:</div>
+                            <div class="col-sm-8">
+
+                                <div class="input-group date" id="divAuctionDate" data-date="01/01/2027" data-date-format="dd/mm/yyyy">
+                                    <input type="text" class="form-control" value="" style="max-width:100%;">
+                                    <div class="input-group-addon">
+                                        <span class="glyphicon glyphicon-th"></span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <div for="" class="col-sm-4 control-label body-blue">
+                                Property Address:
+                                
+                                <span><img id="imgIconMsg" src="/BidderWeb/Content/images/propertyicon.png" alt="home-icon" width="31"></span>
+                                
+                            </div>
+                            <div class="col-sm-8">
+                                <input type="text" id="propertyAddress" class="form-control" value="" style="max-width:100%;">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-6 col-xs-12">
+                    <div class="form-horizontal">
+                        <div class="form-group">
+                            <div for="" class="col-sm-4 control-label body-blue">Reserved Price Range:</div>
+                            <div class="col-sm-8">
+                                <div class="btn-group search-dd dropdown">
+                                    <button class="dropdown-bar btn btn-dropdown btn-responsive dropdown-toggle" type="button" id="buttonReservedPriceRange" data-toggle="dropdown" aria-haspopup="true" aria-expanded="true">
+                                        All&nbsp;
+                                        <div class="pull-right"><span class="caret"></span></div>
+                                    </button>
+                                    <ul class="dropdown-menu" aria-labelledby="buttonReservedPriceRange">
+                                        <li><a href="#" name="0"><em>All</em></a></li>
+                                        <li role="separator" class="divider"></li>
+                                        <li><a href="#" name="500000">0 - 500,000</a></li>
+                                        <li><a href="#" name="1000000">500,001 - 1,000,000</a></li>
+                                        <li><a href="#" name="10000000">1,000,001 - 10,000,000</a></li>
+                                        <li><a href="#" name="10000001">> 10,000,000</a></li>
+                                    </ul>
+                                    <input id="hiddenReservedPriceRange" name="hiddenReservedPriceRange" type="hidden" value="0" />
+                                </div>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <div for="" class="col-sm-4 control-label body-blue">Restriction in Interest:</div>
+                            <div class="col-sm-8">
+                                <div class="btn-group search-dd dropdown">
+                                    <button class="dropdown-bar btn btn-dropdown btn-responsive dropdown-toggle" type="button" id="dropdownMenu1" data-toggle="dropdown" aria-haspopup="true" aria-expanded="true">
+                                        All&nbsp;
+                                        <div class="pull-right"><span class="caret"></span></div>
+                                    </button>
+                                    <ul class="dropdown-menu" aria-labelledby="dropdownMenu1">
+                                        <li><a href="#" name="0"><em>All</em></a></li>
+                                        <li role="separator" class="divider"></li>
+                                        <li><a href="#" name="1">Bumiputera Lot</a></li>
+                                        <li><a href="#" name="2">Malay Reserved Land</a></li>
+                                        <li><a href="#" name="3">Others</a></li>
+                                    </ul>
+                                    <input id="hiddenRestrictionInInterest" name="hiddenRestrictionInInterest" type="hidden" value="0" />
+                                </div>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <div for="" class="col-sm-4 control-label body-blue">Tenure</div>
+                            <div class="col-sm-8">
+                                <div class="btn-group search-dd dropdown">
+                                    <button class="dropdown-bar btn btn-dropdown btn-responsive dropdown-toggle" type="button" id="buttonTenure" data-toggle="dropdown" aria-haspopup="true" aria-expanded="true">
+                                        All&nbsp;
+                                        <div class="pull-right"><span class="caret"></span></div>
+                                    </button>
+                                    <ul class="dropdown-menu" aria-labelledby="buttonTenure">
+                                        <li><a href="#" name="0"><em>All</em></a></li>
+                                        <li role="separator" class="divider"></li>
+                                        <li><a href="#" name="1">Freehold</a></li>
+                                        <li><a href="#" name="2">Leasehold</a></li>
+                                    </ul>
+                                    <input id="hiddenTenure" name="hiddenTenure" type="hidden" value="0" />
+                                </div>
+                            </div>
+                        </div>
+                        <div class="form-group pull-right">
+                            <div class="col-sm-12">
+                                <button type="button" class="btn btn-primary" id="buttonSearchAuction">Search</button>
+                                <button type="button" class="btn btn-primary" id="btnClearSearch">Reset</button>
+                            </div>
+                            <div class="col-sm-5 col-xs-6 hidden">
+                                <span class="pull-right">
+                                    <span class="body-blue">
+                                        Show:
+                                        <span class="btn-group" style="display: inline-block">
+                                            <button type="button" class="btn btn-default dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                                                10 <span class="caret"></span>
+                                            </button>
+                                            <ul class="dropdown-menu">
+                                                <li><a href="#" name="10">10</a></li>
+                                                <li><a href="#" name="20">20</a></li>
+                                            </ul>
+                                            <input id="hiddenPageSize" name="hiddenPageSize" type="hidden" value="20" />
+                                        </span>
+                                    </span>
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <hr />
+
+        <div id="data-ecourt-elelong-auction-target" class="row"></div>
+
+        <div class="container-fluid">
+            <ul class="nav nav-page navbar-right" style="font-weight:bold; font-size:14px">
+                <li id="liPrevious" class="disabled">
+                    <a href="#" aria-label="Previous">
+                        
+                        <span aria-hidden="true"><i class="fa fa-backward fa-1x"></i></span>
+                    </a>
+                </li>
+                <li class="disabled"><a href="#">Page</a></li>
+                <li id="liCurrentPage" class="disabled">
+                    <input type="text" class="form-control" style="width: 40px; height:25px; margin-top: 10px;" id="inputCurrentPage" value="1" disabled />
+                </li>
+                <li class="disabled"><a href="#" id="aPageOf">of 1</a></li>
+                <li id="liNext" class="disabled">
+                    <a href="#" aria-label="Next">
+                        
+                        <span aria-hidden="true"><i class="fa fa-forward fa-1x"></i></span>
+                    </a>
+                </li>
+            </ul>
+            <input id="hiddenPage" name="hiddenPage" type="hidden" value="1" />
+        </div>
+    </div>
+</div>
+
+
+
+            </div>
+        </div>
+
+        <!------------------FOOTER--------------------->
+        
+    </div>
+
+    <!------------------SCRIPTS------------------>
+    
+    
+
+
+    
+
+    
+
+    
+    
+
+    
+
+    
+
+
+
+    
+
+
+    
+    <input name="__RequestVerificationToken" type="hidden" value="FAKE-TOKEN-123" />
+
+    <!-- ✅ This is the hidden field your JS will read for session check URL -->
+    <input type="hidden" id="concurrentSessionCheckingURL" value="/BidderWeb/Account/CheckConcurrentSession" />
+
+    <!-- ✅ Load the SessionKick JavaScript -->
+    
+
+    <!-- ✅ Call startInterval ONLY ONCE with correct isAuthenticated value -->
+    
+
+    
+    
+
+    
+
+</body>
+</html>

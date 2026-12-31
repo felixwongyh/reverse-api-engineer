@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import html as htmllib
 import re
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 
 MONTHS_MS = {
     "jan": 1,
@@ -74,3 +74,122 @@ def malay_date(value: str | None) -> str | None:
 def title(page: str) -> str:
     match = re.search(r"<title[^>]*>(.*?)</title>", page, re.I | re.S)
     return clean(match.group(1)) if match else ""
+
+
+DOTNET_EPOCH = "/Date("
+
+
+def ms_date(value) -> str | None:
+    """`/Date(1799110800000)/` -> '2027-01-05T09:00:00' (Malaysia time)."""
+    if not value:
+        return None
+    if isinstance(value, (int, float)):
+        millis = float(value)
+    else:
+        text = str(value)
+        start = text.find(DOTNET_EPOCH)
+        if start < 0:
+            return None
+        end = text.find(")", start)
+        millis = float(text[start + len(DOTNET_EPOCH) : end])
+    if millis <= 0:
+        return None
+    stamp = datetime.fromtimestamp(millis / 1000.0, tz=timezone.utc).replace(tzinfo=None) + timedelta(hours=8)
+    return stamp.isoformat(timespec="minutes")
+
+
+def english_date(value: str | None) -> str | None:
+    """'Thu, 7 Jan 2027 09:00:00' -> '2027-01-07T09:00:00'."""
+    if not value:
+        return None
+    text = clean(value)
+    for fmt in ("%a, %d %b %Y %H:%M:%S", "%d %b %Y %H:%M:%S", "%a, %d %b %Y"):
+        try:
+            return datetime.strptime(text, fmt).isoformat(timespec="minutes")
+        except ValueError:
+            continue
+    return None
+
+
+def label_value(page: str, label: str, limit: int | None = None) -> str | None:
+    """Read the value cell that follows a `<label>` with this text."""
+    pattern = re.compile(
+        r"<label[^>]*>\s*" + re.escape(label) + r"\s*</label>\s*<label[^>]*>(.*?)</label>",
+        re.I | re.S,
+    )
+    match = pattern.search(page, 0, limit) if limit else pattern.search(page)
+    if not match:
+        return None
+    value = clean(match.group(1))
+    return value or None
+
+
+def by_id(page: str, element_id: str) -> str | None:
+    pattern = re.compile(
+        rf'<[a-zA-Z]+[^>]*id="{re.escape(element_id)}"[^>]*>(.*?)</', re.S
+    )
+    match = pattern.search(page)
+    if not match:
+        return None
+    value = clean(match.group(1))
+    return value or None
+
+
+POS_PATTERN = re.compile(r"DocDownloader\.aspx\?DocumentID=([0-9a-fA-F-]{36})")
+
+
+def parse_detail(page: str) -> dict:
+    auction_at = None
+    match = re.search(r'Date\.parse\("([^"]+)"\)', page)
+    if match:
+        auction_at = english_date(match.group(1))
+
+    document = POS_PATTERN.search(page)
+    pos_id = document.group(1) if document else None
+
+    property_fields = {
+        "address": by_id(page, "prop-field-addr") or label_value(page, "Address:"),
+        "property_id": by_id(page, "prop-field-id"),
+        "annual_rent": money(by_id(page, "prop-annual-rent")),
+        "title_number": by_id(page, "prop-field-title-no"),
+        "lot_number": by_id(page, "prop-field-lot-no"),
+        "parcel_number": by_id(page, "prop-field-parcel-no"),
+        "storey_number": by_id(page, "prop-field-storey-no"),
+        "building_number": by_id(page, "prop-field-building-no"),
+        "coordinate": by_id(page, "prop-field-coordinate"),
+        "state": by_id(page, "prop-field-state"),
+        "mukim": by_id(page, "prop-field-mukim"),
+        "district": by_id(page, "prop-field-district"),
+        "property_type": by_id(page, "prop-field-type"),
+        "land_title": by_id(page, "prop-field-land-title") or label_value(page, "Land Title:"),
+        "tenure": by_id(page, "prop-field-tenure"),
+        "built_up": by_id(page, "prop-field-built-up"),
+        "land_area": by_id(page, "prop-field-land-area"),
+        "land_area_m2": by_id(page, "prop-field-land-areaM2"),
+        "reserved_area": by_id(page, "prop-field-reserved-area"),
+        "caveat": by_id(page, "prop-field-caveat"),
+        "facilities": by_id(page, "prop-field-facilities"),
+        "encumbrances": by_id(page, "prop-field-remarks"),
+        "restriction": by_id(page, "prop-rii"),
+    }
+
+    return {
+        "case_number": label_value(page, "Case Number:"),
+        "proceeding_id": label_value(page, "Proceeding ID:"),
+        "reserved_price": money(label_value(page, "Reserved Price (RM):")),
+        "deposit": money(label_value(page, "Deposit (Refundable):")),
+        "number_of_properties": label_value(page, "Number of Properties in Auction:"),
+        "number_of_auction": label_value(page, "Number of Auction:"),
+        "auction_at": auction_at,
+        "pos_document_id": pos_id,
+        "pos_url": pos_url(pos_id) if pos_id else None,
+        "property": property_fields,
+    }
+
+
+EFS_BASE = "https://efs.kehakiman.gov.my/EFSWeb/DocDownloader.aspx"
+
+
+def pos_url(document_id: str, inline: bool = False) -> str:
+    url = f"{EFS_BASE}?DocumentID={document_id}"
+    return f"{url}&Inline=true" if inline else url

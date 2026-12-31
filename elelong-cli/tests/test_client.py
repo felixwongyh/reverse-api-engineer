@@ -1,0 +1,137 @@
+import pathlib
+import unittest
+
+from elelong_cli import client as api
+from elelong_cli.http import HttpError
+
+FIXTURES = pathlib.Path(__file__).parent / "fixtures"
+
+
+def load(name: str) -> str:
+    return (FIXTURES / name).read_text(encoding="utf-8")
+
+
+class FakeHttp:
+    def __init__(self, detail: str | None = None):
+        self.index_calls = 0
+        self.posts = []
+        self.detail_calls = []
+        self.file_calls = []
+        self.detail_page = detail if detail is not None else load("detail.html")
+
+    def get(self, url, params=None, headers=None):
+        if "Home/Index" in url:
+            self.index_calls += 1
+            return load("index.html")
+        if "/Home/Detail/" in url:
+            self.detail_calls.append(url)
+            return self.detail_page
+        raise AssertionError(f"unexpected GET {url}")
+
+    def post_form(self, url, data, headers=None):
+        self.posts.append({"url": url, "data": data, "headers": headers})
+        return load("search.json")
+
+    def get_bytes(self, url, headers=None):
+        self.file_calls.append(url)
+        return b"%PDF-1.4 fake", "application/pdf", {"Content-Disposition": 'attachment; filename="POS-99586.pdf"'}
+
+
+class SearchTest(unittest.TestCase):
+    def setUp(self):
+        self.http = FakeHttp()
+        self.client = api.ElelongClient(http=self.http)
+
+    def test_token_fetched_once(self):
+        self.client.search()
+        self.client.search()
+        self.assertEqual(self.http.index_calls, 1)
+
+    def test_posts_form_encoded_with_token(self):
+        self.client.search()
+        post = self.http.posts[-1]
+        self.assertTrue(post["url"].endswith("/Home/SearchAuction"))
+        self.assertEqual(post["data"]["__RequestVerificationToken"], "FAKE-TOKEN-123")
+        self.assertEqual(post["headers"]["X-Requested-With"], "XMLHttpRequest")
+
+    def test_filters(self):
+        self.client.search(
+            state="Selangor",
+            price_range="<=500k",
+            land_use="residential",
+            tenure="freehold",
+            restriction="bumiputera",
+            address="cheras",
+            page=3,
+            page_size=10,
+        )
+        data = self.http.posts[-1]["data"]
+        self.assertEqual(data["state"], 16)
+        self.assertEqual(data["priceRange"], 500000)
+        self.assertEqual(data["landUsed"], 4)
+        self.assertEqual(data["tenure"], 1)
+        self.assertEqual(data["restrictionInInterest"], 1)
+        self.assertEqual(data["propertyAddress"], "cheras")
+        self.assertEqual(data["pageIndex"], 2)
+        self.assertEqual(data["pageSize"], 10)
+
+    def test_result_shape(self):
+        result = self.client.search()
+        self.assertEqual(result["total"], 10)
+        self.assertEqual(len(result["auctions"]), 2)
+        self.assertEqual(result["last_page"], 1)
+        first = result["auctions"][0]
+        self.assertEqual(first["id"], 99316)
+        self.assertEqual(first["state"], "Selangor")
+        self.assertEqual(first["reserved_price"], 660000.0)
+        self.assertEqual(first["auction_at"], "2027-01-05T09:00")
+        self.assertTrue(first["url"].endswith("/Home/Detail/99316"))
+        self.assertIn("Jalan Damai Perdana", first["address"])
+
+    def test_unknown_filter(self):
+        with self.assertRaises(ValueError):
+            self.client.search(state="Atlantis")
+
+
+class DetailTest(unittest.TestCase):
+    def setUp(self):
+        self.http = FakeHttp()
+        self.client = api.ElelongClient(http=self.http)
+
+    def test_detail_by_url(self):
+        detail = self.client.detail("https://elelong.kehakiman.gov.my/BidderWeb/Home/Detail/99586")
+        self.assertEqual(detail["id"], "99586")
+        self.assertEqual(detail["case_number"], "WA-38-2673-06/2026")
+        self.assertEqual(self.http.detail_calls[-1].rsplit("/", 1)[-1], "99586")
+
+    def test_detail_rejects_garbage(self):
+        with self.assertRaises(ValueError):
+            self.client.detail("not-a-listing")
+
+    def test_pos_download(self):
+        result = self.client.pos("99586")
+        self.assertTrue(self.http.file_calls[-1].endswith("DocumentID=0f0f0f0f-1111-2222-3333-444444444444"))
+        self.assertEqual(result["filename"], "POS-99586.pdf")
+        self.assertEqual(result["content_type"], "application/pdf")
+        self.assertTrue(result["content"].startswith(b"%PDF"))
+
+    def test_pos_missing_document(self):
+        http = FakeHttp(detail="<html><body>no document here</body></html>")
+        client = api.ElelongClient(http=http)
+        with self.assertRaises(HttpError):
+            client.pos("99586")
+
+
+class FilenameTest(unittest.TestCase):
+    def test_extension_from_content_type(self):
+        self.assertEqual(api.filename("1", "application/pdf"), "POS-1.pdf")
+        self.assertEqual(api.filename("1", "image/jpeg"), "POS-1.jpg")
+        self.assertEqual(api.filename("1", ""), "POS-1.bin")
+
+    def test_header_wins(self):
+        headers = {"Content-Disposition": 'attachment; filename="Proclamation.pdf"'}
+        self.assertEqual(api.filename("1", "application/pdf", headers), "Proclamation.pdf")
+
+
+if __name__ == "__main__":
+    unittest.main()

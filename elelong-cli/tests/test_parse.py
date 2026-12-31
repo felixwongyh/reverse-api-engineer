@@ -1,3 +1,4 @@
+import pathlib
 import unittest
 
 from elelong_cli import parse
@@ -40,3 +41,50 @@ class CleanTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+FIXTURES = pathlib.Path(__file__).parent / "fixtures"
+
+
+class DetailParseTest(unittest.TestCase):
+    def setUp(self):
+        self.detail = parse.parse_detail((FIXTURES / "detail.html").read_text(encoding="utf-8"))
+
+    def test_auction_fields(self):
+        self.assertEqual(self.detail["case_number"], "WA-38-2673-06/2026")
+        self.assertEqual(self.detail["reserved_price"], 480000.0)
+        self.assertEqual(self.detail["deposit"], 48000.0)
+        self.assertEqual(self.detail["auction_at"], "2027-01-07T09:00")
+        self.assertEqual(self.detail["number_of_properties"], "1")
+
+    def test_pos_document(self):
+        self.assertEqual(self.detail["pos_document_id"], "0f0f0f0f-1111-2222-3333-444444444444")
+        self.assertIn("DocDownloader.aspx?DocumentID=", self.detail["pos_url"])
+        self.assertNotIn("Inline", self.detail["pos_url"])
+
+    def test_property_fields(self):
+        prop = self.detail["property"]
+        self.assertIn("Jalan Damai Perdana", prop["address"])
+        self.assertEqual(prop["property_id"], "210141")
+        self.assertEqual(prop["title_number"], "H.S.(D) 138664")
+        self.assertEqual(prop["lot_number"], "PT 52621")
+        self.assertEqual(prop["state"], "Selangor")
+        self.assertEqual(prop["district"], "Ulu Langat")
+        self.assertEqual(prop["tenure"], "Freehold")
+        self.assertEqual(prop["land_title"], "Building")
+        self.assertEqual(prop["property_type"], "Terrace")
+        self.assertEqual(prop["annual_rent"], 53.0)
+
+
+class MsDateTest(unittest.TestCase):
+    def test_dotnet_epoch(self):
+        self.assertEqual(parse.ms_date("/Date(1799110800000)/"), "2027-01-05T09:00")
+
+    def test_negative_epoch_is_none(self):
+        self.assertIsNone(parse.ms_date("/Date(-2209017600000)/"))
+        self.assertIsNone(parse.ms_date(None))
+        self.assertIsNone(parse.ms_date("bukan tarikh"))
+
+    def test_english_date(self):
+        self.assertEqual(parse.english_date("Thu, 7 Jan 2027 09:00:00"), "2027-01-07T09:00")
+        self.assertIsNone(parse.english_date(""))

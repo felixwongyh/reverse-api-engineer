@@ -1,76 +1,120 @@
 # elelong-cli
 
-[e-Lelong](https://elelong.kehakiman.gov.my/BidderWeb) (Malaysian courts auction portal) from the
-terminal, and alerts in Telegram — same shape as `bidnow-cli/`.
+[e-Lelong](https://elelong.kehakiman.gov.my/BidderWeb) — the Malaysian High Court's auction portal —
+from the terminal and from Telegram, with the Proclamation of Sale (POS) PDF downloaded in one
+command. Same layout as `bidnow-cli/`.
 
-## Status: foundation ready, parsers pending a capture
+The site only answers Malaysian IPs; everything below was reverse-engineered from two HAR captures
+of the real pages.
 
-The portal resolves publicly (`103.8.147.104`) but only answers Malaysian IPs: from outside the
-country TCP 443/80 simply time out, for `curl` and for a headless browser alike. So the listing and
-detail parsers cannot be written against the live site from here.
+## The API, as reversed
 
-What **is** implemented and tested:
-
-| Piece | What it does |
+| What | How |
 |---|---|
-| `http.py` | session with a real cookie jar, throttling, retries, gzip; `get` / `post_form` |
-| `forms.py` | WebForms plumbing: hidden fields, form action, `<select>` options, table rows, postback payloads |
-| `parse.py` | value helpers: `RM` amounts, Malay dates (`5 Mac 2027`, `22 Dis 2026`), text clean-up |
-| `client.py` | `fetch`, `page_info` (title, form action, hidden fields, selects, table count), `dump` |
-| `cli.py` | `elelong check`, `elelong dump`, `elelong lookups` |
+| Session | `GET /BidderWeb/Home/Index` sets `ASP.NET_SessionId` and embeds `__RequestVerificationToken` |
+| Search | `POST /BidderWeb/Home/SearchAuction` (form-encoded, `X-Requested-With: XMLHttpRequest`) → JSON `{auctions: [...], totalCount: n}` |
+| Detail | `GET /BidderWeb/Home/Detail/{RowId}` → HTML; the POS document id sits in an inline script |
+| POS file | `GET https://efs.kehakiman.gov.my/EFSWeb/DocDownloader.aspx?DocumentID={guid}` (`&Inline=true` for the in-page viewer) |
 
-BidderWeb is ASP.NET WebForms, so every search is a `POST` carrying `__VIEWSTATE` /
-`__EVENTVALIDATION` back to the server. That is why the session and postback layer came first: it is
-the part that does not depend on the markup.
+Search body:
 
-## Run it from a Malaysian connection
+```
+__RequestVerificationToken=<from Home/Index>&state=0&priceRange=0&landUsed=0
+&restrictionInInterest=0&tenure=0&auctionDate=&propertyAddress=cheras&pageIndex=0&pageSize=20
+```
+
+Filter codes, read off the dropdown markup:
+
+| Filter | Values |
+|---|---|
+| `state` | 0 all · 2 WP KL · 4 Putrajaya · 5 Johor · 6 Kedah · 7 Kelantan · 8 Melaka · 9 N. Sembilan · 10 Pahang · 11 P. Pinang · 12 Perak · 13 Perlis · 16 Selangor · 17 Terengganu |
+| `priceRange` | 0 all · 500000 (≤500k) · 1000000 (500k–1m) · 10000000 (1m–10m) · 10000001 (>10m) |
+| `landUsed` | 0 all · 1 Agriculture · 2 Building · 3 Commercial · 4 Residential · 5 Others |
+| `restrictionInInterest` | 0 all · 1 Bumiputera Lot · 2 Malay Reserved Land · 3 Others |
+| `tenure` | 0 all · 1 Freehold · 2 Leasehold |
+| `auctionDate` | `dd/mm/yyyy` |
+| `pageIndex` | 0-based |
+
+An auction object carries `RowId`, `CaseNumber`, `ReservedPrice`, `AuctionDate` (Microsoft
+`/Date(ms)/`), `DepositPercentage`, `MinimumBid`, `CourtName`, `Status`, `AttachmentPath`, and a
+`Properties[]` array with `PostalAddress`, `PropertyType`, `Tenure`, `BuiltUp`, `LandArea`,
+`LandAreaM2`, `TitleNumber`, `LotNumber`, `Mukim`, `District`, `BankName`, `RegisterOwner`.
+
+The detail page repeats the auction fields in HTML and adds `Deposit (Refundable)` plus the POS
+document id:
+
+```js
+$('#dwAndViewPos').on('click', ... 'https://efs.kehakiman.gov.my/EFSWeb/DocDownloader.aspx?DocumentID=…&Inline=true')
+```
+
+## Install
 
 ```bash
 cd elelong-cli
 python3 -m venv .venv && . .venv/bin/activate
 pip install -e .
-
-elelong check                 # reachable? what does the home page contain?
-elelong dump -o home.html     # save the HTML
 ```
 
-`elelong check` prints something like:
+## CLI
 
-```json
-{
-  "url": "https://elelong.kehakiman.gov.my/BidderWeb/",
-  "title": "...",
-  "action": "./Default.aspx",
-  "hidden": ["__EVENTVALIDATION", "__VIEWSTATE", "__VIEWSTATEGENERATOR"],
-  "selects": ["ddlNegeri", "ddlDaerah"],
-  "tables": 1,
-  "bytes": 48213
-}
+```bash
+elelong search -s Selangor -k cheras
 ```
 
-That output, plus the HTML, is exactly what the parsers need.
+```
+page 1/1 · 10 auction(s)
+ID       AUCTION          PRICE        DEP   STATE            TYPE           ADDRESS
+------------------------------------------------------------------------------------
+99316    2027-01-05T09:00 RM660,000    10%   Selangor         Terrace        No. 33, Jalan Damai Perdana 7/1D, Bandar Damai Perdana, 4320
+99343    2027-01-05T09:00 RM211,500    10%   Selangor         Apartment      Unit No. 2-08-09, Block 2, Pangsapuri Cheras Utama, Jalan CU
+99586    2027-01-07T09:00 RM480,000    10%   Selangor         Terrace        No. 38, Jalan Damai Perdana 3/3A, Bandar Damai Perdana Chera
+```
 
-## What to capture to finish the parsers
+Other flags: `--range <=500k|500k-1m|1m-10m|>10m`, `--land-use`, `--tenure`, `--restriction`,
+`--date dd/mm/yyyy`, `-p/--page`, `-n/--page-size`, `--all` (walk pages), `--json`, `--csv`.
 
-Two HAR files are enough (Chrome: F12 → Network → right-click → *Save all as HAR with content*):
+```bash
+elelong show 99586              # detail card
+elelong pos 99586 -o ./pos      # download the Proclamation of Sale
+elelong lookups                 # every accepted filter value
+```
 
-1. **`search.har`** — run a search on the portal (any state, e.g. Selangor), stay on the results page.
-2. **`detail.har`** — click into one listing and open its POS document, so the HAR contains the
-   `Proclamation of Sale` download request.
+`show` / `pos` accept either a `RowId` or a full `/Home/Detail/<id>` URL.
 
-With those I can fill in `parse.py` (listing rows + detail fields), `client.py`
-(`search`, `detail`, `pos`), then the CLI table output and the Telegram bot, mirroring
-`bidnow-cli/`.
+## Telegram bot
 
-## Why the POS part matters here
+```bash
+export ELELONG_TG_TOKEN=123456:ABC...
+elelong-telegram
+```
 
-On e-Lelong the Proclamation of Sale is public for every listing, so unlike
-`lelongtips-cli/` there is no paywall to work around: the PDF is a normal download that the browser
-makes with the session cookie. Once the request shape is captured, `elelong pos <id> -o ./pos`
-should be a straight file download.
+- any text → address search
+- `/filter` → state / land use / tenure / price buttons, then **Cari**
+- tapping a number opens the detail card; **📄 POS** sends the PDF as a document
+- `/pos <id>` → POS straight from the chat
+- `/watch cheras` → new listings and price drops pushed to the chat (`/watches`, `/unwatch <key>`)
+
+Watches persist in `.elelong-watches.json`; polling interval defaults to 15 minutes
+(`Bot(..., watch_interval=…)`).
+
+## Layout
+
+```
+src/elelong_cli/
+├── http.py     cookie jar, throttle, retries, gzip, binary download
+├── forms.py    hidden fields, form action, select options, table rows
+├── parse.py    RM amounts, Malay dates, dotnet /Date()/, detail page fields
+├── client.py   token → search → detail → POS
+├── cli.py      search / show / pos / lookups
+└── tg/         api, store, ui, watch, bot
+```
 
 ## Tests
 
 ```bash
 PYTHONPATH=src python3 -m unittest discover -s tests
+Ran 65 tests ... OK
 ```
+
+Fixtures are trimmed copies of the captured pages (`tests/fixtures/`), with the session token and
+registered owner names replaced.
