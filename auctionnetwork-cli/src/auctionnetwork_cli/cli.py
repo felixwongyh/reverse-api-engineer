@@ -18,6 +18,7 @@ from .arena import ArenaClient
 from .heritage import HeritageClient
 from .pah import PahClient, document_filename as pah_filename
 from .palma import PalmaClient
+from . import archive as past_listings
 from . import cross as cross_check
 from . import session
 from . import session as ncm_session
@@ -726,6 +727,34 @@ def build_parser() -> argparse.ArgumentParser:
     calendar.add_argument("--delay", type=float, default=0.4)
     calendar.add_argument("--timeout", type=float, default=30.0)
     calendar.add_argument("--cookie", default=os.environ.get("AUCTIONNETWORK_COOKIE"))
+
+    archive = sub.add_parser(
+        "archive",
+        help="keep a local record of listings the site has since hidden (sold / called off / gone)",
+    )
+    archive_sub = archive.add_subparsers(dest="archive_command")
+
+    archive_scan = archive_sub.add_parser("scan", help="walk sitemap.xml and record every property's status")
+    archive_scan.add_argument("--limit", type=int, help="stop after N property pages")
+    archive_scan.add_argument("--delay", type=float, default=0.4, help="seconds between requests (default 0.4)")
+    archive_scan.add_argument("--timeout", type=float, default=30.0)
+    archive_scan.add_argument("--cookie", default=os.environ.get("AUCTIONNETWORK_COOKIE"))
+    archive_scan.add_argument("--file", help="SQLite file (default ~/.config/auctionnetwork/archive.sqlite)")
+    archive_scan.add_argument("--json", action="store_true")
+
+    archive_ls = archive_sub.add_parser("ls", help="list what the archive knows")
+    archive_ls.add_argument("--status", choices=past_listings.STATUSES, help="Sold / Called Off / Gone / Active")
+    archive_ls.add_argument("--state", help="state name, e.g. Selangor")
+    archive_ls.add_argument("-q", "--query", help="address, slug or property id")
+    archive_ls.add_argument("--since", metavar="YYYY-MM-DD", help="auction date on or after this day")
+    archive_ls.add_argument("--limit", type=int, default=40)
+    archive_ls.add_argument("--file", help="SQLite file")
+    archive_ls.add_argument("--json", action="store_true")
+    archive_ls.add_argument("--csv", action="store_true")
+
+    archive_stats = archive_sub.add_parser("stats", help="how much the archive covers")
+    archive_stats.add_argument("--file", help="SQLite file")
+    archive_stats.add_argument("--json", action="store_true")
 
     lookups = sub.add_parser("lookups", help="print valid state, category and sort values")
     lookups.add_argument("--json", action="store_true")
@@ -2398,6 +2427,100 @@ def cmd_calendar(args: argparse.Namespace) -> int:
     return 0
 
 
+ARCHIVE_COLUMNS = [
+    ("status", "STATUS", 10),
+    ("auction_date", "AUCTION", 10),
+    ("reserved_price", "RESERVE (RM)", 13),
+    ("state", "STATE", 14),
+    ("address", "ADDRESS", 52),
+]
+
+
+def cmd_archive(args: argparse.Namespace) -> int:
+    command = getattr(args, "archive_command", None)
+    if command == "scan":
+        return archive_scan(args)
+    with past_listings.Archive(args.file) as store:
+        if command == "stats":
+            return archive_stats(store, args)
+        if command == "ls":
+            return archive_list(store, args)
+    print("usage: auction archive {scan,ls,stats}", file=sys.stderr)
+    return 2
+
+
+def archive_scan(args: argparse.Namespace) -> int:
+    client = make_client(args)
+    urls = client.sitemap()
+    if args.limit:
+        urls = urls[: args.limit]
+    counts: dict[str, int] = {}
+    changed = 0
+    with past_listings.Archive(args.file) as store:
+        for index, url in enumerate(urls, 1):
+            slug = url.rstrip("/").rsplit("/", 1)[-1]
+            try:
+                detail = client.detail(url)
+            except NotFound:
+                if store.mark_gone(slug):
+                    changed += 1
+                status = "Gone"
+            else:
+                status = detail.get("status") or "Active"
+                if store.record(detail, status=status):
+                    changed += 1
+            counts[status] = counts.get(status, 0) + 1
+            if index % 100 == 0:
+                print(f"... {index}/{len(urls)}", file=sys.stderr)
+    summary = {"scanned": len(urls), "changed": changed, "by_status": counts, "file": str(past_listings.default_path())}
+    if args.json:
+        print(json.dumps(summary, indent=2, ensure_ascii=False))
+    else:
+        parts = ", ".join(f"{name} {count}" for name, count in sorted(counts.items()))
+        print(f"scanned {len(urls)} pages: {parts}")
+        print(f"{changed} rows added or changed → {args.file or past_listings.default_path()}")
+    return 0
+
+
+def archive_list(store: "past_listings.Archive", args: argparse.Namespace) -> int:
+    rows = store.rows(status=args.status, state=args.state, q=args.query, since=args.since, limit=args.limit)
+    if args.json:
+        print(json.dumps(rows, indent=2, ensure_ascii=False))
+        return 0
+    if args.csv:
+        writer = csv.DictWriter(sys.stdout, fieldnames=[name for name, _label, _width in ARCHIVE_COLUMNS])
+        writer.writeheader()
+        for row in rows:
+            writer.writerow({key: row.get(key) for key, _label, _width in ARCHIVE_COLUMNS})
+        return 0
+    if not rows:
+        print("archive is empty for that filter — run `auction archive scan` first", file=sys.stderr)
+        return 0
+    prepared = [
+        {**row, "address": (row.get("address") or "")[:52], "auction_date": row.get("auction_date") or "-"}
+        for row in rows
+    ]
+    print(render_table(ARCHIVE_COLUMNS, prepared))
+    print()
+    print(f"{len(rows)} row(s). Transacted prices are Gold-only on the site and are not recorded here.")
+    return 0
+
+
+def archive_stats(store: "past_listings.Archive", args: argparse.Namespace) -> int:
+    stats = store.stats()
+    if args.json:
+        print(json.dumps(stats, indent=2, ensure_ascii=False))
+        return 0
+    print(f"file      {store.path}")
+    print(f"listings  {stats['total']}")
+    for status, count in stats["by_status"].items():
+        print(f"  {status:11} {count}")
+    first, last = stats["past_window"]
+    if first:
+        print(f"past auctions seen: {first} … {last}")
+    return 0
+
+
 def cmd_lookups(args: argparse.Namespace) -> int:
     client = make_client(args)
     payload = {
@@ -2559,6 +2682,7 @@ def main(argv: Iterable[str] | None = None) -> int:
             "praise": cmd_praise,
             "calendar": cmd_calendar,
             "lookups": cmd_lookups,
+            "archive": cmd_archive,
             "login": cmd_login,
             "logout": cmd_logout,
             "session": cmd_session,

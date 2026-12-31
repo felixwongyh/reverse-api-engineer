@@ -20,6 +20,7 @@ from ..client import (
     photo_filename,
 )
 from .. import cross as cross_check
+from .. import archive as past_listings
 from .. import session as cookies
 from ..session import Store
 from ..ehsan import EhsanClient
@@ -411,6 +412,45 @@ class AuctionNetworkBot:
             chat_id, raw.decode("utf-8", "replace"), message.get("message_id"), store=store
         )
 
+    def show_sold(self, chat_id: Any, query: str = "") -> None:
+        """Answer "did this one sell?" from the local archive, never from a wall."""
+        with past_listings.Archive() as store:
+            by_query = store.rows(q=query, limit=12) if query else []
+            rows = [row for row in by_query if row["status"] == "Sold"] if query else store.rows(
+                status="Sold", limit=10
+            )
+            known = store.stats()["total"]
+        if not known:
+            self.api.send_message(
+                chat_id,
+                "📼 本地还没有历史档案。在跑 bot 的机器上执行一次 "
+                "<code>auction archive scan</code>（约 2000 个公开页面，15 分钟左右），"
+                "之后 <code>/sold 地址</code> 就能回答「这套房卖了没、叫停、还是下架」。",
+            )
+            return
+        if not rows:
+            if query and by_query:
+                lines = [f"<b>📼 {ui.esc(query)}</b>", "", "档案里没有 Sold 记录："]
+                lines += [f"· {row['status']} · {ui.esc(row['auction_date'] or '—')} · "
+                          f"{ui.money(row['reserved_price'])} · {ui.esc((row['address'] or '')[:70])}"
+                          for row in by_query]
+                self.api.send_message(chat_id, "\n".join(lines))
+                return
+            self.api.send_message(
+                chat_id,
+                f"档案里没有匹配 <code>{ui.esc(query)}</code> 的记录。"
+                "档案只覆盖 <code>auction archive scan</code> 扫过的页面，新挂出的房源要再扫一次。",
+            )
+            return
+        lines = ["<b>📼 已成交（Sold）</b>" if not query else f"<b>📼 {ui.esc(query)}</b>", ""]
+        for row in rows:
+            lines.append(
+                f"· {ui.esc(row['auction_date'] or '—')} · {ui.money(row['reserved_price'])} · "
+                f"{ui.esc((row['address'] or row['slug'])[:70])}"
+            )
+        lines += ["", "档案来自公开页面：<b>Sold = 已卖出</b>，只记储备价，成交价是站方 Gold 会员专享，不在这里。"]
+        self.api.send_message(chat_id, "\n".join(lines))
+
     def show_session(self, chat_id: Any, store: Store) -> None:
         self.api.send_message(chat_id, ui.session_view(store.site, store.load(), store.path()))
 
@@ -455,6 +495,8 @@ class AuctionNetworkBot:
                     login_hint=not cookies.AN_STORE.load(),
                 )
                 self.api.send_message(chat_id, body, markup)
+            elif command in ("/sold", "/archive"):
+                self.show_sold(chat_id, rest)
             elif command == "/login":
                 self.start_cookie_login(chat_id, cookies.AN_STORE)
             elif command == "/session":
@@ -1368,7 +1410,7 @@ def main() -> int:
     api = TelegramApi(token, base)
     client = AuctionNetworkClient(
         http=HttpClient(
-            cookie=os.environ.get("AUCTIONNETWORK_COOKIE"),
+            cookie=os.environ.get("AUCTIONNETWORK_COOKIE") or cookies.AN_STORE.load(),
             delay=float(os.environ.get("AUCTIONNETWORK_TG_DELAY", "0.3")),
         )
     )

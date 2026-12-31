@@ -101,6 +101,7 @@ auction-telegram
 - 详情页的「完整拍卖资料」和文件是网站会员功能，bot 里会显示 `🔒 ... 会员专享`，点「打开网页」到站点看。
 - **核对按钮只是换一个公开来源看同一套房**，不是解锁会员内容。每家拍卖行公开到什么程度不一样：Arena / Palma / Rajan / Vision 的 POS 是公开文件（点了直接发 PDF），Leong 要填申请表，Heritage 的 POS 被它自己的 robots.txt 挡着（只给链接）。
 - **Praise Million 只公开到场次**：他们的 `/properties`、`/events/<id>`、`/*.pdf` 都在 robots.txt 的 `Disallow` 里（还有 `Crawl-delay: 10`），所以只读 `/events` 场次页，lot 明细和 POS 都没有。
+- **过期房源 / 成交记录**：站方 `Expired Listing`、`Transacted Sales` 是 Gold 起且服务端按会员过滤（匿名 `status=expired` 返回 0 条），所以 CLI 不绕墙，改成自己攒：`auction archive scan` 走 `sitemap.xml` 的公开页面，记下每套房 `Active / Sold / Called Off / 已下架(404)`，`archive ls` / bot `/sold` 查询。只有储备价，没有成交价（那个只在 Gold 会员页面上）。
 - **AuctionNetwork 主站会员（Silver 起）**：`auction login`（或 bot 里 `/login`）导入一次你自己的会话，`show` 的会员字段和 `docs` 的 POS 就都能拿到；不想交 Cookie 就用手动另存的页面走 `auction show --html`。工具不代登录。
 - **Ng Chan Mau 只到卡片层**：他们的 `robots.txt` 对普通客户端是 `Allow: /`，但整站套着 Cloudflare WAF，从机房网络请求会拿到 `403 Sorry, you have been blocked`（本项目不绕）。所以 `🏦 NCM 核对` 给卡片上的储备价、原价（降价）、面积、`Auc Doc` 有没有 POS，命中后再读详情页补定金、拍卖场地、房/卫（银行/借款人是会员字段：在线抓取只显示 `🔒`；你在自己浏览器里登录后另存的页面默认就会读出银行/借款人/参考号/门牌号；想在线跑就先 `auction ncm login` 导入一次你自己的会话 Cookie，之后自动带上，工具不代登录；不想开终端也行：在 bot 里发 `/ncm login`，按提示把 `Cookie:` 那一行（或 `cookies.txt` 文件）发给它，存好后 bot 会删掉那条消息，`/ncm session` 只看掩码，`/ncm logout` 删掉）；被封的网络可以用 `auction ncm list --html 页面.html` 离线解析你存下来的页面。
 - **不想一家家点就用 `auction cross <id>`**：一次问完 10 家，出一张表；带 `?` 的是只共享邮区的弱命中（比如同一邮区里另一个楼盘），`--strict` 会直接丢掉。一家被 WAF 挡只影响那一行。

@@ -130,6 +130,33 @@ auction logout                        # 删掉
 
 **Silver 就够。** 他们的档位是 Silver（90 天 RM180）/ Gold（1 年 RM480）/ Platinum（2 年 RM900）；Silver 已包含 **Full Auction Particular**（银行、拍卖官、场地、借款人、律师、描述）和 **E-POS**（就是 `auction docs` 下载的那份 PDF），还有 Advance Search、Upcoming Auction、Private Auction、Auction Flyer。只有 Gold 以上才多出 **Expired Listing** 和 **Transacted Sales** —— 这两样本项目没有做，所以 Silver 不会缺东西。
 
+#### 过期 listing / 成交记录：站方锁 Gold，但公开页面自己留了线索
+
+`Expired Listing` 和 `Transacted Sales` 是 **Gold 起**的功能，而且服务端真的按会员过滤：匿名请求 `explore?status=expired` 直接返回 `0 properties`（不是被前端藏起来，是没有数据），`explore` 只给 `Active`。这一层不绕。
+
+但公开页面上仍留着三样东西，足够自己攒一份历史档案：
+
+| 公开的东西 | 位置 | 能回答什么 |
+|---|---|---|
+| 每套房的状态 `Active / Sold / Called Off` | 详情页 `Status` | 上次到底卖成了、还是叫停 |
+| `sitemap.xml` 的 2000 个房产 URL | `https://auctionnetwork.com.my/sitemap.xml` | 已被删掉（下架）的房源 —— 实测抽样 40 个里 29 个现在 404 |
+| 过去约 500 场拍卖会页面 | `/auction-fairs/<slug>` | 当时每场挂了哪些房、储备价多少（最早到 2026-01） |
+
+于是有了 `archive`：
+
+```bash
+auction archive scan                 # 走 sitemap 的 2000 个公开页面，约 13 分钟（0.25–0.4s/页）
+auction archive scan --limit 200     # 先试个小的
+auction archive ls --status Sold --state Putrajaya
+auction archive ls -q Conezion --json
+auction archive stats
+```
+
+- 存 `~/.config/auctionnetwork/archive.sqlite`（`$AUCTIONNETWORK_ARCHIVE_FILE` 可改）；重复扫只更新变化：状态一变、储备价一改都会记下来，页面变 404 就记成 `Gone`。
+- Telegram：`/sold` 看最近的成交，`/sold Conezion` 查某套房「卖了没」——没卖会直接告诉你它是 `Called Off` 还是 `Gone`。
+- **成交价拿不到**：`Sold` 页面上只有储备价，`transacted price` 只出现在 Gold 会员的页面里，任何公开位置都没有。档案不猜这个数字。
+- 想要成交价的正路是升 Gold（RM480/年），然后用同一套 `auction login` / `show --html` 读 —— 解析器只读页面的 `dd`，到时候补一个字段就行，不用改架构。
+
 #### 更省事的办法：把会员页面另存下来（不用交出 Cookie）
 
 你是会员的话，其实不必把会话交给任何程序 —— 在浏览器里登录后另存详情页，让工具离线解析：

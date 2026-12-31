@@ -114,6 +114,7 @@ def main_menu(cookie_hint: bool = False, login_hint: bool = False) -> tuple[str,
         "/show 227984 — 房产详情\n"
         "/history 227984 — 历次拍卖日期\n"
         "/cross 227984 — 一键核对 10 家拍卖行\n"
+        "/sold [地址] — 这套房卖了没（本地历史档案）\n"
         "/login — 导入 AuctionNetwork 会话（会员字段 / POS，可选）\n"
         "/ncm login — 导入 Ng Chan Mau 会话（可选）\n"
         "/watch 关键词 max=300000 — 关注新房源 / 降价 / 改期\n"

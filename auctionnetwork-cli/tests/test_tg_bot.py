@@ -1437,3 +1437,57 @@ class AnLoginTest(BotHarness):
         self.assertIn("Maybank", text)
         self.assertIn("借款人 Tan Ah Kow", text)
         self.assertNotIn("银行、拍卖官、场地、借款人、律师、描述为会员专享", text)
+
+
+class SoldCommandTest(BotHarness):
+    """`/sold` answers from the local archive, never from a member wall."""
+
+    def setUp(self):
+        super().setUp()
+        self.archive_file = Path(tempfile.mkdtemp()) / "archive.sqlite"
+        os.environ["AUCTIONNETWORK_ARCHIVE_FILE"] = str(self.archive_file)
+        self.addCleanup(os.environ.pop, "AUCTIONNETWORK_ARCHIVE_FILE", None)
+
+    def seed(self, rows):
+        from auctionnetwork_cli import archive
+
+        with archive.Archive(self.archive_file) as store:
+            for row in rows:
+                store.record(row)
+
+    def row(self, slug, status, address, date="2026-12-24", reserve=392000.0, pid=1):
+        return {
+            "slug": slug,
+            "property_id": pid,
+            "address": address,
+            "state": "Putrajaya",
+            "property_type": "Apartment",
+            "status": status,
+            "auction_date": date,
+            "reserved_price": reserve,
+        }
+
+    def test_without_an_archive_it_says_how_to_build_one(self):
+        self.message("/sold")
+        text = self.api.last_text()
+        self.assertIn("auction archive scan", text)
+
+    def test_lists_sold_rows(self):
+        self.seed([self.row("conezion-2", "Sold", "Conezion Residences, Putrajaya")])
+        self.message("/sold")
+        text = self.api.last_text()
+        self.assertIn("已成交", text)
+        self.assertIn("Conezion Residences", text)
+        self.assertIn("392,000", text)
+
+    def test_a_query_that_did_not_sell_says_so(self):
+        self.seed([self.row("called-off-1", "Called Off", "Residensi Aura, Putrajaya", pid=2)])
+        self.message("/sold Residensi Aura")
+        text = self.api.last_text()
+        self.assertIn("没有 Sold 记录", text)
+        self.assertIn("Called Off", text)
+
+    def test_an_unknown_query_is_not_a_crash(self):
+        self.seed([self.row("conezion-2", "Sold", "Conezion Residences, Putrajaya")])
+        self.message("/sold Nothing Like This")
+        self.assertIn("没有匹配", self.api.last_text())

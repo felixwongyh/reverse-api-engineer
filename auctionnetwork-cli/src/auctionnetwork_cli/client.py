@@ -27,6 +27,7 @@ from .parse import (
 
 BASE = "https://www.auctionnetwork.com.my"
 SEARCH_PATH = "/explore"
+SITEMAP_URL = "https://auctionnetwork.com.my/sitemap.xml"
 FAIRS_PATH = "/auction-fairs"
 SORT_KEYS = {
     "auction": "latest_auction",
@@ -482,7 +483,12 @@ class AuctionNetworkClient:
     def detail(self, target: str, html: str | None = None) -> dict:
         url = self.resolve_url(target)
         if html is None:
-            html = self.http.get(url)
+            try:
+                html = self.http.get(url)
+            except HttpError as exc:
+                if "HTTP 404" in str(exc):
+                    raise NotFound(f"no property page for {target}") from exc
+                raise
         if "Property Basic Info" not in html:
             raise NotFound(f"no property detail found for {target}")
         detail = parse_detail(html, url)
@@ -492,6 +498,19 @@ class AuctionNetworkClient:
                 f"property id {wanted} not found (search matched #{detail['property_id']})"
             )
         return detail
+
+    def sitemap(self) -> list[str]:
+        """Every property URL the site advertises, newest first, past ones included."""
+        xml = self.http.get(SITEMAP_URL)
+        entries = []
+        for block in xml.split("<url>"):
+            loc = re.search(r"<loc>(.*?)</loc>", block, re.S)
+            if not loc or "/properties/" not in loc.group(1):
+                continue
+            lastmod = re.search(r"<lastmod>(.*?)</lastmod>", block, re.S)
+            entries.append((lastmod.group(1).strip() if lastmod else "", loc.group(1).strip()))
+        entries.sort(reverse=True)
+        return [url for _lastmod, url in entries]
 
     def resolve_url(self, target: str) -> str:
         target = target.strip()
