@@ -6,7 +6,9 @@ editMessageText, answerCallbackQuery and sendDocument (multipart upload).
 
 from __future__ import annotations
 
+import html
 import json
+import re
 import uuid
 from typing import Any
 
@@ -47,6 +49,29 @@ def _markup(markup: dict | None) -> str | None:
     return json.dumps(markup, ensure_ascii=False) if markup else None
 
 
+# Telegram's HTML mode only knows a handful of tags; anything else ("<id>",
+# a stray "<") is a hard 400 and the whole message is lost.
+_TAG = re.compile(r"</?(?:b|i|u|s|code|pre|a|tg-spoiler)(?:\s[^>]*)?>", re.IGNORECASE)
+_ENTITY_ERRORS = ("can't parse entities", "can't find end tag", "unsupported start tag")
+
+
+def plain(text: str) -> str:
+    """Same message with the markup taken out, for the fallback send."""
+    return html.unescape(_TAG.sub("", text))
+
+
+def _is_entity_error(message: str) -> bool:
+    lowered = message.lower()
+    return any(hint in lowered for hint in _ENTITY_ERRORS)
+
+
+def fit(text: str, limit: int = MAX_TEXT) -> str:
+    """Cut to the limit without leaving a half-written or unclosed tag."""
+    if len(text) <= limit:
+        return text
+    return plain(text[: limit - 1]) + "…"
+
+
 class TelegramApi:
     def __init__(
         self,
@@ -59,6 +84,19 @@ class TelegramApi:
         self.http = http or HttpClient(timeout=65.0, delay=0.0)
 
     def call(self, method: str, params: dict | None = None, files: dict | None = None) -> Any:
+        try:
+            return self._call(method, params, files)
+        except TelegramError as exc:
+            if not params or not params.get("parse_mode") or not _is_entity_error(str(exc)):
+                raise
+            # A broken tag must not swallow the answer: send it as plain text.
+            plain_params = {k: v for k, v in params.items() if k != "parse_mode"}
+            for key in ("text", "caption"):
+                if isinstance(plain_params.get(key), str):
+                    plain_params[key] = plain(plain_params[key])
+            return self._call(method, plain_params, files)
+
+    def _call(self, method: str, params: dict | None = None, files: dict | None = None) -> Any:
         url = f"{self.base}/bot{self.token}/{method}"
         try:
             if files:
@@ -90,7 +128,7 @@ class TelegramApi:
             "sendMessage",
             {
                 "chat_id": chat_id,
-                "text": text[:MAX_TEXT],
+                "text": fit(text),
                 "parse_mode": "HTML",
                 "disable_web_page_preview": "false" if preview else "true",
                 "reply_markup": _markup(markup),
@@ -109,7 +147,7 @@ class TelegramApi:
             {
                 "chat_id": chat_id,
                 "message_id": message_id,
-                "text": text[:MAX_TEXT],
+                "text": fit(text),
                 "parse_mode": "HTML",
                 "disable_web_page_preview": "true",
                 "reply_markup": _markup(markup),
@@ -137,7 +175,7 @@ class TelegramApi:
     ) -> dict:
         fields = {
             "chat_id": chat_id,
-            "caption": (caption or "")[:1024] or None,
+            "caption": fit(caption or "", 1024) or None,
             "parse_mode": "HTML",
             "reply_markup": _markup(markup),
         }

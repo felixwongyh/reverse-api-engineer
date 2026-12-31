@@ -35,6 +35,14 @@ def text(fragment: str | None) -> str:
     return _SPACE_RE.sub(" ", html_module.unescape(_TAG_RE.sub(" ", fragment))).strip()
 
 
+_LEADING_JUNK = re.compile(r"^[\s,;:·|/\\-]+")
+
+
+def clean_address(value: str | None) -> str:
+    """The page's address span often starts with a stray comma."""
+    return _LEADING_JUNK.sub("", text(value))
+
+
 def find(pattern: str, page: str, flags: int = re.S) -> str | None:
     match = re.search(pattern, page, flags)
     return match.group(1) if match else None

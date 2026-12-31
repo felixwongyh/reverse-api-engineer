@@ -1003,6 +1003,30 @@ class BotTest(BotHarness):
         self.assertIn("https://praisemillion.com.my/events/1278", urls)
         self.assertEqual(callback_data(self.api.messages[-1]["markup"]).count("xp:"), 0)
 
+    def test_praise_without_a_match_still_reaches_the_chat(self):
+        self.install_praise([])
+        self.bot.dispatch(
+            {
+                "update_id": 1,
+                "message": {
+                    "message_id": 5,
+                    "chat": {"id": 42},
+                    "text": "/praise demo-property-0",
+                },
+            }
+        )
+        self.assertIn("没有匹配", self.api.messages[-1]["text"])
+        self.assertNotIn("<id>", self.api.messages[-1]["text"])
+
+    def test_a_failed_update_tells_the_chat(self):
+        def boom(update):
+            raise RuntimeError("boom")
+
+        self.bot.handle_update = boom
+        self.bot.dispatch({"update_id": 2, "message": {"message_id": 6, "chat": {"id": 42}, "text": "/start"}})
+        self.assertIn("没能处理完", self.api.messages[-1]["text"])
+        self.assertIn("boom", self.api.messages[-1]["text"])
+
     def test_praise_button_is_on_the_detail_page(self):
         markup = ui.detail_markup(self.bot.detail_for("demo-property-0"), "tok")
         self.assertIn("p:tok", callback_data(markup))

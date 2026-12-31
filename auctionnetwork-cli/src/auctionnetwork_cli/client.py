@@ -13,6 +13,7 @@ from typing import Any, Iterator
 from .http import HttpClient, HttpError
 from .parse import (
     as_int,
+    clean_address,
     find,
     findall,
     money,
@@ -306,7 +307,7 @@ def parse_detail(page: str, url: str) -> dict:
 
     photos = [absolute(src) for src in findall(r'data-lightbox-src="([^"]+)"', page)]
     slug = slug_from_url(url, "properties")
-    address = text(find(r'<span class="property-address-text">(.*?)</span>', page) or "")
+    address = clean_address(find(r'<span class="property-address-text">(.*?)</span>', page))
     return {
         "slug": slug,
         "url": url,

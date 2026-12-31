@@ -3,8 +3,8 @@ import threading
 import unittest
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
-from auctionnetwork_cli.http import HttpClient
-from auctionnetwork_cli.tg.api import TelegramApi, TelegramError, encode_multipart
+from auctionnetwork_cli.http import HttpClient, HttpError, redact
+from auctionnetwork_cli.tg.api import TelegramApi, TelegramError, encode_multipart, fit, plain
 
 
 class FakeTelegram(BaseHTTPRequestHandler):
@@ -44,6 +44,44 @@ class FakeTelegram(BaseHTTPRequestHandler):
         pass
 
 
+class RedactionTest(unittest.TestCase):
+    """The bot token rides in the URL; it must never land in a log."""
+
+    def test_token_is_masked_in_an_api_url(self):
+        url = "https://api.telegram.org/bot123456:AAH-fake_token/sendMessage?chat_id=1"
+        masked = redact(url)
+        self.assertIn("/bot<redacted>/sendMessage", masked)
+        self.assertNotIn("AAH-fake_token", masked)
+
+    def test_a_400_keeps_the_reason_but_not_the_token(self):
+        api = TelegramApi("123456:AAH-fake_token", base="http://127.0.0.1:9", http=HttpClient(retries=1, delay=0.0))
+        with self.assertRaises(TelegramError) as caught:
+            api.call("sendMessage", {"chat_id": 1, "text": "x"})
+        self.assertNotIn("AAH-fake_token", str(caught.exception))
+
+
+class FitTest(unittest.TestCase):
+    def test_a_short_message_is_untouched(self):
+        self.assertEqual(fit("<b>ok</b>"), "<b>ok</b>")
+
+    def test_a_long_message_loses_its_tags_rather_than_its_tail(self):
+        long = "<b>" + "x" * 5000 + "</b>"
+        out = fit(long)
+        self.assertLessEqual(len(out), 4096)
+        self.assertTrue(out.endswith("…"))
+        self.assertNotIn("<", out)
+        self.assertGreater(out.count("x"), 4000)
+
+    def test_the_caption_limit_is_respected(self):
+        self.assertLessEqual(len(fit("y" * 2000, 1024)), 1024)
+
+
+class PlainTest(unittest.TestCase):
+    def test_known_tags_go_and_entities_are_decoded(self):
+        self.assertEqual(plain("<b>a</b> &lt;id&gt;"), "a <id>")
+        self.assertEqual(plain('<a href="https://x.test">x</a>'), "x")
+
+
 class ApiTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -76,6 +114,46 @@ class ApiTest(unittest.TestCase):
         path = FakeTelegram.requests[-1]["path"]
         self.assertIn("reply_markup=", path)
         self.assertIn("%22callback_data%22", path)
+
+    def test_a_broken_tag_is_resent_as_plain_text(self):
+        class FailingHttp:
+            def __init__(self):
+                self.calls = []
+
+            def get_bytes(self, url, params=None):
+                self.calls.append(params)
+                if len(self.calls) == 1:
+                    raise HttpError(
+                        'HTTP 400 for /bot<redacted>/sendMessage — '
+                        '{"ok":false,"description":"Bad Request: can\'t parse entities: '
+                        'Unsupported start tag \\"id\\" at byte offset 30"}'
+                    )
+                return json.dumps({"ok": True, "result": {"message_id": 7}}).encode()
+
+        http = FailingHttp()
+        api = TelegramApi("TOKEN", base="http://example.invalid", http=http)
+        result = api.send_message(42, "<b>Praise</b> /events/<id> 在 Disallow 里")
+        self.assertEqual(result["message_id"], 7)
+        self.assertEqual(len(http.calls), 2)
+        self.assertIn("parse_mode", http.calls[0])
+        self.assertNotIn("parse_mode", http.calls[1])
+        self.assertNotIn("<b>", http.calls[1]["text"])
+        self.assertIn("Praise", http.calls[1]["text"])
+
+    def test_a_real_error_is_not_retried(self):
+        class FailingHttp:
+            def __init__(self):
+                self.calls = 0
+
+            def get_bytes(self, url, params=None):
+                self.calls += 1
+                raise HttpError("HTTP 400 for /bot<redacted>/sendMessage — chat not found")
+
+        http = FailingHttp()
+        api = TelegramApi("TOKEN", base="http://example.invalid", http=http)
+        with self.assertRaises(TelegramError):
+            api.send_message(42, "<b>x</b>")
+        self.assertEqual(http.calls, 1)
 
     def test_send_document_is_multipart(self):
         content = b"%PDF-1.4 fake pdf bytes"

@@ -732,7 +732,7 @@ def praise_view(detail: dict, matches: list[dict], back: list[dict] | None = Non
         matches,
         back,
         "xp",
-        "（Praise Million 只公开到场次这一层：他们的 /properties、/events/<id> 都在 robots.txt 的 Disallow 里）",
+        "（Praise Million 只公开到场次这一层：他们的 /properties、/events/{id} 都在 robots.txt 的 Disallow 里）",
         "Praise Million",
         footer="场次参考号里就带银行 + 日期 + 时间（<code>AMB-270106-1100</code>）；lot 明细和 POS 在他们禁止抓取的页面里，这里只给场次链接。",
     )

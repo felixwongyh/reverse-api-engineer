@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import gzip
 import random
+import re
 import time
 import urllib.error
 import urllib.parse
@@ -18,6 +19,24 @@ USER_AGENT = (
 
 class HttpError(RuntimeError):
     """Raised when a request keeps failing after the retries."""
+
+
+# Bot API URLs carry the token; it must never reach a log or a traceback.
+_TOKEN_IN_URL = re.compile(r"/bot[^/\s]+/")
+
+
+def redact(text: object) -> str:
+    return _TOKEN_IN_URL.sub("/bot<redacted>/", str(text))
+
+
+def _error_detail(exc: urllib.error.HTTPError) -> str:
+    """The body usually says *why* (Telegram puts the reason there)."""
+    try:
+        body = exc.read() or b""
+    except Exception:
+        return ""
+    text = body.decode("utf-8", "replace").strip().replace("\n", " ")
+    return f" — {redact(text)[:300]}" if text else ""
 
 
 class HttpClient:
@@ -68,12 +87,16 @@ class HttpClient:
             except urllib.error.HTTPError as exc:
                 last_error = exc
                 if exc.code not in (429, 500, 502, 503, 504):
-                    raise HttpError(f"HTTP {exc.code} for {url}") from exc
+                    raise HttpError(
+                        f"HTTP {exc.code} for {redact(url)}{_error_detail(exc)}"
+                    ) from exc
             except (urllib.error.URLError, TimeoutError, OSError) as exc:
                 last_error = exc
             time.sleep(min(8.0, 1.5 * (attempt + 1)) + random.random() * 0.3)
 
-        raise HttpError(f"request failed after {self.retries} attempts: {url} ({last_error})")
+        raise HttpError(
+            f"request failed after {self.retries} attempts: {redact(url)} ({redact(last_error)})"
+        )
 
     def _wait_turn(self) -> None:
         if self.delay <= 0:

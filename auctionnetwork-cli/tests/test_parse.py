@@ -1,6 +1,7 @@
 import unittest
 
 from auctionnetwork_cli.parse import (
+    clean_address,
     money,
     pairs,
     parse_date,
@@ -18,6 +19,20 @@ class TextTest(unittest.TestCase):
     def test_blank(self):
         self.assertEqual(text(None), "")
         self.assertEqual(text(""), "")
+
+
+class CleanAddressTest(unittest.TestCase):
+    def test_a_leading_separator_is_dropped(self):
+        self.assertEqual(clean_address(", Jazz Suites 4 Apartment, Kuching"), "Jazz Suites 4 Apartment, Kuching")
+        self.assertEqual(clean_address(" , · Jalan Foo"), "Jalan Foo")
+
+    def test_a_real_address_is_untouched(self):
+        self.assertEqual(clean_address("No. 6, Jalan Eco Forest 2/2A"), "No. 6, Jalan Eco Forest 2/2A")
+        self.assertEqual(clean_address("3A, Jalan B"), "3A, Jalan B")
+
+    def test_empty_input(self):
+        self.assertEqual(clean_address(None), "")
+        self.assertEqual(clean_address("   "), "")
 
 
 class MoneyTest(unittest.TestCase):

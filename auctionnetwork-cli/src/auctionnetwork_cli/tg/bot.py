@@ -1480,15 +1480,32 @@ class AuctionNetworkBot:
                 continue
             for update in updates:
                 offset = update["update_id"] + 1
-                try:
-                    self.handle_update(update)
-                except Exception:  # keep the bot alive on unexpected payloads
-                    log.exception("update %s failed", update.get("update_id"))
+                self.dispatch(update)
+
+    def dispatch(self, update: dict) -> None:
+        try:
+            self.handle_update(update)
+        except Exception as exc:  # keep the bot alive on unexpected payloads
+            log.exception("update %s failed", update.get("update_id"))
+            self._apologise(update, exc)
+
+    def _apologise(self, update: dict, exc: Exception) -> None:
+        """A failed update must not look like the bot ignoring you."""
+        chat_id = (
+            ((update.get("callback_query") or {}).get("message") or {}).get("chat", {}).get("id")
+            or (update.get("message") or {}).get("chat", {}).get("id")
+        )
+        if not chat_id:
+            return
+        try:
+            self.api.send_message(chat_id, ui.esc(f"⚠️ 这条没能处理完：{ui.truncate(str(exc), 300)}"))
+        except TelegramError:
+            log.warning("could not report the failure to chat %s", chat_id)
 
     def poll_once(self) -> int:
         updates = self.api.get_updates(None, timeout=0)
         for update in updates:
-            self.handle_update(update)
+            self.dispatch(update)
         return len(updates)
 
 
