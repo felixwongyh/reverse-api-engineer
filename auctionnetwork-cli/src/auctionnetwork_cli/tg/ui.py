@@ -307,6 +307,10 @@ def login_help(site: object, minutes: int = 15) -> str:
     return (
         f"<b>🔑 导入 {esc(site.label)} 会话</b>\n\n"
         f"{intro}\n\n"
+        "<b>最省事：本机小工具（任何浏览器）</b>\n"
+        f"在跑 bot 的电脑上执行 <code>python3 tools/member_login.py --site {site.key}</code>，"
+        "它会自己打开 <code>http://127.0.0.1:8765</code>，你在那个页面登录，"
+        "登录那一刻 Cookie 就存好了（不用复制、不经过聊天记录），然后发 <code>/sync</code>。\n\n"
         "<b>Firefox 用户（bot 和浏览器同一台电脑）</b>\n"
         f"登录完直接发 <code>/sync</code>（或再发一次 <code>{command}</code>）—— "
         "我直接从 Firefox 的 cookies.sqlite 里读，你不用复制任何东西。\n\n"

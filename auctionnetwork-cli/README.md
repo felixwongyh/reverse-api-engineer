@@ -133,6 +133,20 @@ auction logout                        # 删掉
 
 **Silver 就够。** 他们的档位是 Silver（90 天 RM180）/ Gold（1 年 RM480）/ Platinum（2 年 RM900）；Silver 已包含 **Full Auction Particular**（银行、拍卖官、场地、借款人、律师、描述）和 **E-POS**（就是 `auction docs` 下载的那份 PDF），还有 Advance Search、Upcoming Auction、Private Auction、Auction Flyer。只有 Gold 以上才多出 **Expired Listing** 和 **Transacted Sales** —— 这两样本项目没有做，所以 Silver 不会缺东西。
 
+#### 最省事的一条路：本机小工具 `tools/member_login.py`
+
+不想碰 DevTools 的话，在**跑 bot 的那台电脑**上执行：
+
+```bash
+python3 tools/member_login.py --site ncm     # 或 --site an
+```
+
+它会自己开一个只监听 `127.0.0.1` 的页面 `http://127.0.0.1:8765`，你在这个页面里正常登录，**登录成功那一刻 Cookie 就被抓下来、存进 `auction login` 用的那个 0600 文件**，然后回 Telegram 发 `/sync` 就行 —— 不用复制、不经过聊天记录、也不上传到任何地方。
+
+- 原理：它把自己当作你浏览器和站点之间的本地反向代理，只读 `Set-Cookie`，转发登录表单但**不记录、不落盘**（不放心就加 `--read-firefox`：完全不代理，只在你点按钮时读 Firefox 的 `cookies.sqlite`，密码完全不经过它）。
+- 只绑 `127.0.0.1`，不装证书、不改系统代理，`Ctrl-C` 就结束。
+- Cloudflare 自己的 `cf_clearance` / `__cf_bm` 这类 Cookie 会被丢掉 —— 它们绑 IP 和 UA，存进 CLI 只会让它看起来更像假浏览器。
+
 #### 过期 listing / 成交记录：站方锁 Gold，但公开页面自己留了线索
 
 `Expired Listing` 和 `Transacted Sales` 是 **Gold 起**的功能，而且服务端真的按会员过滤：匿名请求 `explore?status=expired` 直接返回 `0 properties`（不是被前端藏起来，是没有数据），`explore` 只给 `Active`。这一层不绕。
