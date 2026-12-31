@@ -111,6 +111,25 @@ export AUCTIONNETWORK_COOKIE='laravel_session=...; XSRF-TOKEN=...'
 auction docs 227984 -o ./docs       # 用你自己账号的 Cookie
 ```
 
+#### 一次性导入会员会话（AuctionNetwork 主站）
+
+和 NCM 一样：工具**不替你登录**，你在浏览器登录一次，把会话交进来，之后所有 `show / docs / search` 自动带上。
+
+```bash
+auction login --firefox              # Firefox 用户：直接读本机 auctionnetwork.com.my 的 Cookie，不用复制
+auction login                        # 粘贴 `Cookie:` 那一行（F12 → Network → Request Headers）
+auction login --file cookies.txt      # 插件导出的 Netscape 格式
+auction session                       # 看存了什么（只显示前 4 位）
+auction logout                        # 删掉
+```
+
+- 存在 `~/.config/auctionnetwork/cookie`（`0600`，`$AUCTIONNETWORK_AN_COOKIE_FILE` / `$XDG_CONFIG_HOME` 可改），不在仓库里、不打印完整值。
+- 优先级：`--cookie` > `$AUCTIONNETWORK_COOKIE` > 本地文件。所以要临时换账号，`AUCTIONNETWORK_COOKIE=... auction show 227984` 就行。
+- 存了但页面还是会员墙：`show` 会在 stderr 提醒「Cookie 可能已过期」，`docs` 报 members-only 时也会补一句。
+- Telegram 里同样能导：`/login`（见下），`/session`、`/logout`。
+
+**Silver 就够。** 他们的档位是 Silver（90 天 RM180）/ Gold（1 年 RM480）/ Platinum（2 年 RM900）；Silver 已包含 **Full Auction Particular**（银行、拍卖官、场地、借款人、律师、描述）和 **E-POS**（就是 `auction docs` 下载的那份 PDF），还有 Advance Search、Upcoming Auction、Private Auction、Auction Flyer。只有 Gold 以上才多出 **Expired Listing** 和 **Transacted Sales** —— 这两样本项目没有做，所以 Silver 不会缺东西。
+
 #### 更省事的办法：把会员页面另存下来（不用交出 Cookie）
 
 你是会员的话，其实不必把会话交给任何程序 —— 在浏览器里登录后另存详情页，让工具离线解析：
@@ -672,6 +691,22 @@ auction ncm find 227984 --detail
 
 bot：详情页的 `🏦 NCM 核对` 按钮或 `/ncm 227984`；命中行给「网页」链接 —— 没有 POS 回调，因为拿不到文件地址。被 WAF 挡住的网络会直接回一段解释。
 
+#### 在 Telegram 里导入 AuctionNetwork 会员会话（`/login`）
+
+```
+你： /login
+bot： 1. 打开 auctionnetwork.com.my/login 登录（Silver 就够）
+      2. F12 → Network → 复制整行 Cookie:
+      3. 发给我，或发 cookies.txt 文件            ⏳ 15 分钟
+你： Cookie: laravel_session=…; XSRF-TOKEN=…
+bot： ✅ 已保存 Auction Network 会话  laravel_session=abcd…(40), XSRF-TOKEN=efgh…(36)
+      现在详情页会自动带上它：会员字段和 📄 文件 就会出现。
+```
+
+- 详情页在还没导入时，会员墙下方会写「有 Premium / Silver 账号？`/login`」；导入后如果仍锁着，改写「Cookie 可能已过期」。
+- 存完 bot 立刻删掉那条消息；`/session` 只看掩码；`/logout` 删文件。白名单（`TELEGRAM_ALLOWED_CHATS`）没配时直接拒绝。
+- 终端里 `auction login` 存的 Cookie，正在跑的 bot 下一条消息就会用上（`sync_cookies`），不用重启。
+
 #### 在 Telegram 里导入这份 Cookie（`/ncm login`）
 
 CLI 的 `ncm login` 在 bot 里也有，流程一样，只是「粘贴」换成了聊天窗口：
@@ -775,6 +810,7 @@ nohup auction-telegram > auction-bot.log 2>&1 &    # 后台常驻
 | Heritage 核对页 `📄 POS` | 给出 POS PDF 链接（他们的 robots.txt 挡 `/assets`，不代下） |
 | 详情页 `🏷 Palma 核对` / `/palma 227984` | 用 Palma 在 BidNow 上的公开页面补银行、借款人、律师行、场地、历次储备价 |
 | Palma 核对页 `📄 POS` | 直接把 Palma 公开的 POS PDF 发到聊天里 |
+| `/login` / `/session` / `/logout` | 在聊天里导入 AuctionNetwork 会员会话（Silver 及以上）；会员字段和 `📄 文件` 立刻出现，存完删掉你那条消息 |
 | `/ncm login` / `/ncm session` / `/ncm logout` | 在聊天里导入、查看（掩码）、删除 Ng Chan Mau 会话 Cookie；粘贴后 bot 会删掉你那条消息 |
 | 还没导入 Cookie 时，`/start` 菜单底部会提一句 | 一句话提示「会员字段还没打开，`/ncm login`」，导入后自动消失（不打扰） |
 | 详情页 `🏠 PAH 核对` / `/pah 227984` | 用 Property Auction House 在 eBid 上的公开数据补银行、律师行、储备价、场次 |

@@ -1227,7 +1227,7 @@ class NcmLoginTest(BotHarness):
 
     def test_prompt_expires(self):
         self.message("/ncm login")
-        self.bot._cookie_wait[42] = time.monotonic() - 1
+        self.bot._cookie_wait[(42, "ncm")] = time.monotonic() - 1
         self.message(f"Cookie: {self.COOKIE}")
         self.assertFalse(self.store.exists())
         self.assertFalse(self.bot.awaiting_cookie(42))
@@ -1348,3 +1348,92 @@ class NcmLoginTest(BotHarness):
             "score": 0.97,
             "detail": {"member_view": True},
         }
+
+
+class AnLoginTest(BotHarness):
+    """`/login` imports the AuctionNetwork (Silver or higher) session."""
+
+    COOKIE = "laravel_session=abcdefghijklmnopqrstuvwxyz; XSRF-TOKEN=token1234567890"
+
+    def setUp(self):
+        super().setUp()
+        self.store = Path(tempfile.mkdtemp()) / "an-cookie"
+        os.environ["AUCTIONNETWORK_AN_COOKIE_FILE"] = str(self.store)
+        self.addCleanup(os.environ.pop, "AUCTIONNETWORK_AN_COOKIE_FILE", None)
+        self.bot.allowed_chats = {"42"}
+        self.bot.make_an_client = lambda: self.client
+
+    def test_login_help_names_the_site_and_the_tier(self):
+        self.message("/login")
+        text = self.api.last_text()
+        self.assertIn("Auction Network", text)
+        self.assertIn("auctionnetwork.com.my", text)
+        self.assertIn("Silver", text)
+        self.assertIn("/logout", text)
+        self.assertTrue(self.bot.awaiting_cookie(42, "an"))
+
+    def test_pasted_cookie_is_stored_masked_and_deleted(self):
+        self.message("/login")
+        self.message(f"Cookie: {self.COOKIE}", message_id=21)
+        self.assertEqual(self.store.read_text(encoding="utf-8").strip(), self.COOKIE)
+        self.assertEqual(oct(self.store.stat().st_mode & 0o777), "0o600")
+        self.assertEqual(self.api.deleted, [(42, 21)])
+        text = self.api.last_text()
+        self.assertIn("已保存 Auction Network", text)
+        self.assertIn("laravel_session=abcd…", text)
+        self.assertNotIn("abcdefghijklmnopqrstuvwxyz", text)
+
+    def test_the_two_prompts_do_not_cross(self):
+        self.message("/login")
+        self.message(f"Cookie: {self.COOKIE}", message_id=22)
+        self.assertFalse(self.bot.awaiting_cookie(42, "ncm"))
+        self.assertTrue(self.store.exists())
+
+    def test_help_needs_an_allowlist(self):
+        self.bot.allowed_chats = set()
+        self.message("/login")
+        self.assertIn("TELEGRAM_ALLOWED_CHATS", self.api.last_text())
+        self.assertFalse(self.bot.awaiting_cookie(42, "an"))
+
+    def test_session_and_logout(self):
+        self.message("/login")
+        self.message(f"Cookie: {self.COOKIE}", message_id=23)
+        self.message("/session")
+        self.assertIn("laravel_session=abcd…", self.api.last_text())
+        self.message("/logout")
+        self.assertFalse(self.store.exists())
+        self.message("/session")
+        self.assertIn("还没有存", self.api.last_text())
+
+    def test_cookie_from_the_cli_is_picked_up(self):
+        self.store.write_text(self.COOKIE + "\n", encoding="utf-8")
+        self.bot.client = self.make_bare_client()
+        self.bot.make_an_client = lambda: self.make_bare_client()
+        self.bot.sync_cookies()
+        self.assertEqual(self.bot.client.http._cookie, self.COOKIE)
+
+    def make_bare_client(self):
+        from auctionnetwork_cli import session as cookie_store
+        from auctionnetwork_cli.client import AuctionNetworkClient
+        from auctionnetwork_cli.http import HttpClient
+
+        return AuctionNetworkClient(http=HttpClient(cookie=cookie_store.AN_STORE.load()))
+
+    def test_gated_detail_offers_the_login(self):
+        self.message("/show demo-property-0")
+        self.assertIn("有 Premium / Silver 账号", self.api.last_text())
+
+    def test_gated_detail_warns_when_the_stored_cookie_is_stale(self):
+        self.store.write_text(self.COOKIE + "\n", encoding="utf-8")
+        self.message("/show demo-property-0")
+        self.assertIn("可能已过期", self.api.last_text())
+
+    def test_member_fields_replace_the_lock_when_the_cookie_works(self):
+        detail = self.bot.detail_for("demo-property-0")
+        detail["auction_info"] = {"plaintiff_assignee": "Maybank", "borrower": "Tan Ah Kow"}
+        detail["auction_info_gated"] = []
+        detail["premium_gated"] = False
+        text, _markup = ui.detail_view(detail, "tok")
+        self.assertIn("Maybank", text)
+        self.assertIn("借款人 Tan Ah Kow", text)
+        self.assertNotIn("银行、拍卖官、场地、借款人、律师、描述为会员专享", text)

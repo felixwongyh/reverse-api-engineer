@@ -19,6 +19,7 @@ from .heritage import HeritageClient
 from .pah import PahClient, document_filename as pah_filename
 from .palma import PalmaClient
 from . import cross as cross_check
+from . import session
 from . import session as ncm_session
 from .ncm import NcmClient, SiteBlocked
 from .praise import PraiseClient
@@ -177,6 +178,20 @@ def build_parser() -> argparse.ArgumentParser:
         p.add_argument("--timeout", type=float, default=30.0, help="request timeout in seconds")
         p.add_argument("--cookie", default=os.environ.get("AUCTIONNETWORK_COOKIE"), help="optional Cookie header")
         p.add_argument("--download-photos", metavar="DIR", help="download each result's photos into DIR")
+
+    login = sub.add_parser("login", help="import the AuctionNetwork session cookie from your own browser")
+    login.add_argument("--file", help="read the cookie from this file instead of stdin")
+    login.add_argument(
+        "--firefox",
+        nargs="?",
+        const="",
+        metavar="COOKIES_SQLITE",
+        help="read auctionnetwork.com.my cookies straight out of your own Firefox profile",
+    )
+    login.add_argument("--print", dest="show", action="store_true", help="show the masked cookie after saving")
+
+    sub.add_parser("logout", help="forget the stored AuctionNetwork session cookie")
+    sub.add_parser("session", help="show whether an AuctionNetwork session cookie is stored")
 
     search = sub.add_parser("search", help="search active auction listings")
     add_filters(search)
@@ -723,7 +738,8 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def make_client(args: argparse.Namespace) -> AuctionNetworkClient:
-    http = HttpClient(cookie=args.cookie, timeout=args.timeout, delay=getattr(args, "delay", 0.4))
+    cookie = getattr(args, "cookie", None) or session.AN_STORE.load()
+    http = HttpClient(cookie=cookie, timeout=args.timeout, delay=getattr(args, "delay", 0.4))
     return AuctionNetworkClient(http=http)
 
 
@@ -848,6 +864,11 @@ def cmd_show(args: argparse.Namespace) -> int:
             print(f"error: cannot read {args.html}: {exc}", file=sys.stderr)
             return 1
     detail = make_client(args).detail(args.target, html=html)
+    if detail.get("premium_gated") and session.AN_STORE.load():
+        print(
+            "note: 会员字段还是被挡着 —— 本地存的 Cookie 可能已过期，重新 auction login 一次。",
+            file=sys.stderr,
+        )
     if args.json:
         print(json.dumps(detail, indent=2, ensure_ascii=False))
         return 0
@@ -886,6 +907,8 @@ def cmd_docs(args: argparse.Namespace) -> int:
         if detail.get("document_labels"):
             labels = ", ".join(detail["document_labels"])
             print(f"error: documents are members-only on the site ({labels})", file=sys.stderr)
+            if session.AN_STORE.load():
+                print("note: 本地存的 Cookie 可能已过期，重新 auction login 一次。", file=sys.stderr)
         else:
             print("error: this property has no documents", file=sys.stderr)
         return 1
@@ -1801,6 +1824,75 @@ def cmd_cross(args: argparse.Namespace) -> int:
     return 0 if stats["matched"] else 1
 
 
+LOGIN_COMMANDS = {
+    "an": ("auction login", "auction show <房产>", "auction logout"),
+    "ncm": ("auction ncm login", "auction ncm show 155336", "auction ncm logout"),
+}
+
+
+def cmd_login(args: argparse.Namespace, store=session.AN_STORE) -> int:
+    if getattr(args, "firefox", None) is not None:
+        text = store.from_firefox(args.firefox or None)
+        if not text:
+            print(
+                f"error: 没在 Firefox 配置里找到 {store.site.domain} 的 Cookie。"
+                "先用 Firefox 登录再试，或用 --firefox <cookies.sqlite 路径> 指定。"
+                "（Chrome/Edge 的 Cookie 用系统密钥加密，本项目只用标准库，读不了，请用 --file 导出）",
+                file=sys.stderr,
+            )
+            return 2
+    elif getattr(args, "file", None):
+        try:
+            text = Path(args.file).read_text(encoding="utf-8")
+        except OSError as exc:
+            print(f"error: cannot read {args.file}: {exc}", file=sys.stderr)
+            return 1
+    elif sys.stdin.isatty():
+        print(
+            f"把浏览器里的 Cookie 粘进来（登录 {store.site.label} 后：F12 → Network → 任一请求 → "
+            "Request Headers 的 Cookie 那行），回车结束："
+        )
+        text = sys.stdin.readline()
+    else:
+        text = sys.stdin.read()
+    cookie = store.parse(text)
+    if not cookie:
+        print(
+            "error: 没解析出 Cookie。需要形如 `laravel_session=...; XSRF-TOKEN=...` 的 k=v 串"
+            "（也接受 `Cookie:` 头或 cookies.txt）",
+            file=sys.stderr,
+        )
+        return 2
+    path = store.save(cookie)
+    print(f"已保存 {len(session.names(cookie))} 个 Cookie 到 {path}（0600，只在你自己机器上）")
+    _login, show_cmd, _logout = LOGIN_COMMANDS[store.site.key]
+    if store.looks_signed_in(cookie):
+        print(f"看起来像登录会话；试一次 {show_cmd} 看会员字段有没有出来。")
+    else:
+        print("没看到常见的会话 Cookie 名（laravel_session / remember_web_…），先试一次 show 确认。")
+    if getattr(args, "show", False):
+        print(f"内容：{session.mask(cookie)}")
+    return 0
+
+
+def cmd_session(args: argparse.Namespace, store=session.AN_STORE) -> int:
+    cookie = store.load()
+    path = store.path()
+    if not cookie:
+        login_cmd, _show, _logout = LOGIN_COMMANDS[store.site.key]
+        print(f"没有保存的 Cookie（{path}）。用 {login_cmd} 导入，或 --cookie / AUCTIONNETWORK_COOKIE 临时带。")
+        return 0
+    print(f"已保存：{path}")
+    print(f"内容：{session.mask(cookie)}")
+    return 0
+
+
+def cmd_logout(args: argparse.Namespace, store=session.AN_STORE) -> int:
+    path = store.path()
+    print(f"已删除 {path}" if store.clear() else f"本来就没有保存的 Cookie（{path}）")
+    return 0
+
+
 def cmd_ncm_login(args: argparse.Namespace) -> int:
     if args.firefox is not None:
         text = ncm_session.from_firefox(args.firefox or None)
@@ -1858,11 +1950,11 @@ def cmd_ncm_logout(args: argparse.Namespace) -> int:
 def cmd_ncm(args: argparse.Namespace) -> int:
     sub = getattr(args, "ncm_command", None)
     if sub == "login":
-        return cmd_ncm_login(args)
+        return cmd_login(args, ncm_session.NCM_STORE)
     if sub == "logout":
-        return cmd_ncm_logout(args)
+        return cmd_logout(args, ncm_session.NCM_STORE)
     if sub == "session":
-        return cmd_ncm_session(args)
+        return cmd_session(args, ncm_session.NCM_STORE)
     if sub == "find":
         return cmd_ncm_find(args)
     if sub == "show":
@@ -2467,6 +2559,9 @@ def main(argv: Iterable[str] | None = None) -> int:
             "praise": cmd_praise,
             "calendar": cmd_calendar,
             "lookups": cmd_lookups,
+            "login": cmd_login,
+            "logout": cmd_logout,
+            "session": cmd_session,
         }.get(args.command)
         if handler:
             return handler(args)

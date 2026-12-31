@@ -1,3 +1,4 @@
+import argparse
 import contextlib
 import io
 import os
@@ -240,3 +241,56 @@ class FirefoxImportTest(unittest.TestCase):
             code = cli.main(["ncm", "login", "--firefox", str(self.folder / "nope.sqlite")])
         self.assertEqual(code, 2)
         self.assertIn("Chrome/Edge", err.getvalue())
+
+
+class AnStoreTest(unittest.TestCase):
+    """The same store, pointed at AuctionNetwork instead of Ng Chan Mau."""
+
+    NETSCAPE = (
+        "# Netscape HTTP Cookie File\n"
+        ".auctionnetwork.com.my\tTRUE\t/\tTRUE\t1900000000\tlaravel_session\tan-session\n"
+        ".ngchanmau.com\tTRUE\t/\tFALSE\t1900000000\tlaravel_session\tncm-session\n"
+    )
+
+    def setUp(self):
+        self.folder = Path(tempfile.mkdtemp())
+        os.environ["AUCTIONNETWORK_AN_COOKIE_FILE"] = str(self.folder / "cookie")
+        self.addCleanup(os.environ.pop, "AUCTIONNETWORK_AN_COOKIE_FILE", None)
+
+    def test_only_this_site_survives_the_netscape_import(self):
+        self.assertEqual(session.AN_STORE.parse(self.NETSCAPE), "laravel_session=an-session")
+
+    def test_default_path_sits_next_to_the_ncm_one(self):
+        os.environ.pop("AUCTIONNETWORK_AN_COOKIE_FILE")
+        os.environ["XDG_CONFIG_HOME"] = str(self.folder)
+        self.addCleanup(os.environ.pop, "XDG_CONFIG_HOME", None)
+        self.assertEqual(session.AN_STORE.path(), self.folder / "auctionnetwork" / "cookie")
+        self.assertEqual(session.NCM_STORE.path(), self.folder / "auctionnetwork" / "ncm-cookie")
+
+    def test_signed_in_needs_a_session_name(self):
+        self.assertTrue(session.AN_STORE.looks_signed_in("laravel_session=abc"))
+        self.assertTrue(session.AN_STORE.looks_signed_in("remember_web_59ba36=xyz"))
+        self.assertFalse(session.AN_STORE.looks_signed_in("_ga=1; _gid=2; XSRF-TOKEN=3"))
+
+    def test_cli_login_writes_the_an_store(self):
+        cookie_file = self.folder / "pasted.txt"
+        cookie_file.write_text("Cookie: laravel_session=abcdef; XSRF-TOKEN=ghijkl\n", encoding="utf-8")
+        buffer = io.StringIO()
+        with contextlib.redirect_stdout(buffer):
+            code = cli.main(["login", "--file", str(cookie_file)])
+        self.assertEqual(code, 0)
+        self.assertEqual(
+            session.AN_STORE.load(), "laravel_session=abcdef; XSRF-TOKEN=ghijkl"
+        )
+        self.assertIn("已保存 2 个 Cookie", buffer.getvalue())
+        self.assertNotIn("abcdef", buffer.getvalue())
+
+    def test_show_commands_use_the_stored_cookie(self):
+        session.AN_STORE.save("laravel_session=fromfile")
+        args = argparse.Namespace(cookie=None, timeout=5.0, delay=0)
+        self.assertEqual(cli.make_client(args).http._cookie, "laravel_session=fromfile")
+
+    def test_an_explicit_cookie_wins_over_the_store(self):
+        session.AN_STORE.save("laravel_session=fromfile")
+        args = argparse.Namespace(cookie="laravel_session=explicit", timeout=5.0, delay=0)
+        self.assertEqual(cli.make_client(args).http._cookie, "laravel_session=explicit")

@@ -103,7 +103,7 @@ def filters_summary(filters: dict) -> str:
     return " · ".join(parts)
 
 
-def main_menu(cookie_hint: bool = False) -> tuple[str, dict]:
+def main_menu(cookie_hint: bool = False, login_hint: bool = False) -> tuple[str, dict]:
     text = (
         "<b>Auction Network 拍卖助手</b>\n\n"
         "直接发送地名、楼盘名或房产编号即可搜索，例如 <code>Mont Kiara</code>、<code>227984</code>。\n\n"
@@ -114,10 +114,16 @@ def main_menu(cookie_hint: bool = False) -> tuple[str, dict]:
         "/show 227984 — 房产详情\n"
         "/history 227984 — 历次拍卖日期\n"
         "/cross 227984 — 一键核对 10 家拍卖行\n"
+        "/login — 导入 AuctionNetwork 会话（会员字段 / POS，可选）\n"
         "/ncm login — 导入 Ng Chan Mau 会话（可选）\n"
         "/watch 关键词 max=300000 — 关注新房源 / 降价 / 改期\n"
         "/watches — 我的关注"
     )
+    if login_hint:
+        text += (
+            "\n\n🔑 会员字段（银行 / 借款人）和 POS 还没解锁。有 Silver 或更高会员的话："
+            "<code>/login</code> 导入一次会话就都能看了（不导入也能用，那些字段显示 🔒）。"
+        )
     if cookie_hint:
         text += (
             "\n\n🔑 Ng Chan Mau 的会员字段（银行 / 借款人 / 参考号）还没打开。"
@@ -172,7 +178,12 @@ def list_view(search: Any, offset: int) -> tuple[str, dict]:
     return "\n".join(lines).strip(), {"inline_keyboard": rows}
 
 
-def detail_view(detail: dict, token: str, back: list[dict] | None = None) -> tuple[str, dict]:
+def detail_view(
+    detail: dict,
+    token: str,
+    back: list[dict] | None = None,
+    member_hint: str | None = None,
+) -> tuple[str, dict]:
     lines = [f"<b>🏠 Property #{detail.get('property_id') or '—'}</b>", ""]
     lines.append(f"📍 {esc(detail.get('address') or '—')}")
     facts = [esc(detail.get("subtype") or "—")]
@@ -232,6 +243,9 @@ def detail_view(detail: dict, token: str, back: list[dict] | None = None) -> tup
     elif detail.get("documents_gated"):
         lines.append("🔒 文件为会员专享")
 
+    if member_hint:
+        lines += ["", member_hint]
+
     return "\n".join(lines), detail_markup(detail, token, back)
 
 
@@ -264,52 +278,84 @@ def detail_markup(detail: dict, token: str, back: list[dict] | None = None) -> d
     return {"inline_keyboard": rows}
 
 
-def ncm_login_help(minutes: int = 15) -> str:
-    return (
-        "<b>🔑 导入 Ng Chan Mau 会话</b>\n\n"
+LOGIN_COMMANDS = {"ncm": ("/ncm login", "/ncm logout"), "an": ("/login", "/logout")}
+
+LOGIN_STEPS = {
+    "ncm": (
         "工具不替你登录：不存密码、不提交登录表单、不解 Cloudflare 人机校验。"
-        "你在浏览器里登录一次，把会话交给我就行。\n\n"
+        "你在浏览器里登录一次，把会话交给我就行。",
+        "https://www.ngchanmau.com/login",
+        "ngchanmau.com",
+        "现在 <code>/ncm 227984</code> 会自动带上它。如果详情里仍然是 🔒，说明这份 Cookie 已失效，重新导一次。",
+    ),
+    "an": (
+        "工具不替你登录：不存密码、不提交登录表单、不碰 Cloudflare 人机校验。"
+        "你在浏览器里登录一次（Silver 就够：Full Auction Particular 和 E-POS 都包含），把会话交给我就行。",
+        "https://www.auctionnetwork.com.my/login",
+        "auctionnetwork.com.my",
+        "现在详情页会自动带上它：会员字段（银行 / 拍卖官 / 场地 / 借款人 / 律师）和 <code>📄 文件</code> 就会出现。"
+        "如果仍然是 🔒，说明这份 Cookie 已失效，重新导一次。",
+    ),
+}
+
+
+def login_help(site: object, minutes: int = 15) -> str:
+    intro, url, host, after = LOGIN_STEPS[site.key]
+    command, logout = LOGIN_COMMANDS[site.key]
+    return (
+        f"<b>🔑 导入 {esc(site.label)} 会话</b>\n\n"
+        f"{intro}\n\n"
         "<b>怎么拿 Cookie</b>\n"
-        "1. 浏览器打开 <a href=\"https://www.ngchanmau.com/login\">ngchanmau.com/login</a> 登录\n"
-        "2. F12 → Network → 刷新页面 → 点第一个 <code>ngchanmau.com</code> 请求 → "
+        f"1. 浏览器打开 <a href=\"{url}\">{esc(host)}</a> 登录\n"
+        f"2. F12 → Network → 刷新页面 → 点第一个 <code>{esc(host)}</code> 请求 → "
         "Request Headers → 复制整行 <code>Cookie:</code>\n"
         "3. 把那一行直接发给我（下一条消息），或者把浏览器插件导出的 <code>cookies.txt</code> 发文件给我\n\n"
-        f"⏳ {minutes} 分钟内有效，过期要重新 <code>/ncm login</code>。\n"
+        f"⏳ {minutes} 分钟内有效，过期要重新 <code>{command}</code>。\n"
         "⚠️ 那条消息里是你的登录凭证：我存好后立刻删掉它（删不掉会告诉你手动删）。"
-        "文件存在 <code>~/.config/auctionnetwork/ncm-cookie</code>（0600），只发给 ngchanmau.com。\n"
-        "不想要了：<code>/ncm logout</code>，顺手在网站上退出一次让旧 Cookie 失效。"
+        f"文件存在 <code>~/.config/auctionnetwork/{site.filename}</code>（0600），只发给 {esc(site.domain)}。\n"
+        f"不想要了：<code>{logout}</code>，顺手在网站上退出一次让旧 Cookie 失效。"
     )
 
 
-def ncm_login_done(cookie: str, path: object, signed_in: bool) -> str:
+def login_done(site: object, cookie: str, path: object, signed_in: bool) -> str:
     lines = [
-        "<b>✅ 已保存 Ng Chan Mau 会话</b>",
+        f"<b>✅ 已保存 {esc(site.label)} 会话</b>",
         "",
         f"<code>{esc(ncm_session.mask(cookie))}</code>",
     ]
     if not signed_in:
         lines.append("⚠️ 里面没看到 laravel_session 这类会话名，可能不是登录后的 Cookie。")
-    lines += [
-        f"文件：<code>{esc(path)}</code>（0600）",
-        "",
-        "现在 <code>/ncm 227984</code> 会自动带上它。如果详情里仍然是 🔒，说明这份 Cookie 已失效，重新导一次。",
-    ]
+    _intro, _url, _host, after = LOGIN_STEPS[site.key]
+    lines += [f"文件：<code>{esc(path)}</code>（0600）", "", after]
     return "\n".join(lines)
 
 
-def ncm_session_view(cookie: str | None, path: object) -> str:
+def session_view(site: object, cookie: str | None, path: object) -> str:
+    command, logout = LOGIN_COMMANDS[site.key]
     if not cookie:
-        return "还没有存 Ng Chan Mau 的 Cookie。\n\n用 <code>/ncm login</code> 导入一次，之后自动带上。"
+        return f"还没有存 {esc(site.label)} 的 Cookie。\n\n用 <code>{command}</code> 导入一次，之后自动带上。"
     lines = [
-        "<b>🔑 已保存的 Ng Chan Mau 会话</b>",
+        f"<b>🔑 已保存的 {esc(site.label)} 会话</b>",
         "",
         f"<code>{esc(ncm_session.mask(cookie))}</code>",
         f"文件：<code>{esc(path)}</code>",
-        f"会话名：{'有' if ncm_session.looks_signed_in(cookie) else '没看到 laravel_session 之类'}",
+        f"会话名：{'有' if site.signed_in(ncm_session.names(cookie)) else '没看到 laravel_session 之类'}",
         "",
-        "删掉：<code>/ncm logout</code>",
+        f"删掉：<code>{logout}</code>",
     ]
     return "\n".join(lines)
+
+
+def ncm_login_help(minutes: int = 15) -> str:
+    return login_help(ncm_session.NCM, minutes)
+
+
+def ncm_login_done(cookie: str, path: object, signed_in: bool) -> str:
+    return login_done(ncm_session.NCM, cookie, path, signed_in)
+
+
+def ncm_session_view(cookie: str | None, path: object) -> str:
+    return session_view(ncm_session.NCM, cookie, path)
 
 
 def cross_view(lot: dict, rows: list[dict], back: list[dict] | None = None) -> tuple[str, dict]:
