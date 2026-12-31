@@ -158,7 +158,10 @@ class CliSessionTest(unittest.TestCase):
         self.assertFalse(self.path.exists())
 
     def test_anonymous_page_warns_about_a_stale_cookie(self):
-        from tests.test_ncm import NcmClient, FakeHttp, detail
+        try:
+            from tests.test_ncm import NcmClient, FakeHttp, detail
+        except ImportError:  # discovery from the repo root imports `tests` itself
+            from test_ncm import NcmClient, FakeHttp, detail
 
         self.run_cli(["ncm", "login"], "laravel_session=abc\n")
         client = NcmClient(http=FakeHttp(page=detail()))
