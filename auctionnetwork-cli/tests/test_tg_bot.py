@@ -1,8 +1,11 @@
+import os
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
 from auctionnetwork_cli.tg import ui
+from auctionnetwork_cli.tg.api import TelegramError
 from auctionnetwork_cli.tg.bot import AuctionNetworkBot, _shift_month
 from auctionnetwork_cli.tg.watch import describe
 
@@ -165,6 +168,9 @@ class FakeApi:
         self.callbacks = []
         self.documents = []
         self.photos = []
+        self.deleted = []
+        self.upload = b""
+        self.fail_delete = False
 
     def send_message(self, chat_id, text, markup=None, preview=False):
         self.messages.append({"chat_id": chat_id, "text": text, "markup": markup})
@@ -187,6 +193,18 @@ class FakeApi:
     def send_photo(self, chat_id, photo, caption=None, markup=None):
         self.photos.append({"chat_id": chat_id, "photo": photo, "caption": caption})
         return {"message_id": 98}
+
+    def delete_message(self, chat_id, message_id):
+        if self.fail_delete:
+            raise TelegramError("Bad Request: message can't be deleted")
+        self.deleted.append((chat_id, message_id))
+        return True
+
+    def get_file(self, file_id):
+        return {"file_id": file_id, "file_path": f"documents/{file_id}.txt"}
+
+    def download_file(self, file_path):
+        return self.upload
 
     def last_text(self):
         return (self.edits or self.messages)[-1]["text"]
@@ -220,8 +238,11 @@ class BotHarness(unittest.TestCase):
         self.state = Path(tempfile.mkdtemp()) / "watches.json"
         self.bot = AuctionNetworkBot(self.api, self.client, state_path=self.state)
 
-    def message(self, text, chat_id=42):
-        self.bot.handle_update({"update_id": 1, "message": {"chat": {"id": chat_id}, "text": text}})
+    def message(self, text, chat_id=42, message_id=None):
+        payload = {"chat": {"id": chat_id}, "text": text}
+        if message_id is not None:
+            payload["message_id"] = message_id
+        self.bot.handle_update({"update_id": 1, "message": payload})
 
     def callback(self, data, chat_id=42, message_id=10):
         self.bot.handle_update(
@@ -1143,3 +1164,179 @@ class CrossBotTest(BotHarness):
     def test_cross_command_needs_target(self):
         self.message("/cross")
         self.assertIn("用法", self.api.messages[-1]["text"])
+
+
+class NcmLoginTest(BotHarness):
+    """`/ncm login` in the chat: paste the Cookie or upload cookies.txt, once."""
+
+    COOKIE = "laravel_session=abcdefghijklmnopqrstuvwxyz; XSRF-TOKEN=token1234567890"
+
+    def setUp(self):
+        super().setUp()
+        self.store = Path(tempfile.mkdtemp()) / "ncm-cookie"
+        os.environ["AUCTIONNETWORK_COOKIE_FILE"] = str(self.store)
+        self.addCleanup(os.environ.pop, "AUCTIONNETWORK_COOKIE_FILE", None)
+        self.bot.allowed_chats = {"42"}
+
+    def test_login_help_explains_how_to_copy_the_cookie(self):
+        self.message("/ncm login")
+        text = self.api.last_text()
+        self.assertIn("F12", text)
+        self.assertIn("cookies.txt", text)
+        self.assertIn("15 分钟", text)
+        self.assertIn("不替你登录", text)
+        self.assertTrue(self.bot.awaiting_cookie(42))
+
+    def test_login_needs_an_allowlist(self):
+        self.bot.allowed_chats = set()
+        self.message("/ncm login")
+        self.assertIn("TELEGRAM_ALLOWED_CHATS", self.api.last_text())
+        self.assertFalse(self.bot.awaiting_cookie(42))
+
+    def test_pasted_header_is_saved_masked_and_deleted(self):
+        self.message("/ncm login")
+        self.message(f"Cookie: {self.COOKIE}", message_id=7)
+        self.assertEqual(self.store.read_text(encoding="utf-8").strip(), self.COOKIE)
+        self.assertEqual(oct(self.store.stat().st_mode & 0o777), "0o600")
+        self.assertEqual(self.api.deleted, [(42, 7)])
+        text = self.api.last_text()
+        self.assertIn("已保存", text)
+        self.assertIn("laravel_session=abcd…", text)
+        self.assertNotIn("abcdefghijklmnopqrstuvwxyz", text)
+        self.assertFalse(self.bot.awaiting_cookie(42))
+        self.assertEqual(self.bot.ncm.http._cookie, self.COOKIE)
+
+    def test_undeletable_message_is_flagged(self):
+        self.api.fail_delete = True
+        self.message("/ncm login")
+        self.message(f"Cookie: {self.COOKIE}", message_id=8)
+        self.assertIn("手动删掉", self.api.last_text())
+        self.assertTrue(self.store.exists())
+
+    def test_bare_pairs_without_login_prompt_are_a_search(self):
+        self.message(f"Cookie: {self.COOKIE}")
+        self.assertFalse(self.store.exists())
+        self.assertTrue(self.client.search_calls)
+
+    def test_unrelated_text_while_waiting_still_searches(self):
+        self.message("/ncm login")
+        self.message("Klang")
+        self.assertFalse(self.store.exists())
+        self.assertTrue(self.bot.awaiting_cookie(42))
+        self.assertEqual(self.client.search_calls[-1][1].get("q"), "Klang")
+
+    def test_prompt_expires(self):
+        self.message("/ncm login")
+        self.bot._cookie_wait[42] = time.monotonic() - 1
+        self.message(f"Cookie: {self.COOKIE}")
+        self.assertFalse(self.store.exists())
+        self.assertFalse(self.bot.awaiting_cookie(42))
+
+    def test_uploaded_cookies_file_is_parsed(self):
+        netscape = (
+            "# Netscape HTTP Cookie File\n"
+            ".ngchanmau.com\tTRUE\t/\tFALSE\t0\tlaravel_session\tsessionvalue123\n"
+            ".example.com\tTRUE\t/\tFALSE\t0\tother\tignored\n"
+        )
+        self.api.upload = netscape.encode()
+        self.message("/ncm login")
+        self.bot.handle_update(
+            {
+                "update_id": 3,
+                "message": {
+                    "chat": {"id": 42},
+                    "message_id": 11,
+                    "document": {"file_id": "F1", "file_name": "cookies.txt", "file_size": 120},
+                },
+            }
+        )
+        self.assertEqual(self.store.read_text(encoding="utf-8").strip(), "laravel_session=sessionvalue123")
+        self.assertEqual(self.api.deleted, [(42, 11)])
+        self.assertIn("已保存", self.api.last_text())
+
+    def test_unrelated_document_is_ignored(self):
+        self.api.upload = b"just some notes"
+        self.bot.handle_update(
+            {
+                "update_id": 3,
+                "message": {
+                    "chat": {"id": 42},
+                    "message_id": 12,
+                    "document": {"file_id": "F3", "file_name": "notes.pdf", "file_size": 90},
+                },
+            }
+        )
+        self.assertFalse(self.store.exists())
+        self.assertEqual(self.api.messages, [])
+
+    def test_oversized_file_is_refused(self):
+        self.message("/ncm login")
+        self.bot.handle_update(
+            {
+                "update_id": 3,
+                "message": {
+                    "chat": {"id": 42},
+                    "document": {"file_id": "F2", "file_name": "cookies.txt", "file_size": 5_000_000},
+                },
+            }
+        )
+        self.assertFalse(self.store.exists())
+        self.assertIn("太大", self.api.last_text())
+
+    def test_session_shows_a_mask_and_logout_removes_the_file(self):
+        self.message("/ncm login")
+        self.message(f"Cookie: {self.COOKIE}", message_id=5)
+        self.message("/ncm session")
+        text = self.api.last_text()
+        self.assertIn("laravel_session=abcd…", text)
+        self.assertIn("会话名：有", text)
+        self.assertNotIn("abcdefghijklmnopqrstuvwxyz", text)
+
+        self.message("/ncm logout")
+        self.assertFalse(self.store.exists())
+        self.assertIn("已删除", self.api.last_text())
+        self.assertFalse(self.bot.ncm.http._cookie)
+
+        self.message("/ncm session")
+        self.assertIn("还没有存", self.api.last_text())
+
+    def test_ncm_view_flags_a_stored_cookie_that_no_longer_opens_the_member_view(self):
+        self.message("/ncm login")
+        self.message(f"Cookie: {self.COOKIE}", message_id=6)
+        match = self.ncm_match()
+        match["detail"]["member_view"] = False
+        self.install_ncm([match])
+        self.message("/ncm demo-property-0")
+        self.assertIn("可能已过期", self.api.last_text())
+
+    def test_cookie_saved_by_the_cli_is_picked_up_without_a_restart(self):
+        self.store.write_text(self.COOKIE + "\n", encoding="utf-8")
+        self.assertFalse(self.bot.ncm.http._cookie)
+        self.bot.sync_ncm_cookie()
+        self.assertEqual(self.bot.ncm.http._cookie, self.COOKIE)
+
+    def test_member_view_means_the_cookie_still_works(self):
+        self.message("/ncm login")
+        self.message(f"Cookie: {self.COOKIE}", message_id=6)
+        match = self.ncm_match()
+        match["detail"]["member_view"] = True
+        self.install_ncm([match])
+        self.message("/ncm demo-property-0")
+        self.assertNotIn("可能已过期", self.api.last_text())
+
+    def install_ncm(self, matches):
+        class FakeNcm:
+            def find(self, address, limit=3, **kwargs):
+                return matches
+
+        self.bot.ncm = FakeNcm()
+
+    def ncm_match(self):
+        return {
+            "ref": "NCM-134267",
+            "url": "https://www.ngchanmau.com/property/134267/Pangsapuri-Laguna-Biru",
+            "address": "Pangsapuri Laguna Biru, 48050 Rawang, Selangor",
+            "reserve_price": 135000.0,
+            "score": 0.97,
+            "detail": {"member_view": True},
+        }

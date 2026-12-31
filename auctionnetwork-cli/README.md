@@ -633,7 +633,10 @@ Suria Residence, Jalan Residence, Bandar Mahkota Cheras, 43200 Cheras, Selangor
 
 1. 浏览器登录 `ngchanmau.com`，按 `F12` → **Network** → 点任意一个请求 → **Request Headers** → 复制 `Cookie:` 整行
    （`laravel_session` 是 HttpOnly，`document.cookie` 读不到，所以从这里拿，别用书签脚本）；
-2. `pbpaste | auction ncm login`（Windows：`Get-Clipboard | auction ncm login`；也可以 `auction ncm login --file cookies.txt` 读 Netscape 格式导出文件）；
+2. 导入（三选一）：
+   - **Firefox 用户最省事**：`auction ncm login --firefox` —— 直接读你自己 Firefox 配置里 `ngchanmau.com` 的 Cookie（Firefox 存的是明文 SQLite，只用标准库就能读；Chrome/Edge 用系统密钥加密，本项目不引第三方库，读不了）；
+   - `pbpaste | auction ncm login`（Windows：`Get-Clipboard | auction ncm login`）；
+   - `auction ncm login --file cookies.txt`（浏览器插件导出的 Netscape 格式）；
 3. 之后直接跑，无需再传任何参数：
 
 ```bash
@@ -654,6 +657,28 @@ auction ncm find 227984 --detail
 - fixture 两份：`tests/fixtures/ncm-listing.html` 是 2026-07-16 的归档列表页（只去掉页面外框，12 张卡片原样保留）；`tests/fixtures/ncm-detail.html` 是一份浏览器另存的详情页（只去掉 `<style>`、可执行 `<script>` 和图标 SVG 路径，JSON-LD 与所有字段原样保留）。
 
 bot：详情页的 `🏦 NCM 核对` 按钮或 `/ncm 227984`；命中行给「网页」链接 —— 没有 POS 回调，因为拿不到文件地址。被 WAF 挡住的网络会直接回一段解释。
+
+#### 在 Telegram 里导入这份 Cookie（`/ncm login`）
+
+CLI 的 `ncm login` 在 bot 里也有，流程一样，只是「粘贴」换成了聊天窗口：
+
+```
+你： /ncm login
+bot： 步骤 1/2/3（F12 → Network → 复制 Cookie 整行，或发 cookies.txt 文件）… 15 分钟内有效
+你： Cookie: laravel_session=…; XSRF-TOKEN=…          ← 也可以直接发 cookies.txt 文件
+bot： ✅ 已保存  laravel_session=abcd…(40), XSRF-TOKEN=efgh…(36)
+      现在 /ncm 227984 会自动带上它。
+```
+
+- **只有白名单能用**：没设 `TELEGRAM_ALLOWED_CHATS` 时 `/ncm login` 直接拒绝 —— 否则任何人都能往你的 bot 里塞 Cookie。
+- **你那条消息会被删掉**：存好后 bot 立刻 `deleteMessage`（凭证不该留在聊天记录里）；删不掉（群组里机器人没权限、超过 48 小时）会明确让你手动删。
+- **只显示前 4 位**：`/ncm session` 回的是 `laravel_session=abcd…(40)` 这种掩码，全文只在 `~/.config/auctionnetwork/ncm-cookie`（0600）里。
+- **存完立刻生效**：bot 会把 NCM 客户端换成带 Cookie 的那个，不用重启。
+- **失效能看出来**：之后 `/ncm <编号>` 如果读到的是未登录视图，页面顶部会写「本地存的 Cookie 可能已过期，`/ncm login` 重新导一次」。
+- `/ncm logout` 删掉本地文件；顺手在网站上退出一次，让旧 Cookie 彻底失效。
+- 也可以不开终端：`auction ncm login --firefox` 在你自己的机器上导完，正在跑的 bot 下一次查询就会自动换上新 Cookie（不用重启）。bot 在别的机器上时，读不到你的浏览器，只能在聊天里发。
+
+为什么不「自动登录」：那要么得把密码存在机器上、要么得代解 Cloudflare 的人机校验 —— 两件都不做。所谓「自动」只到这里：**你贴一次，之后每一次查询都自动带上**。
 
 ### 一键核对：一套房产 × 全部拍卖行（`cross`）
 
@@ -736,6 +761,7 @@ nohup auction-telegram > auction-bot.log 2>&1 &    # 后台常驻
 | Heritage 核对页 `📄 POS` | 给出 POS PDF 链接（他们的 robots.txt 挡 `/assets`，不代下） |
 | 详情页 `🏷 Palma 核对` / `/palma 227984` | 用 Palma 在 BidNow 上的公开页面补银行、借款人、律师行、场地、历次储备价 |
 | Palma 核对页 `📄 POS` | 直接把 Palma 公开的 POS PDF 发到聊天里 |
+| `/ncm login` / `/ncm session` / `/ncm logout` | 在聊天里导入、查看（掩码）、删除 Ng Chan Mau 会话 Cookie；粘贴后 bot 会删掉你那条消息 |
 | 详情页 `🏠 PAH 核对` / `/pah 227984` | 用 Property Auction House 在 eBid 上的公开数据补银行、律师行、储备价、场次 |
 | PAH 核对页 `📄 POS` | 直接把 PAH 公开的 POS PDF 发到聊天里 |
 | 详情页 `🔔 Praise 核对` / `/praise 227984` | 用 Praise Million 自己的场次表核对参考号 / 场次时间 / 本场套数（只到场次这一层） |

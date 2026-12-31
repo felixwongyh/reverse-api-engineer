@@ -41,6 +41,15 @@ class ParseTest(unittest.TestCase):
         self.assertTrue(session.looks_signed_in(cookie))
         self.assertFalse(session.looks_signed_in("_ga=1; _gid=2"))
 
+    def test_looks_like_cookie_separates_a_paste_from_a_search(self):
+        self.assertTrue(session.looks_like_cookie("Cookie: laravel_session=abc; XSRF-TOKEN=def"))
+        self.assertTrue(session.looks_like_cookie(NETSCAPE))
+        self.assertTrue(session.looks_like_cookie("a=1; b=2; c=3"))
+        self.assertFalse(session.looks_like_cookie("Klang"))
+        self.assertFalse(session.looks_like_cookie("max=300000"))
+        self.assertFalse(session.looks_like_cookie("state=Selangor; type=Terrace"))
+        self.assertFalse(session.looks_like_cookie(""))
+
     def test_mask_hides_values(self):
         masked = session.mask("laravel_session=abcdefghij; short=ab")
         self.assertIn("laravel_session=abcd…(10)", masked)
@@ -166,3 +175,65 @@ class CliSessionTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FirefoxImportTest(unittest.TestCase):
+    def setUp(self):
+        self.folder = Path(tempfile.mkdtemp())
+        self.db = self.folder / "cookies.sqlite"
+        import sqlite3
+
+        conn = sqlite3.connect(self.db)
+        self.addCleanup(conn.close)
+        with conn:
+            conn.execute(
+                "CREATE TABLE moz_cookies (id INTEGER PRIMARY KEY, host TEXT, name TEXT, value TEXT, "
+                "path TEXT, expiry INTEGER, lastAccessed INTEGER)"
+            )
+            rows = [
+                (".ngchanmau.com", "laravel_session", "fresh123", "/", 4102444800, 300),
+                (".ngchanmau.com", "XSRF-TOKEN", "tok456", "/", 4102444800, 200),
+                (".ngchanmau.com", "stale", "gone", "/", 1000000000, 100),
+                (".example.com", "other", "nope", "/", 4102444800, 100),
+            ]
+            conn.executemany(
+                "INSERT INTO moz_cookies (host, name, value, path, expiry, lastAccessed) VALUES (?,?,?,?,?,?)",
+                rows,
+            )
+            conn.commit()
+
+    def test_reads_only_this_site_and_drops_expired(self):
+        cookie = session.from_firefox(self.db)
+        self.assertEqual(cookie, "laravel_session=fresh123; XSRF-TOKEN=tok456")
+        self.assertTrue(session.looks_signed_in(cookie))
+
+    def test_missing_profile_returns_none(self):
+        self.assertIsNone(session.from_firefox(self.folder / "nope.sqlite"))
+
+    def test_profile_path_is_used_when_given(self):
+        self.assertEqual(session.firefox_profile(self.db), self.db)
+
+    def test_login_command_saves_the_browser_cookie(self):
+        store = self.folder / "ncm-cookie"
+        old = os.environ.get("AUCTIONNETWORK_COOKIE_FILE")
+        os.environ["AUCTIONNETWORK_COOKIE_FILE"] = str(store)
+        try:
+            buffer = io.StringIO()
+            with contextlib.redirect_stdout(buffer):
+                code = cli.main(["ncm", "login", "--firefox", str(self.db)])
+            self.assertEqual(code, 0)
+            self.assertEqual(store.read_text(encoding="utf-8").strip(), "laravel_session=fresh123; XSRF-TOKEN=tok456")
+            self.assertIn("已保存 2 个 Cookie", buffer.getvalue())
+            self.assertNotIn("fresh123", buffer.getvalue())
+        finally:
+            if old is None:
+                os.environ.pop("AUCTIONNETWORK_COOKIE_FILE", None)
+            else:
+                os.environ["AUCTIONNETWORK_COOKIE_FILE"] = old
+
+    def test_login_command_explains_when_nothing_is_found(self):
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            code = cli.main(["ncm", "login", "--firefox", str(self.folder / "nope.sqlite")])
+        self.assertEqual(code, 2)
+        self.assertIn("Chrome/Edge", err.getvalue())

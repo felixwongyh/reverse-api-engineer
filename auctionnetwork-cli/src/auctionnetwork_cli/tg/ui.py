@@ -7,6 +7,7 @@ import time
 from typing import Any
 
 from .. import cross as cross_check
+from .. import session as ncm_session
 
 PAGE_SIZE = 5
 FAIR_PAGE_SIZE = 8
@@ -113,6 +114,7 @@ def main_menu() -> tuple[str, dict]:
         "/show 227984 — 房产详情\n"
         "/history 227984 — 历次拍卖日期\n"
         "/cross 227984 — 一键核对 10 家拍卖行\n"
+        "/ncm login — 导入 Ng Chan Mau 会话（可选）\n"
         "/watch 关键词 max=300000 — 关注新房源 / 降价 / 改期\n"
         "/watches — 我的关注"
     )
@@ -255,6 +257,54 @@ def detail_markup(detail: dict, token: str, back: list[dict] | None = None) -> d
         tail.insert(0, *back)
     rows.append(tail)
     return {"inline_keyboard": rows}
+
+
+def ncm_login_help(minutes: int = 15) -> str:
+    return (
+        "<b>🔑 导入 Ng Chan Mau 会话</b>\n\n"
+        "工具不替你登录：不存密码、不提交登录表单、不解 Cloudflare 人机校验。"
+        "你在浏览器里登录一次，把会话交给我就行。\n\n"
+        "<b>怎么拿 Cookie</b>\n"
+        "1. 浏览器打开 <a href=\"https://www.ngchanmau.com/login\">ngchanmau.com/login</a> 登录\n"
+        "2. F12 → Network → 刷新页面 → 点第一个 <code>ngchanmau.com</code> 请求 → "
+        "Request Headers → 复制整行 <code>Cookie:</code>\n"
+        "3. 把那一行直接发给我（下一条消息），或者把浏览器插件导出的 <code>cookies.txt</code> 发文件给我\n\n"
+        f"⏳ {minutes} 分钟内有效，过期要重新 <code>/ncm login</code>。\n"
+        "⚠️ 那条消息里是你的登录凭证：我存好后立刻删掉它（删不掉会告诉你手动删）。"
+        "文件存在 <code>~/.config/auctionnetwork/ncm-cookie</code>（0600），只发给 ngchanmau.com。\n"
+        "不想要了：<code>/ncm logout</code>，顺手在网站上退出一次让旧 Cookie 失效。"
+    )
+
+
+def ncm_login_done(cookie: str, path: object, signed_in: bool) -> str:
+    lines = [
+        "<b>✅ 已保存 Ng Chan Mau 会话</b>",
+        "",
+        f"<code>{esc(ncm_session.mask(cookie))}</code>",
+    ]
+    if not signed_in:
+        lines.append("⚠️ 里面没看到 laravel_session 这类会话名，可能不是登录后的 Cookie。")
+    lines += [
+        f"文件：<code>{esc(path)}</code>（0600）",
+        "",
+        "现在 <code>/ncm 227984</code> 会自动带上它。如果详情里仍然是 🔒，说明这份 Cookie 已失效，重新导一次。",
+    ]
+    return "\n".join(lines)
+
+
+def ncm_session_view(cookie: str | None, path: object) -> str:
+    if not cookie:
+        return "还没有存 Ng Chan Mau 的 Cookie。\n\n用 <code>/ncm login</code> 导入一次，之后自动带上。"
+    lines = [
+        "<b>🔑 已保存的 Ng Chan Mau 会话</b>",
+        "",
+        f"<code>{esc(ncm_session.mask(cookie))}</code>",
+        f"文件：<code>{esc(path)}</code>",
+        f"会话名：{'有' if ncm_session.looks_signed_in(cookie) else '没看到 laravel_session 之类'}",
+        "",
+        "删掉：<code>/ncm logout</code>",
+    ]
+    return "\n".join(lines)
 
 
 def cross_view(lot: dict, rows: list[dict], back: list[dict] | None = None) -> tuple[str, dict]:
@@ -445,8 +495,15 @@ def pah_view(detail: dict, matches: list[dict], back: list[dict] | None = None) 
     )
 
 
-def ncm_view(detail: dict, matches: list[dict], back: list[dict] | None = None) -> tuple[str, dict]:
+def ncm_view(
+    detail: dict,
+    matches: list[dict],
+    back: list[dict] | None = None,
+    cookie_hint: str | None = None,
+) -> tuple[str, dict]:
     lines = ["<b>🏦 Ng Chan Mau 公开数据</b>", esc(truncate(detail.get("address") or "—", 120)), ""]
+    if cookie_hint:
+        lines += [cookie_hint, ""]
     if not matches:
         lines.append("Ng Chan Mau 的清单里没有匹配到这套房产。")
         lines.append("（他们按地址关键词过滤；换个写法再试，或用 <code>auction ncm list --html 页面.html</code> 离线核对）")

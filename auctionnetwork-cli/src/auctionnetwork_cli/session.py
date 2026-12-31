@@ -7,8 +7,13 @@ with 0600 permissions and is never printed in full.
 
 from __future__ import annotations
 
+import contextlib
 import os
 import re
+import shutil
+import sqlite3
+import tempfile
+import time
 from pathlib import Path
 
 STORE_ENV = "AUCTIONNETWORK_COOKIE_FILE"
@@ -73,6 +78,65 @@ def parse(text: str) -> str | None:
     return _from_header(text)
 
 
+FIREFOX_DIRS = (
+    "~/.mozilla/firefox",
+    "~/snap/firefox/common/.mozilla/firefox",
+    "~/Library/Application Support/Firefox/Profiles",
+    "~/AppData/Roaming/Mozilla/Firefox/Profiles",
+)
+
+
+def firefox_profile(path: str | Path | None = None) -> Path | None:
+    """Newest `cookies.sqlite` in a local Firefox profile, or None."""
+    if path:
+        candidate = Path(path).expanduser()
+        return candidate if candidate.is_file() else None
+    found = []
+    for base in FIREFOX_DIRS:
+        root = Path(base).expanduser()
+        if not root.is_dir():
+            continue
+        found.extend(root.glob("*/cookies.sqlite"))
+        found.extend(root.glob("*/*/cookies.sqlite"))
+    if not found:
+        return None
+    return max(found, key=lambda item: item.stat().st_mtime)
+
+
+def from_firefox(path: str | Path | None = None) -> str | None:
+    """Read this site's cookies out of the user's own Firefox profile.
+
+    Firefox keeps them in plain SQLite, so this needs nothing but the stdlib.
+    Chrome encrypts its cookie store with a keyring secret, so it is not offered.
+    """
+    profile = firefox_profile(path)
+    if profile is None:
+        return None
+    # Firefox holds a lock on the live file; read a copy instead
+    with tempfile.TemporaryDirectory() as folder:
+        copy = Path(folder) / "cookies.sqlite"
+        try:
+            shutil.copy2(profile, copy)
+        except OSError:
+            return None
+        try:
+            with contextlib.closing(sqlite3.connect(str(copy))) as db:
+                rows = db.execute(
+                    "SELECT name, value, expiry FROM moz_cookies "
+                    "WHERE host LIKE ? ORDER BY lastAccessed DESC",
+                    (f"%{DOMAIN}",),
+                ).fetchall()
+        except sqlite3.Error:
+            return None
+    now = int(time.time())
+    pairs = [
+        f"{name}={value}"
+        for name, value, expiry in rows
+        if name and (not expiry or expiry > now)
+    ]
+    return "; ".join(pairs) if pairs else None
+
+
 def names(cookie: str) -> list[str]:
     return [chunk.split("=", 1)[0].strip() for chunk in cookie.split(";") if "=" in chunk]
 
@@ -80,6 +144,16 @@ def names(cookie: str) -> list[str]:
 def looks_signed_in(cookie: str) -> bool:
     lowered = {name.lower() for name in names(cookie)}
     return any(name in lowered for name in SESSION_NAMES)
+
+
+def looks_like_cookie(text: str) -> bool:
+    """Tell a pasted cookie apart from a search query ("Klang", "max=300000")."""
+    parsed = parse(text)
+    if not parsed:
+        return False
+    if looks_signed_in(parsed):
+        return True
+    return ";" in parsed and len(names(parsed)) >= 3
 
 
 def save(cookie: str) -> Path:

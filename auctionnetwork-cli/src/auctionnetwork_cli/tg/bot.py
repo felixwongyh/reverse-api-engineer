@@ -20,6 +20,7 @@ from ..client import (
     photo_filename,
 )
 from .. import cross as cross_check
+from .. import session as ncm_session
 from ..ehsan import EhsanClient
 from ..http import HttpClient, HttpError
 from ..rajan import RajanClient, pos_filename as rajan_pos_filename
@@ -37,6 +38,9 @@ from .store import SearchStore
 from .watch import Watch, WatchStore, describe, diff_snapshot, parse_watch_args
 
 log = logging.getLogger("auctionnetwork.tg")
+
+COOKIE_WAIT_SECONDS = 900
+MAX_COOKIE_FILE = 64 * 1024
 
 
 class AuctionNetworkBot:
@@ -65,8 +69,9 @@ class AuctionNetworkBot:
         self.palma = PalmaClient(cache_dir=getattr(client, "_cache_dir", None))
         self.pah = PahClient()
         self.praise = PraiseClient()
-        self.ncm = NcmClient()
+        self.ncm = self._make_ncm()
         self._filters: dict[Any, dict] = {}
+        self._cookie_wait: dict[Any, float] = {}
         self._details: dict[str, tuple[dict, float]] = {}
         self._links: dict[str, tuple[str, str]] = {}
         self._fairs: dict[str, dict] = {}
@@ -322,14 +327,97 @@ class AuctionNetworkBot:
     def allowed(self, chat_id: Any) -> bool:
         return not self.allowed_chats or str(chat_id) in self.allowed_chats
 
+    def awaiting_cookie(self, chat_id: Any) -> bool:
+        deadline = self._cookie_wait.get(chat_id)
+        if deadline is None:
+            return False
+        if time.monotonic() > deadline:
+            self._cookie_wait.pop(chat_id, None)
+            return False
+        return True
+
+    def start_cookie_login(self, chat_id: Any) -> None:
+        if not self.allowed_chats:
+            self.api.send_message(
+                chat_id,
+                "🔒 先设置 <code>TELEGRAM_ALLOWED_CHATS</code>（只允许你自己的 chat id）再用 <code>/ncm login</code>。"
+                "没有白名单时任何人都能往这个 bot 里塞 Cookie。",
+            )
+            return
+        self._cookie_wait[chat_id] = time.monotonic() + COOKIE_WAIT_SECONDS
+        self.api.send_message(chat_id, ui.ncm_login_help(COOKIE_WAIT_SECONDS // 60))
+
+    def save_cookie(self, chat_id: Any, text: str, message_id: int | None = None) -> bool:
+        cookie = ncm_session.parse(text)
+        if not cookie:
+            self.api.send_message(
+                chat_id,
+                "⚠️ 没认出 Cookie 格式。整行 <code>Cookie: a=b; c=d</code> 或导出的 <code>cookies.txt</code> 都行，再试一次。",
+            )
+            return False
+        path = ncm_session.save(cookie)
+        self.ncm = self._make_ncm()
+        self._cookie_wait.pop(chat_id, None)
+        note = ""
+        if message_id is not None:
+            try:
+                self.api.delete_message(chat_id, message_id)
+            except TelegramError:
+                note = "\n\n⚠️ 我删不掉你刚发的那条消息（机器人没有删除权限或已超时），请手动删掉它。"
+        body = ui.ncm_login_done(cookie, path, ncm_session.looks_signed_in(cookie)) + note
+        self.api.send_message(chat_id, body)
+        return True
+
+    def handle_document(self, chat_id: Any, message: dict) -> None:
+        document = message.get("document") or {}
+        name = str(document.get("file_name") or "").lower()
+        named_like_a_cookie = "cookie" in name
+        if not self.awaiting_cookie(chat_id) and not named_like_a_cookie:
+            return
+        if int(document.get("file_size") or 0) > MAX_COOKIE_FILE:
+            self.api.send_message(chat_id, "⚠️ 文件太大了，Cookie 文件一般只有几 KB。")
+            return
+        try:
+            info = self.api.get_file(document["file_id"])
+            raw = self.api.download_file(info["file_path"])
+        except (TelegramError, KeyError, HttpError) as exc:
+            self.api.send_message(chat_id, f"⚠️ 取文件失败：{ui.esc(exc)}")
+            return
+        self.save_cookie(chat_id, raw.decode("utf-8", "replace"), message.get("message_id"))
+
+    def show_ncm_session(self, chat_id: Any) -> None:
+        self.api.send_message(
+            chat_id,
+            ui.ncm_session_view(ncm_session.load(), ncm_session.store_path()),
+        )
+
+    def logout_ncm(self, chat_id: Any) -> None:
+        removed = ncm_session.clear()
+        self.ncm = self._make_ncm()
+        self._cookie_wait.pop(chat_id, None)
+        self.api.send_message(
+            chat_id,
+            "🗑 已删除本地保存的 Ng Chan Mau Cookie。"
+            if removed
+            else "本地本来就没有存 Ng Chan Mau 的 Cookie。",
+        )
+
     def handle_message(self, message: dict) -> None:
         chat_id = (message.get("chat") or {}).get("id")
         if chat_id is None or not self.allowed(chat_id):
             if chat_id is not None:
                 self.api.send_message(chat_id, "未授权的会话。")
             return
+        if message.get("document"):
+            self.handle_document(chat_id, message)
+            return
+
         text = (message.get("text") or "").strip()
         if not text:
+            return
+
+        if self.awaiting_cookie(chat_id) and ncm_session.looks_like_cookie(text):
+            self.save_cookie(chat_id, text, message.get("message_id"))
             return
 
         if text.startswith("/"):
@@ -436,7 +524,14 @@ class AuctionNetworkBot:
                     if slug:
                         self.show_pah(chat_id, slug)
             elif command == "/ncm":
-                if not rest:
+                word = (rest.split() or [""])[0].lower()
+                if word == "login":
+                    self.start_cookie_login(chat_id)
+                elif word == "session":
+                    self.show_ncm_session(chat_id)
+                elif word == "logout":
+                    self.logout_ncm(chat_id)
+                elif not rest:
                     self.api.send_message(
                         chat_id,
                         "用法：<code>/ncm 227984</code> — 用 Ng Chan Mau 自家清单核对这套房（他们的储备价、有没有降过价、有没有 POS）",
@@ -618,6 +713,7 @@ class AuctionNetworkBot:
         except (HttpError, NotFound) as exc:
             self.render(chat_id, message_id, f"⚠️ 获取详情失败: {ui.esc(exc)}", None)
             return
+        self.sync_ncm_cookie()
         try:
             matches = self.ncm.find(detail.get("address"), limit=3, with_detail=True)
         except SiteBlocked as exc:
@@ -626,11 +722,26 @@ class AuctionNetworkBot:
         except (HttpError, OSError, ValueError) as exc:
             self.render(chat_id, message_id, f"⚠️ Ng Chan Mau 查询失败: {ui.esc(exc)}", None)
             return
+        hint = None
+        if matches and ncm_session.load():
+            if not any((entry.get("detail") or {}).get("member_view") for entry in matches):
+                hint = "ℹ️ 页面是未登录视图：本地存的 Cookie 可能已过期，<code>/ncm login</code> 重新导一次。"
         back = [ui.button("« 返回详情", f"u:{self.token('property', detail.get('slug') or slug)}")]
-        body, markup = ui.ncm_view(detail, matches, back)
+        body, markup = ui.ncm_view(detail, matches, back, cookie_hint=hint)
         self.render(chat_id, message_id, body, markup)
 
+    def _make_ncm(self) -> NcmClient:
+        return NcmClient(http=HttpClient(cookie=ncm_session.load(), delay=1.0))
+
+    def sync_ncm_cookie(self) -> None:
+        """Pick up a cookie saved by `auction ncm login` while the bot is running."""
+        if not isinstance(self.ncm, NcmClient):
+            return
+        if (self.ncm.http._cookie or None) != ncm_session.load():
+            self.ncm = self._make_ncm()
+
     def cross_clients(self) -> dict[str, object]:
+        self.sync_ncm_cookie()
         return {
             "arena": self.arena,
             "heritage": self.heritage,

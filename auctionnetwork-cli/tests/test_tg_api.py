@@ -105,6 +105,22 @@ class ApiTest(unittest.TestCase):
         request = FakeTelegram.requests[-1]
         self.assertIn(b"Content-Type: image/jpeg", request["body"])
 
+    def test_delete_message_targets_the_message(self):
+        self.api.delete_message(42, 7)
+        path = FakeTelegram.requests[-1]["path"]
+        self.assertTrue(path.startswith("/botTOKEN/deleteMessage?"))
+        self.assertIn("message_id=7", path)
+
+    def test_get_file_returns_the_path(self):
+        FakeTelegram.response = {"ok": True, "result": {"file_id": "F1", "file_path": "documents/file_1.txt"}}
+        info = self.api.get_file("F1")
+        self.assertEqual(info["file_path"], "documents/file_1.txt")
+        self.assertTrue(FakeTelegram.requests[-1]["path"].startswith("/botTOKEN/getFile?"))
+
+    def test_download_file_uses_the_file_endpoint_without_the_site_cookie(self):
+        self.api.download_file("documents/file_1.txt")
+        self.assertEqual(FakeTelegram.requests[-1]["path"], "/file/botTOKEN/documents/file_1.txt")
+
     def test_get_updates_requests_allowed_updates(self):
         self.api.get_updates(offset=7, timeout=0)
         path = FakeTelegram.requests[-1]["path"]

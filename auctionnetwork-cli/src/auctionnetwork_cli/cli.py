@@ -598,6 +598,13 @@ def build_parser() -> argparse.ArgumentParser:
         help="import the session cookie you copied from your own logged-in browser",
     )
     ncm_login.add_argument("--file", help="read the cookie from this file instead of stdin")
+    ncm_login.add_argument(
+        "--firefox",
+        nargs="?",
+        const="",
+        metavar="COOKIES_SQLITE",
+        help="read this site's cookies straight out of your own Firefox profile (no copying needed)",
+    )
     ncm_login.add_argument("--print", dest="show", action="store_true", help="show the masked cookie after saving")
 
     ncm_sub.add_parser("logout", help="forget the stored session cookie")
@@ -1784,7 +1791,17 @@ def cmd_cross(args: argparse.Namespace) -> int:
 
 
 def cmd_ncm_login(args: argparse.Namespace) -> int:
-    if args.file:
+    if args.firefox is not None:
+        text = ncm_session.from_firefox(args.firefox or None)
+        if not text:
+            print(
+                "error: 没在 Firefox 配置里找到 ngchanmau.com 的 Cookie。"
+                "先用 Firefox 登录 ngchanmau.com 再试，或用 --firefox <cookies.sqlite 路径> 指定。"
+                "（Chrome/Edge 的 Cookie 用系统密钥加密，本项目只用标准库，读不了，请用 --file 导出）",
+                file=sys.stderr,
+            )
+            return 2
+    elif args.file:
         try:
             text = Path(args.file).read_text(encoding="utf-8")
         except OSError as exc:

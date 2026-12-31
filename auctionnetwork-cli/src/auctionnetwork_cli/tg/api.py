@@ -165,6 +165,16 @@ class TelegramApi:
             },
         )
 
+    def delete_message(self, chat_id: int | str, message_id: int) -> Any:
+        return self.call("deleteMessage", {"chat_id": chat_id, "message_id": message_id})
+
+    def get_file(self, file_id: str) -> dict:
+        return self.call("getFile", {"file_id": file_id}) or {}
+
+    def download_file(self, file_path: str) -> bytes:
+        # no NCM cookie here: this request goes to api.telegram.org, not to the auction site
+        return self.http.get_bytes(f"{self.base}/file/bot{self.token}/{file_path}")
+
     def get_me(self) -> dict:
         return self.call("getMe", {})
 
