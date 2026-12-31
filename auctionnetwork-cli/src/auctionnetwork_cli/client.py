@@ -479,9 +479,10 @@ class AuctionNetworkClient:
             page += 1
 
     # -- detail -----------------------------------------------------------
-    def detail(self, target: str) -> dict:
+    def detail(self, target: str, html: str | None = None) -> dict:
         url = self.resolve_url(target)
-        html = self.http.get(url)
+        if html is None:
+            html = self.http.get(url)
         if "Property Basic Info" not in html:
             raise NotFound(f"no property detail found for {target}")
         detail = parse_detail(html, url)

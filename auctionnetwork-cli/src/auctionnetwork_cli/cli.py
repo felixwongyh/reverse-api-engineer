@@ -187,6 +187,10 @@ def build_parser() -> argparse.ArgumentParser:
     show.add_argument("--delay", type=float, default=0.4)
     show.add_argument("--timeout", type=float, default=30.0)
     show.add_argument("--cookie", default=os.environ.get("AUCTIONNETWORK_COOKIE"))
+    show.add_argument(
+        "--html",
+        help="parse a detail page you saved from your own logged-in browser instead of fetching",
+    )
 
     history = sub.add_parser("history", help="show only the previous auctions of a property")
     history.add_argument("target", help="property URL, slug or numeric property id")
@@ -836,7 +840,14 @@ def download_photos_for(items: list[dict], client: AuctionNetworkClient, directo
 
 
 def cmd_show(args: argparse.Namespace) -> int:
-    detail = make_client(args).detail(args.target)
+    html = None
+    if args.html:
+        try:
+            html = Path(args.html).read_text(encoding="utf-8", errors="replace")
+        except OSError as exc:
+            print(f"error: cannot read {args.html}: {exc}", file=sys.stderr)
+            return 1
+    detail = make_client(args).detail(args.target, html=html)
     if args.json:
         print(json.dumps(detail, indent=2, ensure_ascii=False))
         return 0

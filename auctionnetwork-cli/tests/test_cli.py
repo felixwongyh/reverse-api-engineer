@@ -1,8 +1,12 @@
 import argparse
 import contextlib
 import io
+import json
+import tempfile
 import unittest
+from pathlib import Path
 
+from auctionnetwork_cli import cli
 from auctionnetwork_cli.cli import ITEM_COLUMNS, emit, flatten, print_detail, render_table
 
 
@@ -164,3 +168,53 @@ class EmitTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ShowFromSavedPageTest(unittest.TestCase):
+    """A premium member can hand over a saved page instead of a session cookie."""
+
+    FIXTURES = Path(__file__).resolve().parent / "fixtures"
+    SLUG = "https://www.auctionnetwork.com.my/properties/kampung-bemban-setia"
+
+    def member_page(self) -> Path:
+        html = (self.FIXTURES / "property-detail.html").read_text(encoding="utf-8")
+        page = html.replace(
+            '<a class="upgrade-inline" href="https://www.auctionnetwork.com.my/premium-memberships">'
+            "Upgrade membership to view</a>",
+            "<span>Hidden Value</span>",
+        )
+        path = Path(tempfile.mkdtemp()) / "member-view.html"
+        path.write_text(page, encoding="utf-8")
+        return path
+
+    def run_cli(self, argv):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = cli.main(argv)
+        return code, out.getvalue(), err.getvalue()
+
+    def test_member_fields_come_out_of_the_saved_page(self):
+        code, out, _err = self.run_cli(["show", self.SLUG, "--html", str(self.member_page())])
+        self.assertEqual(code, 0)
+        self.assertIn("Full auction info", out)
+        self.assertEqual(out.count("Hidden Value"), 7)
+        self.assertNotIn("Upgrade membership", out)
+
+    def test_json_carries_the_member_fields(self):
+        code, out, _err = self.run_cli(["show", self.SLUG, "--html", str(self.member_page()), "--json"])
+        self.assertEqual(code, 0)
+        detail = json.loads(out)
+        self.assertEqual(detail["auction_info"]["borrower"], "Hidden Value")
+        self.assertEqual(detail["auction_info_gated"], [])
+
+    def test_anonymous_page_still_marks_the_fields_as_gated(self):
+        code, out, _err = self.run_cli(
+            ["show", self.SLUG, "--html", str(self.FIXTURES / "property-detail.html")]
+        )
+        self.assertEqual(code, 0)
+        self.assertIn("members only", out)
+
+    def test_missing_file_is_reported(self):
+        code, _out, err = self.run_cli(["show", self.SLUG, "--html", "/tmp/does-not-exist.html"])
+        self.assertEqual(code, 1)
+        self.assertIn("cannot read", err)

@@ -111,6 +111,20 @@ export AUCTIONNETWORK_COOKIE='laravel_session=...; XSRF-TOKEN=...'
 auction docs 227984 -o ./docs       # 用你自己账号的 Cookie
 ```
 
+#### 更省事的办法：把会员页面另存下来（不用交出 Cookie）
+
+你是会员的话，其实不必把会话交给任何程序 —— 在浏览器里登录后另存详情页，让工具离线解析：
+
+```bash
+auction show https://www.auctionnetwork.com.my/properties/<slug> --html 我登录后另存的.html
+auction show <slug> --html 我登录后另存的.html --json     # 机器可读
+```
+
+- 页面里 `dd` 的真实值会原样读出（`PLAINTIFF / ASSIGNEE`、`Auctioneer`、`Auction Venue`、`Auction Time`、`Borrower`、`Solicitor`、`Description` 七个字段），`auction_info_gated` 为空数组；匿名页面则照旧逐项 `(members only)`。
+- **完全离线**：不发一个请求，Cookie 不离开浏览器。适合「只想知道这套房的银行/借款人是谁」。
+- 限制：`--html` 只能**读**，不能下载。文件按钮在另存的页面里只是链接，`auction docs` 仍然需要 Cookie（因为要真的去 `/storage/...` 取 PDF）。
+- 和 NCM 的 `--html` 一样：这是「用你自己账号本来看得到的内容」，工具不替你登录、不绕墙。
+
 > 只读取你自己账号本来就能看到的内容，工具不伪造登录、不绕过权限。
 
 ### 4. 拍卖会（auction fair）
