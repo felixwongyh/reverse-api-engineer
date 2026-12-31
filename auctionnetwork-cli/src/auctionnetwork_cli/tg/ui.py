@@ -103,7 +103,7 @@ def filters_summary(filters: dict) -> str:
     return " · ".join(parts)
 
 
-def main_menu() -> tuple[str, dict]:
+def main_menu(cookie_hint: bool = False) -> tuple[str, dict]:
     text = (
         "<b>Auction Network 拍卖助手</b>\n\n"
         "直接发送地名、楼盘名或房产编号即可搜索，例如 <code>Mont Kiara</code>、<code>227984</code>。\n\n"
@@ -118,6 +118,11 @@ def main_menu() -> tuple[str, dict]:
         "/watch 关键词 max=300000 — 关注新房源 / 降价 / 改期\n"
         "/watches — 我的关注"
     )
+    if cookie_hint:
+        text += (
+            "\n\n🔑 Ng Chan Mau 的会员字段（银行 / 借款人 / 参考号）还没打开。"
+            "导入一次会话就能读到：<code>/ncm login</code>（不导入也能用，那些字段显示 🔒）。"
+        )
     markup = {
         "inline_keyboard": [
             [button("🏠 搜索在售", "n:1"), button("⚙️ 筛选", "f")],

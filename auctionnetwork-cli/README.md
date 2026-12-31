@@ -762,6 +762,7 @@ nohup auction-telegram > auction-bot.log 2>&1 &    # 后台常驻
 | 详情页 `🏷 Palma 核对` / `/palma 227984` | 用 Palma 在 BidNow 上的公开页面补银行、借款人、律师行、场地、历次储备价 |
 | Palma 核对页 `📄 POS` | 直接把 Palma 公开的 POS PDF 发到聊天里 |
 | `/ncm login` / `/ncm session` / `/ncm logout` | 在聊天里导入、查看（掩码）、删除 Ng Chan Mau 会话 Cookie；粘贴后 bot 会删掉你那条消息 |
+| 还没导入 Cookie 时，`/start` 菜单底部会提一句 | 一句话提示「会员字段还没打开，`/ncm login`」，导入后自动消失（不打扰） |
 | 详情页 `🏠 PAH 核对` / `/pah 227984` | 用 Property Auction House 在 eBid 上的公开数据补银行、律师行、储备价、场次 |
 | PAH 核对页 `📄 POS` | 直接把 PAH 公开的 POS PDF 发到聊天里 |
 | 详情页 `🔔 Praise 核对` / `/praise 227984` | 用 Praise Million 自己的场次表核对参考号 / 场次时间 / 本场套数（只到场次这一层） |

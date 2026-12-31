@@ -1309,6 +1309,14 @@ class NcmLoginTest(BotHarness):
         self.message("/ncm demo-property-0")
         self.assertIn("可能已过期", self.api.last_text())
 
+    def test_menu_hints_at_login_until_a_cookie_is_stored(self):
+        self.message("/start")
+        self.assertIn("还没打开", self.api.last_text())
+        self.message("/ncm login")
+        self.message(f"Cookie: {self.COOKIE}", message_id=9)
+        self.message("/start")
+        self.assertNotIn("还没打开", self.api.last_text())
+
     def test_cookie_saved_by_the_cli_is_picked_up_without_a_restart(self):
         self.store.write_text(self.COOKIE + "\n", encoding="utf-8")
         self.assertFalse(self.bot.ncm.http._cookie)

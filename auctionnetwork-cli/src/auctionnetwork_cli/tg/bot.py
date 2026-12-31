@@ -425,7 +425,7 @@ class AuctionNetworkBot:
             command = command.split("@")[0].lower()
             rest = rest.strip()
             if command in ("/start", "/help", "/menu"):
-                body, markup = ui.main_menu()
+                body, markup = ui.main_menu(cookie_hint=not ncm_session.load())
                 self.api.send_message(chat_id, body, markup)
             elif command == "/search":
                 if rest:
