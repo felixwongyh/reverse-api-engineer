@@ -116,7 +116,7 @@ class DetailTest(unittest.TestCase):
     def test_pos_download(self):
         result = self.client.pos("99586")
         self.assertTrue(self.http.file_calls[-1].endswith("DocumentID=0f0f0f0f-1111-2222-3333-444444444444"))
-        self.assertEqual(result["filename"], "POS-99586.pdf")
+        self.assertEqual(result["filename"], "POS-99586.pdf")  # already carries the id
         self.assertEqual(result["content_type"], "application/pdf")
         self.assertTrue(result["content"].startswith(b"%PDF"))
 
@@ -144,9 +144,21 @@ class FilenameTest(unittest.TestCase):
         self.assertEqual(api.filename("1", "image/jpeg"), "POS-1.jpg")
         self.assertEqual(api.filename("1", ""), "POS-1.bin")
 
-    def test_header_wins(self):
+    def test_header_wins_but_keeps_the_listing_id(self):
         headers = {"Content-Disposition": 'attachment; filename="Proclamation.pdf"'}
-        self.assertEqual(api.filename("1", "application/pdf", headers), "Proclamation.pdf")
+        self.assertEqual(api.filename("1", "application/pdf", headers), "1 - Proclamation.pdf")
+
+    def test_portal_name_is_prefixed_and_sanitised(self):
+        headers = {"Content-Disposition":
+                   'attachment; filename="Perisytiharan Jualan (20201222) +@001.pdf"'}
+        self.assertEqual(api.filename("99586", "application/pdf", headers),
+                         "99586 - Perisytiharan Jualan (20201222) +@001.pdf")
+        headers = {"Content-Disposition": 'attachment; filename="a/b:c.pdf"'}
+        self.assertEqual(api.filename("7", "application/pdf", headers), "7 - a_b_c.pdf")
+
+    def test_name_already_has_the_id(self):
+        headers = {"Content-Disposition": 'attachment; filename="POS-99586.pdf"'}
+        self.assertEqual(api.filename("99586", "application/pdf", headers), "POS-99586.pdf")
 
 
 if __name__ == "__main__":

@@ -223,11 +223,24 @@ class ElelongClient:
         raise failure or HttpError("could not download the POS document")
 
 
+UNSAFE = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
+
+
+def safe_name(name: str) -> str:
+    return UNSAFE.sub("_", name).strip(" .") or "document"
+
+
 def filename(row_id: str, content_type: str, headers: dict | None = None) -> str:
+    """Name the file after the listing, not after the portal's generic title.
+
+    Every POS comes back as "Perisytiharan Jualan (…) +@001.pdf", so without the id
+    two downloads into one folder would overwrite each other.
+    """
     disposition = (headers or {}).get("Content-Disposition") or ""
     match = re.search(r"filename\*?=(?:UTF-8'')?\"?([^\";]+)\"?", disposition, re.I)
     if match:
-        return match.group(1).strip()
+        name = safe_name(match.group(1).strip())
+        return name if str(row_id) in name else f"{row_id} - {name}"
     extension = {
         "application/pdf": ".pdf",
         "image/jpeg": ".jpg",

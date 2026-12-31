@@ -54,7 +54,7 @@ def build_parser() -> argparse.ArgumentParser:
     show.add_argument("--json", action="store_true")
 
     pos = sub.add_parser("pos", help="download the Proclamation of Sale")
-    pos.add_argument("target", help="listing id or /Home/Detail/<id> URL")
+    pos.add_argument("target", nargs="+", help="listing id(s) or /Home/Detail/<id> URLs")
     pos.add_argument("-o", "--output", default=".", help="directory to save into")
 
     sub.add_parser("lookups", help="print the filter values")
@@ -85,13 +85,20 @@ def main(argv: list[str] | None = None) -> int:
                 print(render_detail(detail))
             return 0
         if args.command == "pos":
-            result = client.pos(args.target)
             target_dir = pathlib.Path(args.output)
             target_dir.mkdir(parents=True, exist_ok=True)
-            path = target_dir / result["filename"]
-            path.write_bytes(result["content"])
-            print(f"saved {len(result['content']):,} bytes to {path} ({result['content_type'] or 'unknown type'})")
-            return 0
+            failures = 0
+            for target in args.target:
+                try:
+                    result = client.pos(target)
+                except HttpError as exc:
+                    print(f"#{target}: {exc}", file=sys.stderr)
+                    failures += 1
+                    continue
+                path = target_dir / result["filename"]
+                path.write_bytes(result["content"])
+                print(f"#{result['id']}: saved {len(result['content']):,} bytes to {path}")
+            return 1 if failures else 0
     except HttpError as exc:
         print(f"error: {exc}", file=sys.stderr)
         if "failed after" in str(exc):
@@ -165,9 +172,10 @@ def render_table(rows: list[dict]) -> str:
 
 def render_detail(detail: dict) -> str:
     prop = detail.get("property") or {}
-    lines = [
-        f"#{detail.get('id')} · {detail.get('case_number') or '-'}",
-        f"court      {detail.get('court') or '-'}",
+    lines = [f"#{detail.get('id')} · {detail.get('case_number') or '-'}"]
+    if detail.get("court"):
+        lines.append(f"court      {detail['court']}")
+    lines += [
         f"auction    {detail.get('auction_at') or '-'}",
         f"reserved   {money(detail.get('reserved_price'))}",
         f"deposit    {money(detail.get('deposit'))}",
