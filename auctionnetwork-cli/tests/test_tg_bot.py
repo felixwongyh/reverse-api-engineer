@@ -213,7 +213,7 @@ def url_data(markup):
     ]
 
 
-class BotTest(unittest.TestCase):
+class BotHarness(unittest.TestCase):
     def setUp(self):
         self.api = FakeApi()
         self.client = FakeClient()
@@ -235,6 +235,11 @@ class BotTest(unittest.TestCase):
             }
         )
 
+    def install_cross(self, **clients):
+        self.bot.cross_clients = lambda: clients
+
+
+class BotTest(BotHarness):
     def test_start_shows_menu(self):
         self.message("/start")
         self.assertIn("Auction Network 拍卖助手", self.api.messages[-1]["text"])
@@ -1078,10 +1083,7 @@ if __name__ == "__main__":
     unittest.main()
 
 
-class CrossBotTest(BotTest):
-    def install_cross(self, **clients):
-        self.bot.cross_clients = lambda: clients
-
+class CrossBotTest(BotHarness):
     def test_cross_button_sits_on_the_detail_page(self):
         markup = ui.detail_markup(self.bot.detail_for("demo-property-0"), "tok")
         self.assertIn("x:tok", callback_data(markup))
