@@ -655,6 +655,47 @@ auction ncm find 227984 --detail
 
 bot：详情页的 `🏦 NCM 核对` 按钮或 `/ncm 227984`；命中行给「网页」链接 —— 没有 POS 回调，因为拿不到文件地址。被 WAF 挡住的网络会直接回一段解释。
 
+### 一键核对：一套房产 × 全部拍卖行（`cross`）
+
+上面 10 家不用再一个个点。给 `cross` 一个 AN 房产（数字 id / slug / 链接），它按顺序问完全部 10 家，一次打印成一张表：
+
+```bash
+auction cross 155336
+auction cross "jalan-sayang-1-green-residence-43200-cheras-selangor-4" --limit 1
+auction cross 155336 --sources arena,rajan,ehsan      # 只问几家
+auction cross 155336 --strict                          # 只要共享街道/项目名的强命中
+auction cross 155336 --json                            # 给脚本用
+```
+
+真实输出（2027-01-05 那套 Green Residence）：
+
+```
+Jalan Sayang 1, Green Residence, 43200 Cheras, Selangor
+AN 储备价 RM 459,300 · 拍卖 2027-01-05 15:00
+
+  · arena     Arena Auctioneers  无匹配
+  ...
+  ✅ rajan     Rajan Auctioneers  [1.00] 3940  RM 459,300
+              Unit No. C-32-3, Block C, Jalan Sayang 1, Green Residence, 43200 Cheras
+              2027-01-05
+              https://www.rajanauctioneers.com/viewdetails.php?Id=3940
+  ✅ ehsan     Ehsan Auctioneers  [0.51?] AMB7233  RM 360,000
+              Unit No. B-13A-03A, Vina Residency, 43200 Cheras
+  ⛔ ncm       Ng Chan Mau & Co  Cloudflare WAF 拒绝了这个网络的请求（HTTP 403）
+  ✅ praise    Praise Million  [0.90] RHB-270105-1430
+
+10 个来源：3 有命中 / 6 无匹配 / 1 被挡 / 0 出错，共 3 条（强 2 / 弱 1）
+```
+
+读法：
+
+- `✅` 有命中 · `·` 无匹配 · `⛔` 被挡（robots/WAF，工具不绕） · `⚠️` 出错 —— **一家被挡不影响其他九家**
+- `[0.87]` 是地址相似度；带 `?` 的是**弱命中**：只共享邮区/城市，不是同一栋。上例 ehsan 那条是 Vina Residency，看着像、其实是别处的房，`--strict` 会直接丢掉这类
+- praise 按**场次日期**匹配（不是地址），ncm 会用到 `auction ncm login` 存的 Cookie
+- 一次全跑约 1–2 分钟（10 家 × 每家 1–2 页 + 礼貌间隔），`--delay` 可以再调慢
+
+bot：详情页顶部的 `🔎 一键核对全部拍卖行` 按钮，或 `/cross 227984`；先回「⏳ 正在挨个问…」，跑完就地替换成这张表。
+
 ### 5. Telegram 机器人
 
 > 从零上手（建 bot、拿 chat id、手机操作、systemd 常驻、排错）见 **[TUTORIAL.zh.md](TUTORIAL.zh.md)**，常用筛选/关注组合见 **[PRESETS.zh.md](PRESETS.zh.md)**。

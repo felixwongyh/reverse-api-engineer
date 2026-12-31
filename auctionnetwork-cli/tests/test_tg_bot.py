@@ -1076,3 +1076,68 @@ class DescribeTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CrossBotTest(BotTest):
+    def install_cross(self, **clients):
+        self.bot.cross_clients = lambda: clients
+
+    def test_cross_button_sits_on_the_detail_page(self):
+        markup = ui.detail_markup(self.bot.detail_for("demo-property-0"), "tok")
+        self.assertIn("x:tok", callback_data(markup))
+
+    def test_cross_command_asks_every_source_once(self):
+        calls = []
+
+        class FakeArena:
+            def find(self, address, limit=2):
+                calls.append(address)
+                return [
+                    {
+                        "ref": "AR-1",
+                        "address": "0 Jalan Demo, 43000 Kajang, Selangor",
+                        "score": 0.93,
+                        "reserve_price": 250000,
+                        "bank": "PBB",
+                        "url": "https://arena/1",
+                    }
+                ]
+
+        self.install_cross(arena=FakeArena())
+        self.message("/cross demo-property-0")
+        self.assertTrue(any("⏳" in message["text"] for message in self.api.messages))
+        text = self.api.messages[-1]["text"]
+        self.assertIn("一键核对", text)
+        self.assertIn("AR-1", text)
+        self.assertIn("1 个来源：1 有命中", text)
+        self.assertEqual(calls, ["0 Jalan Demo, 43000 Kajang, Selangor"])
+
+    def test_cross_reports_a_blocked_source_without_hiding_the_others(self):
+        from auctionnetwork_cli.ncm import SiteBlocked
+
+        class FakeNcm:
+            def find(self, address, limit=2):
+                raise SiteBlocked("Cloudflare WAF 拒绝了这个网络的请求（HTTP 403）")
+
+        class FakeArena:
+            def find(self, address, limit=2):
+                return [{"ref": "AR-1", "address": "0 Jalan Demo", "score": 0.9}]
+
+        self.install_cross(ncm=FakeNcm(), arena=FakeArena())
+        self.message("/cross demo-property-0")
+        text = self.api.messages[-1]["text"]
+        self.assertIn("⛔", text)
+        self.assertIn("Cloudflare", text)
+        self.assertIn("AR-1", text)
+
+    def test_cross_button_callback_renders_the_table(self):
+        self.install_cross(arena=type("A", (), {"find": lambda self, address, limit=2: [
+            {"ref": "AR-9", "address": "0 Jalan Demo", "score": 0.9}
+        ]})())
+        token = self.bot.token("property", "demo-property-0")
+        self.callback(f"x:{token}")
+        self.assertIn("AR-9", self.api.edits[-1]["text"])
+
+    def test_cross_command_needs_target(self):
+        self.message("/cross")
+        self.assertIn("用法", self.api.messages[-1]["text"])

@@ -19,6 +19,7 @@ from ..client import (
     flyer_filename,
     photo_filename,
 )
+from .. import cross as cross_check
 from ..ehsan import EhsanClient
 from ..http import HttpClient, HttpError
 from ..rajan import RajanClient, pos_filename as rajan_pos_filename
@@ -444,6 +445,16 @@ class AuctionNetworkBot:
                     slug = self._slug_for(chat_id, rest)
                     if slug:
                         self.show_ncm(chat_id, slug)
+            elif command == "/cross":
+                if not rest:
+                    self.api.send_message(
+                        chat_id,
+                        "用法：<code>/cross 227984</code> — 一次问完 10 家拍卖行（Arena / Heritage / PAH / Palma / Vision / Rajan / Leong / Ehsan / NCM / Praise），只回一张对照表",
+                    )
+                else:
+                    slug = self._slug_for(chat_id, rest)
+                    if slug:
+                        self.show_cross(chat_id, slug)
             elif command == "/praise":
                 if not rest:
                     self.api.send_message(
@@ -619,6 +630,32 @@ class AuctionNetworkBot:
         body, markup = ui.ncm_view(detail, matches, back)
         self.render(chat_id, message_id, body, markup)
 
+    def cross_clients(self) -> dict[str, object]:
+        return {
+            "arena": self.arena,
+            "heritage": self.heritage,
+            "pah": self.pah,
+            "palma": self.palma,
+            "vision": self.vision,
+            "rajan": self.rajan,
+            "leong": self.leong,
+            "ehsan": self.ehsan,
+            "ncm": self.ncm,
+            "praise": self.praise,
+        }
+
+    def show_cross(self, chat_id: Any, slug: str, message_id: int | None = None) -> None:
+        try:
+            detail = self.detail_for(slug)
+        except (HttpError, NotFound) as exc:
+            self.render(chat_id, message_id, f"⚠️ 获取详情失败: {ui.esc(exc)}", None)
+            return
+        self.render(chat_id, message_id, "⏳ 正在挨个问 10 家拍卖行，通常 1–2 分钟…", None)
+        rows = cross_check.run(self.cross_clients(), detail, limit=1)
+        back = [ui.button("« 返回详情", f"u:{self.token('property', detail.get('slug') or slug)}")]
+        body, markup = ui.cross_view(detail, rows, back)
+        self.render(chat_id, message_id, body, markup)
+
     def show_praise(self, chat_id: Any, slug: str, message_id: int | None = None) -> None:
         try:
             detail = self.detail_for(slug)
@@ -782,6 +819,10 @@ class AuctionNetworkBot:
             self.handle_fairs(chat_id, parts, message_id)
         elif head == "fd" and len(parts) == 2:
             self.show_fair(chat_id, parts[1], message_id)
+        elif head == "x" and len(parts) == 2:
+            resolved = self.resolve(parts[1])
+            if resolved:
+                self.show_cross(chat_id, resolved[1], message_id)
         elif head == "rp" and len(parts) == 2:
             self.send_rajan_pos(chat_id, parts[1], cq_id)
         elif head == "vp" and len(parts) == 2:

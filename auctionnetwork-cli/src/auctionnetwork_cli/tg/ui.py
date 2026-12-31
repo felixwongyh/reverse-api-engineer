@@ -6,6 +6,8 @@ import html
 import time
 from typing import Any
 
+from .. import cross as cross_check
+
 PAGE_SIZE = 5
 FAIR_PAGE_SIZE = 8
 
@@ -110,6 +112,7 @@ def main_menu() -> tuple[str, dict]:
         "/fair 270111-rajanmbb — 某场拍卖会的房产与传单\n"
         "/show 227984 — 房产详情\n"
         "/history 227984 — 历次拍卖日期\n"
+        "/cross 227984 — 一键核对 10 家拍卖行\n"
         "/watch 关键词 max=300000 — 关注新房源 / 降价 / 改期\n"
         "/watches — 我的关注"
     )
@@ -233,6 +236,7 @@ def detail_markup(detail: dict, token: str, back: list[dict] | None = None) -> d
         rows.append([button("🕘 历史拍卖", f"h:{token}")])
     if detail.get("documents"):
         rows.append([button("📄 文件", f"dc:{token}")])
+    rows.append([button("🔎 一键核对全部拍卖行", f"x:{token}")])
     rows.append(
         [
             button("🏛 Ehsan 核对", f"e:{token}"),
@@ -251,6 +255,14 @@ def detail_markup(detail: dict, token: str, back: list[dict] | None = None) -> d
         tail.insert(0, *back)
     rows.append(tail)
     return {"inline_keyboard": rows}
+
+
+def cross_view(lot: dict, rows: list[dict], back: list[dict] | None = None) -> tuple[str, dict]:
+    lines = ["<b>🔎 一键核对</b>"] + [esc(line) for line in cross_check.render(rows, lot)]
+    body = "\n".join(line for line in lines if line is not None)
+    body = body.replace("\n\n\n", "\n\n")
+    markup = {"inline_keyboard": [_tail_rows(back)]}
+    return body, markup
 
 
 def ehsan_view(detail: dict, matches: list[dict], back: list[dict] | None = None) -> tuple[str, dict]:

@@ -18,6 +18,7 @@ from .arena import ArenaClient
 from .heritage import HeritageClient
 from .pah import PahClient, document_filename as pah_filename
 from .palma import PalmaClient
+from . import cross as cross_check
 from . import session as ncm_session
 from .ncm import NcmClient, SiteBlocked
 from .praise import PraiseClient
@@ -657,6 +658,30 @@ def build_parser() -> argparse.ArgumentParser:
     arena_match.add_argument("--delay", type=float, default=0.5)
     arena_match.add_argument("--timeout", type=float, default=40.0)
     arena_match.add_argument("--cookie", default=os.environ.get("AUCTIONNETWORK_COOKIE"))
+
+    cross = sub.add_parser(
+        "cross",
+        help="one AuctionNetwork lot checked against every auctioneer at once",
+    )
+    cross.add_argument("target", help="property URL, slug or numeric property id")
+    cross.add_argument(
+        "--sources",
+        help=f"comma separated subset of: {','.join(cross_check.NAMES)}",
+    )
+    cross.add_argument("--limit", type=int, default=2, help="hits to keep per source")
+    cross.add_argument("--json", action="store_true")
+    cross.add_argument(
+        "--strict",
+        action="store_true",
+        help="keep only hits that share a street or project name (drop postcode-only ones)",
+    )
+    cross.add_argument("--delay", type=float, default=1.0)
+    cross.add_argument("--timeout", type=float, default=40.0)
+    cross.add_argument(
+        "--cookie",
+        default=os.environ.get("AUCTIONNETWORK_COOKIE"),
+        help="session cookie for the sources that accept one (Ng Chan Mau)",
+    )
 
     fair_for = sub.add_parser(
         "fair-for", help="find the auction fair (auctioneer, bank, venue) listing a property"
@@ -1715,6 +1740,49 @@ def cmd_ncm_find(args: argparse.Namespace) -> int:
     return 0
 
 
+def cross_clients(args: argparse.Namespace) -> dict[str, object]:
+    return {
+        "arena": make_arena(args),
+        "heritage": make_heritage(args),
+        "pah": make_pah(args),
+        "palma": make_palma(args),
+        "vision": make_vision(args),
+        "rajan": make_rajan(args),
+        "leong": make_leong(args),
+        "ehsan": make_ehsan(args),
+        "ncm": make_ncm(args),
+        "praise": make_praise(args),
+    }
+
+
+def _cross_sources(value: str | None) -> tuple[str, ...] | None:
+    if not value:
+        return None
+    wanted = tuple(part.strip().lower() for part in value.split(",") if part.strip())
+    unknown = [name for name in wanted if name not in cross_check.NAMES]
+    if unknown:
+        raise ValueError(f"unknown source(s): {', '.join(unknown)}; pick from {', '.join(cross_check.NAMES)}")
+    return wanted
+
+
+def cmd_cross(args: argparse.Namespace) -> int:
+    lot = make_client(args).detail(args.target)
+    rows = cross_check.run(
+        cross_clients(args),
+        lot,
+        limit=args.limit,
+        only=_cross_sources(args.sources),
+        strict=args.strict,
+    )
+    stats = cross_check.summary(rows)
+    if args.json:
+        print(json.dumps({"property": lot, "results": rows, "summary": stats}, indent=2, ensure_ascii=False))
+        return 0 if stats["matched"] else 1
+
+    print("\n".join(cross_check.render(rows, lot)))
+    return 0 if stats["matched"] else 1
+
+
 def cmd_ncm_login(args: argparse.Namespace) -> int:
     if args.file:
         try:
@@ -2358,6 +2426,7 @@ def main(argv: Iterable[str] | None = None) -> int:
             "fairs": cmd_fairs,
             "fair": cmd_fair,
             "fair-for": cmd_fair_for,
+            "cross": cmd_cross,
             "ehsan": cmd_ehsan,
             "rajan": cmd_rajan,
             "vision": cmd_vision,

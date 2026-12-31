@@ -351,6 +351,48 @@ bot：详情页 `🏦 NCM 核对`，命中行点「网页」开他们的详情�
 
 ---
 
+## 配方 R：一键核对全部拍卖行（`cross`）+ 5 套真实房产实测
+
+以前是一套房子点 10 次。现在一条命令问完 10 家，只回一张表：
+
+```bash
+auction cross 155336                                   # 数字 id
+auction cross "jalan-sayang-1-..."                     # slug
+auction cross 155336 --sources arena,rajan,leong       # 只问这几家
+auction cross 155336 --strict                          # 只要强命中（共享街道/项目名）
+auction cross 155336 --json > cross-155336.json        # 存档/对比
+```
+
+**怎么挑 3–5 套来试**（命中率最高 → 最低）：
+
+1. 拍卖日期在 **未来 2 周内** 的（其他拍卖行也挂同一场，交叉概率最高）；
+2. 标题里带**楼盘名**的（`Green Residence`、`Damai Hillpark` 比只写路名好命中）；
+3. 大马主要州属（雪兰莪 / 吉隆坡 / 柔佛 / 槟城）——小地方的盘别家通常不上；
+4. 太远的（3 个月后）基本只有 AN 自己有。
+
+```bash
+# 1) 取几套
+auction search --state Selangor --keyword Cheras --limit 5
+# 2) 批量跑（每套 1–2 分钟）
+for id in 155336 227984 230118; do auction cross "$id" --limit 1; done
+```
+
+**5 套真实房产的实测结果**（2026-12-30，从机房网络跑，Ng Chan Mau 全程被 WAF 挡）：
+
+| AN 房产 | AN 储备价 / 拍卖日 | 命中的拍卖行 | 结论 |
+|---|---|---|---|
+| Jalan Sayang 1, Green Residence, 43200 Cheras | RM 459,300 · 2027-01-05 15:00 | **rajan [1.00]** ref 3940，RM 459,300，同一天<br>**praise [0.90]** RHB-270105-1430（同场次）<br>ehsan [0.51?] AMB7233 = Vina Residency（**别的楼盘**） | 强 2 / 弱 1 |
+| Damai Hillpark, Jalan Damai Perdana 6/1F, 56000 Cheras | RM 430,000 · 2027-01-11 12:00 | **leong [1.00]** ref 14884，RM 430,000，同一天 | 强 1 |
+| Pangsapuri Sering Casuarina, Jalan Sg. Sering 3, 43200 Cheras | RM 196,830 · 2027-03-24 | palma [0.51?]、rajan [0.59?]、leong [0.55?] —— 全是同邮区的**别**的楼盘 | 强 0 / 弱 3 |
+| Angkasa Condominium, Jalan Puncak Gading, 56000 Cheras | RM 324,000 · 2027-03-18 | 无 | 0 |
+| Jalan Desa Wangsa, Taman Desa Wangsa, 43200 Cheras | RM 220,000 · 2027-02-23 | ehsan [0.55?] 又是那套 Vina Residency | 强 0 / 弱 1 |
+
+读到三件事：
+
+- **同一条街、同一个储备价** 时相似度直接 1.00，这类才值得点进去；
+- 带 `?` 的几乎都是「同一邮区、别的楼盘」（43200 Cheras 特别容易撞），`--strict` 一开就清干净；
+- **日期越远，别家越不会挂**：2027-03 的两套全空，2027-01 的两套都有 1.00 命中。
+
 ## 组合技巧
 
 - **先宽后窄**：先 `/search Selangor` 看总数（目前 956 条），再加 `--max-price` 收窄。
