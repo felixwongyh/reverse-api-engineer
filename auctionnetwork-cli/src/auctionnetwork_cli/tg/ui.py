@@ -126,10 +126,10 @@ def login_chooser() -> tuple[str, dict]:
 def login_menu(site: object) -> dict:
     return {
         "inline_keyboard": [
-            [url_button("🔗 打开本机登录页", HELPER_URL)],
-            [button("🔑 立即导入", f"li:{site.key}"), button("🦊 从 Firefox 读取", f"sy:{site.key}")],
-            [button("📋 粘贴步骤", f"lp:{site.key}"), button("🔑 会话状态", f"ss:{site.key}")],
-            [button("🚪 退出登录", f"lo:{site.key}"), button("🏠 菜单", "m")],
+            [url_button("🔗 打开本机登录页（Chrome/Edge/Safari 都行）", HELPER_URL)],
+            [button("🔑 开始导入", f"li:{site.key}"), button("📋 粘贴 Cookie 步骤", f"lp:{site.key}")],
+            [button("🔑 会话状态", f"ss:{site.key}"), button("🚪 退出登录", f"lo:{site.key}")],
+            [button("🦊 仅 Firefox：直读", f"sy:{site.key}"), button("🏠 菜单", "m")],
         ]
     }
 
@@ -361,14 +361,14 @@ def login_help(site: object, minutes: int = 15) -> str:
         f"在跑 bot 的电脑上执行 <code>python3 tools/member_login.py --site {site.key}</code>，"
         "它会自己打开 <code>http://127.0.0.1:8765</code>，你在那个页面登录，"
         "登录那一刻 Cookie 就存好了（不用复制、不经过聊天记录），然后发 <code>/sync</code>。\n\n"
-        "<b>Firefox 用户（bot 和浏览器同一台电脑）</b>\n"
-        f"登录完直接发 <code>/sync</code>（或再发一次 <code>{command}</code>）—— "
-        "我直接从 Firefox 的 cookies.sqlite 里读，你不用复制任何东西。\n\n"
-        "<b>其他浏览器：一次「Copy as cURL」就够了</b>\n"
+        "<b>Chrome / Edge / Safari：一次「Copy as cURL」就够了</b>\n"
         f"1. 浏览器打开 <a href=\"{url}\">{esc(host)}</a> 登录\n"
         "2. F12 → Network → 刷新页面 → 右键第一个请求 → <b>Copy</b> → <b>Copy as cURL</b>\n"
         "3. 整段粘给我（里面有 <code>-H 'Cookie: …'</code>，我认得），"
         "或只粘 <code>Cookie:</code> 那一行，或发 <code>cookies.txt</code> 文件\n\n"
+        "<b>只有 Firefox 才有的捷径</b>\n"
+        f"Firefox 的 Cookie 没加密，我可以直接读：发 <code>/sync</code> 就行。"
+        "Chrome / Edge 用系统密钥加密（DPAPI / keyring），标准库解不开，所以那两个浏览器请走上面两条路。\n\n"
         f"⏳ {minutes} 分钟内有效，过期要重新 <code>{command}</code>。\n"
         "⚠️ 那条消息里是你的登录凭证：我存好后立刻删掉它（删不掉会告诉你手动删）。"
         f"文件存在 <code>~/.config/auctionnetwork/{site.filename}</code>（0600），只发给 {esc(site.domain)}。\n"
@@ -395,10 +395,11 @@ def login_done(
 
 def firefox_missing(site: object) -> str:
     return (
-        f"🦊 没在这台机器上找到 {esc(site.label)} 的 Firefox Cookie。\n\n"
-        "可能是：这台机器上没有 Firefox / 你的 Firefox 里还没登录过 / "
-        "bot 跑在服务器上而浏览器在你自己的电脑上。\n\n"
-        "那就走复制那条路：<code>/login</code> 看步骤，或者用 <code>Copy as cURL</code> 整段粘过来。"
+        f"🦊 没找到 {esc(site.label)} 的 Firefox Cookie。\n\n"
+        "用 Chrome / Edge / Safari 的话这是正常的：它们的 Cookie 用系统密钥加密"
+        "（DPAPI / keyring），只用标准库解不开，所以没有「直接读」这条路。\n\n"
+        "改用：<b>🔗 打开本机登录页</b>（任何浏览器，登录即保存），"
+        "或者 F12 → 右键请求 → <b>Copy as cURL</b> 整段粘给我。"
     )
 
 

@@ -1216,7 +1216,7 @@ class FirefoxSyncTest(BotHarness):
 
     def test_sync_says_when_firefox_has_nothing(self):
         self.message("/sync")
-        self.assertIn("没在这台机器上找到", self.api.last_text())
+        self.assertIn("没找到", self.api.last_text())
 
     def test_sync_imports_after_a_late_login(self):
         self.write_profile()
@@ -1620,7 +1620,8 @@ class LoginButtonsTest(BotHarness):
 
     def test_sync_button_reports_when_firefox_has_nothing(self):
         self.callback("sy:ncm")
-        self.assertIn("没在这台机器上找到", self.last_text())
+        self.assertIn("没找到", self.last_text())
+        self.assertIn("Chrome", self.last_text())
 
     def test_session_button_shows_state_with_actions(self):
         self.an_store.write_text("laravel_session=abcdefgh\n", encoding="utf-8")

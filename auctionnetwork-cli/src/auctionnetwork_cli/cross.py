@@ -8,11 +8,12 @@ as a row of its own — one bad site must not hide the other nine.
 
 from __future__ import annotations
 
+import re
 import time
 from dataclasses import dataclass
 from typing import Callable, Mapping
 
-from .match import streets, tokens
+from .match import street_parts, streets, tokens
 from .ncm import SiteBlocked
 
 Search = Callable[[object, str | None, dict, int], list[dict]]
@@ -23,12 +24,28 @@ PLACES = {
     "CHERAS", "SELANGOR", "KUALA", "LUMPUR", "JOHOR", "PENANG", "PERAK", "KEDAH",
     "KELANTAN", "TERENGGANU", "PAHANG", "NEGERI", "SEMBILAN", "MELAKA", "SABAH",
     "SARAWAK", "PUTRAJAYA", "LABUAN", "MALAYSIA", "DARUL", "EHSAN", "BAHAGIAN",
+    # city and district names: sharing "Kota Kinabalu" says nothing about the lot
+    "KOTA", "KINABALU", "BAHRU", "BHARU", "IPOH", "PINANG", "PULAU", "SHAH",
+    "ALAM", "PETALING", "JAYA", "KLANG", "SEREMBAN", "KUANTAN", "SANDAKAN",
+    "TAWAU", "LAHAD", "DATU", "PENAMPANG", "PAPAR", "SEPANG", "CYBERJAYA",
+    "SELAYANG", "AMPANG", "PUCHONG", "SUBANG", "DAMANSARA", "GOMBAK", "SETAPAK",
+    "SENTUL", "BANGSAR", "SEGAMBUT", "WANGSA", "MAJU", "KEPONG", "RAWANG",
+    "KAJANG", "SEMENYIH", "BANGI", "NILAI", "SERDANG", "SALAK", "TINGGI",
+    "DENGKIL", "BANTING", "KAPAR", "MERU", "KELANG", "JINJANG", "SUNGAI",
+    "PETANI", "ALOR", "SETAR", "KANGAR", "TEMERLOH", "BENTONG", "RAUB", "LIPIS",
+    "JERANTUT", "DUNGUN", "KEMAMAN", "PASIR", "GUDANG", "PAHAT", "MUAR",
+    "KLUANG", "SEGAMAT", "KULAI", "SKUDAI", "PATAH", "SENAI", "DESARU",
+    "MERSING", "PONTIAN", "TANGKAK", "LEDANG", "TAMPIN", "JELEBU", "JEMPOL",
+    "REMBAU", "DICKSON", "PEKAN", "ROMPIN", "MARAN", "INANAM", "SEPANG",
+    "BUKIT", "MUTIARA", "DAMAI", "JALIL", "BUKIT", "JALAN", "CHERAS",
 }
 GENERIC = {
     "RESIDENCE", "RESIDENCY", "RESIDENSI", "CONDOMINIUM", "CONDO", "APARTMENT",
     "PANGSAPURI", "RUMAH", "TAMAN", "BANDAR", "UNIT", "BLOCK", "LEVEL", "LOT",
     "SERVICE", "MEDIUM", "COST", "LOW", "BUNGALOW", "TERRACE", "TOWNHOUSE",
     "STUDIO", "OFFICE", "SHOP", "FLAT", "NO", "JALAN", "LORONG", "PERSIARAN",
+    "PHASE", "FASA", "TERES", "TINGKAT", "TENGAH", "BLOK", "ARAS", "GERAN",
+    "PENTADBIR", "KEDAI", "PEJABAT", "RUANG", "BINAAN", "TANAH",
 }
 
 
@@ -73,19 +90,37 @@ def _first(entry: dict, *keys):
     return None
 
 
+# Unit numbers: A-20-22, MK3-30-06, B-13A-03A. Dates and prices never look like this.
+UNIT_PATTERN = re.compile(r"\b(?:[A-Z]{1,4}\d{0,3}|\d{1,3})(?:-\d{1,4}[A-Z]?){2,3}\b")
+
+
+def units(value: str | None) -> set[str]:
+    return set(UNIT_PATTERN.findall((value or "").upper()))
+
+
+def _project(value: str | None) -> set[str]:
+    """The words that name *this* property: no roads, no towns, no "condominium"."""
+    road_names = {name for name, _ in street_parts(value)}
+    return {
+        token
+        for token in tokens(value)
+        if not token.startswith("PC") and not token.isdigit()
+    } - PLACES - GENERIC - road_names
+
+
 def strength(query: str | None, candidate: str | None) -> str:
-    """`strong` when a street or project name is shared, `weak` when only the area is."""
+    """`strong` = same project, `road` = only the same street, `weak` = only the area.
+
+    Sharing a road is not enough: two taman off Jalan Tuaran are different lots,
+    and treating them as the same is how a cross-check starts lying.
+    """
     if not query or not candidate:
         return "weak"
-    if streets(query) & streets(candidate):
+    if _project(query) & _project(candidate):
         return "strong"
-    distinctive = {
-        token
-        for token in tokens(query)
-        if not token.startswith("PC") and not token.isdigit()
-    } - PLACES - GENERIC
-    shared = distinctive & (tokens(candidate) - PLACES - GENERIC)
-    return "strong" if shared else "weak"
+    if streets(query) & streets(candidate):
+        return "road"
+    return "weak"
 
 
 def hit(source: str, entry: dict, query: str | None = None) -> dict:
@@ -105,6 +140,7 @@ def hit(source: str, entry: dict, query: str | None = None) -> dict:
         "bank": _first(entry, "bank", "plaintiff", "assignee"),
         "url": _first(entry, "url", "link", "portal_url"),
         "strength": strength(query, _first(entry, "address", "match_text")),
+        "units": sorted(units(_first(entry, "address", "match_text"))),
     }
 
 
@@ -152,9 +188,22 @@ def run(
             # matched on the auction date, so there is no address to compare
             for item in hits:
                 item["strength"] = "strong"
+        wanted = units(address)
+        for item in hits:
+            found = set(item["units"])
+            if wanted and found:
+                item["unit"] = "same" if wanted & found else "different"
+            else:
+                item["unit"] = None
         if strict:
             hits = [item for item in hits if item["strength"] == "strong"]
-        hits.sort(key=lambda item: (item["strength"] != "strong", -item["score"]))
+        hits.sort(
+            key=lambda item: (
+                ORDER[item["strength"]],
+                item["unit"] != "same",
+                -item["score"],
+            )
+        )
         rows.append(
             {
                 "source": adapter.name,
@@ -171,6 +220,7 @@ def run(
 
 
 MARKS = {"ok": "✅", "empty": "·", "blocked": "⛔", "error": "⚠️"}
+ORDER = {"strong": 0, "road": 1, "weak": 2}
 
 
 def render(rows: list[dict], lot: dict, esc: Callable[[object], str] = str) -> list[str]:
@@ -190,12 +240,16 @@ def render(rows: list[dict], lot: dict, esc: Callable[[object], str] = str) -> l
             lines.append(f"{head} — {esc(row['error'])}")
             continue
         for entry in row["hits"]:
-            weak = "?" if entry["strength"] == "weak" else ""
+            weak = entry["strength"] != "strong"
+            mark = "❓" if weak else MARKS[row["status"]]
             price = f"RM {format(round(entry['price']), ',')}" if entry.get("price") else "-"
-            lines.append(head)
-            lines.append(f"   [{entry['score']:.2f}{weak}] {esc(entry.get('ref') or '-')}  {price}")
+            lines.append(f"{mark} {row['source']}  {row['label']}")
+            flag = "?" if weak else ""
+            lines.append(f"   [{entry['score']:.2f}{flag}] {esc(entry.get('ref') or '-')}  {price}")
             if entry.get("address"):
                 lines.append(f"   {esc(entry['address'])}")
+            if entry.get("unit") == "different":
+                lines.append("   ⚠ 同一楼盘但单位号不同：不是这套")
             detail = " · ".join(part for part in (entry.get("when"), entry.get("bank")) if part)
             if detail:
                 lines.append(f"   {esc(detail)}")
@@ -208,8 +262,10 @@ def render(rows: list[dict], lot: dict, esc: Callable[[object], str] = str) -> l
         "",
         f"{stats['checked']} 个来源：{stats['matched']} 有命中 / {stats['empty']} 无匹配 / "
         f"{stats['blocked']} 被挡 / {stats['errors']} 出错，共 {stats['hits']} 条"
-        f"（强 {stats['strong']} / 弱 {stats['weak']}）",
+        f"（强 {stats['strong']} / 同路 {stats['road']} / 同区 {stats['weak']}）",
     ]
+    if stats["road"] or stats["weak"]:
+        lines.append("❓ = 只是同一条路或同一个区，可能是别的单位：点开链接自己核一下门牌。")
     return lines
 
 
@@ -222,5 +278,6 @@ def summary(rows: list[dict]) -> dict:
         "errors": sum(1 for row in rows if row["status"] == "error"),
         "hits": sum(len(row["hits"]) for row in rows),
         "strong": sum(1 for row in rows for item in row["hits"] if item["strength"] == "strong"),
+        "road": sum(1 for row in rows for item in row["hits"] if item["strength"] == "road"),
         "weak": sum(1 for row in rows for item in row["hits"] if item["strength"] == "weak"),
     }

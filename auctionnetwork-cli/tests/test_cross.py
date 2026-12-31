@@ -96,7 +96,7 @@ class RunTest(unittest.TestCase):
         self.assertEqual(
             stats,
             {"checked": 4, "matched": 1, "empty": 1, "blocked": 1, "errors": 1,
-             "hits": 1, "strong": 0, "weak": 1},
+             "hits": 1, "strong": 0, "road": 0, "weak": 1},
         )
 
 
@@ -116,6 +116,26 @@ class StrengthTest(unittest.TestCase):
         # the real false positive: a different project that shares only 43200 Cheras
         self.assertEqual(
             cross.strength(self.QUERY, "Unit No. B-13A-03A, Vina Residency, 43200 Cheras, Selangor"),
+            "weak",
+        )
+
+    def test_a_shared_road_alone_is_not_strong(self):
+        # the real false positive: Taman Kopeks (off Jalan Tuaran) vs another
+        # taman on the same road, hundreds of metres apart
+        self.assertEqual(
+            cross.strength(
+                "Taman Kopeks Phase II, Off Jalan Tuaran, 88450 Kota Kinabalu, Sabah",
+                "Rumah Teres 1 Tingkat, Taman Inanam Laut Fasa 2, Jalan Tuaran, 88450",
+            ),
+            "road",
+        )
+
+    def test_sharing_only_the_city_is_weak(self):
+        self.assertEqual(
+            cross.strength(
+                "Taman Kopeks Phase II, Off Jalan Tuaran, 88450 Kota Kinabalu, Sabah",
+                "Rumah Teres 1 Tingkat, Taman Inanam Laut Fasa 2, Kota Kinabalu, Sabah",
+            ),
             "weak",
         )
 
@@ -164,6 +184,17 @@ class CliCrossTest(unittest.TestCase):
         self.assertIn("· ehsan", out)
         self.assertIn("3 个来源：1 有命中 / 1 无匹配 / 1 被挡 / 0 出错，共 1 条", out)
 
+    def test_weak_hits_are_not_marked_as_confirmed(self):
+        clients = {
+            "heritage": Fake([{"ref": "H-1", "address": "Dutamas, Kuala Lumpur", "score": 0.8,
+                               "reserve_price": 600000}]),
+        }
+        code, out, _err = self.run_cli(["cross", "155336"], clients)
+        self.assertEqual(code, 0)
+        self.assertIn("❓ heritage", out)
+        self.assertNotIn("✅ heritage", out)
+        self.assertIn("只是同一条路或同一个区", out)
+
     def test_json_output(self):
         clients = {"arena": Fake([{"ref": "AR-1", "score": 0.9, "reserve_price": 1}])}
         code, out, _err = self.run_cli(["cross", "155336", "--json"], clients)
@@ -199,3 +230,37 @@ class CliCrossTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class UnitNumberTest(unittest.TestCase):
+    """Same project, different unit is not the same lot."""
+
+    def test_unit_numbers_are_extracted(self):
+        self.assertEqual(cross.units("Unit No. MK3-30-06, Arte Mont Kiara"), {"MK3-30-06"})
+        self.assertEqual(cross.units("B-13A-03A, Vina Residency"), {"B-13A-03A"})
+        self.assertEqual(cross.units("2027-01-11 14:30"), set())
+
+    def test_a_different_unit_is_flagged(self):
+        lot = {
+            "address": "Unit No. MK3-30-06, Arte Mont Kiara, Jalan Sultan Haji Ahmad Shah",
+            "reserved_price": 580000,
+        }
+        entries = [
+            {"ref": "same", "address": "Unit MK3-30-06, Arte Mont Kiara", "score": 0.9},
+            {"ref": "other", "address": "Unit MK2-01-10, Arte Mont Kiara", "score": 0.9},
+        ]
+        rows = cross.run({"rajan": Fake(entries)}, lot, limit=2)
+        hits = rows[0]["hits"]
+        self.assertEqual([item["ref"] for item in hits], ["same", "other"])
+        self.assertEqual(hits[0]["unit"], "same")
+        self.assertEqual(hits[1]["unit"], "different")
+
+    def test_the_flag_shows_up_in_the_text_output(self):
+        lot = {"address": "Unit No. MK3-30-06, Arte Mont Kiara", "reserved_price": 1}
+        rows = cross.run(
+            {"rajan": Fake([{"ref": "other", "address": "Unit MK2-01-10, Arte Mont Kiara", "score": 0.9}])},
+            lot,
+            limit=1,
+        )
+        out = "\n".join(cross.render(rows, lot))
+        self.assertIn("同一楼盘但单位号不同", out)
