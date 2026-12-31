@@ -135,7 +135,20 @@ def by_id(page: str, element_id: str) -> str | None:
     return value or None
 
 
-POS_PATTERN = re.compile(r"DocDownloader\.aspx\?DocumentID=([0-9a-fA-F-]{36})")
+POS_PATTERN = re.compile(r"DocDownloader\.aspx\?DocumentID=([0-9a-fA-F-]{36})([^\"'\s)]*)")
+
+
+def pos_document_id(page: str) -> str | None:
+    """The POS document, not one of the property photos that share the endpoint.
+
+    Photos are plain `<img src="…DocDownloader.aspx?DocumentID=…">`; the POS is the
+    one the viewer iframe loads, i.e. the only one carrying `&Inline=true`.
+    """
+    matches = POS_PATTERN.findall(page)
+    for document_id, query in matches:
+        if "Inline=true" in query:
+            return document_id
+    return matches[0][0] if matches else None
 
 
 def parse_detail(page: str) -> dict:
@@ -144,8 +157,7 @@ def parse_detail(page: str) -> dict:
     if match:
         auction_at = english_date(match.group(1))
 
-    document = POS_PATTERN.search(page)
-    pos_id = document.group(1) if document else None
+    pos_id = pos_document_id(page)
 
     property_fields = {
         "address": by_id(page, "prop-field-addr") or label_value(page, "Address:"),

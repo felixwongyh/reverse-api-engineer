@@ -199,19 +199,28 @@ class ElelongClient:
         document_id = detail.get("pos_document_id")
         if not document_id:
             raise HttpError(f"listing {detail['id']} has no Proclamation of Sale document")
-        url = f"{EFS_BASE}?DocumentID={document_id}" + ("&Inline=true" if inline else "")
-        body, content_type, headers = self.http.get_bytes(url, headers={"Referer": detail["url"]})
-        if not body:
-            raise HttpError("empty POS document")
-        return {
-            "id": detail["id"],
-            "document_id": document_id,
-            "url": url,
-            "content": body,
-            "content_type": content_type,
-            "filename": filename(detail["id"], content_type, headers),
-            "detail": detail,
-        }
+        base_url = f"{EFS_BASE}?DocumentID={document_id}"
+        candidates = [f"{base_url}&Inline=true"] if inline else [base_url, f"{base_url}&Inline=true"]
+        failure: HttpError | None = None
+        for url in candidates:
+            try:
+                body, content_type, headers = self.http.get_bytes(url, headers={"Referer": detail["url"]})
+            except HttpError as exc:
+                failure = exc
+                continue
+            if not body or "html" in (content_type or "").lower():
+                failure = HttpError("POS endpoint answered with a page instead of a file")
+                continue
+            return {
+                "id": detail["id"],
+                "document_id": document_id,
+                "url": url,
+                "content": body,
+                "content_type": content_type,
+                "filename": filename(detail["id"], content_type, headers),
+                "detail": detail,
+            }
+        raise failure or HttpError("could not download the POS document")
 
 
 def filename(row_id: str, content_type: str, headers: dict | None = None) -> str:

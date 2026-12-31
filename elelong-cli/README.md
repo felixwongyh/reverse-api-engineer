@@ -41,7 +41,8 @@ An auction object carries `RowId`, `CaseNumber`, `ReservedPrice`, `AuctionDate` 
 `LandAreaM2`, `TitleNumber`, `LotNumber`, `Mukim`, `District`, `BankName`, `RegisterOwner`.
 
 The detail page repeats the auction fields in HTML and adds `Deposit (Refundable)` plus the POS
-document id:
+document id. Careful: the property photos use the *same* endpoint, so the POS is the only
+`DocDownloader` link carrying `&Inline=true`:
 
 ```js
 $('#dwAndViewPos').on('click', ... 'https://efs.kehakiman.gov.my/EFSWeb/DocDownloader.aspx?DocumentID=…&Inline=true')
@@ -79,7 +80,8 @@ elelong pos 99586 -o ./pos      # download the Proclamation of Sale
 elelong lookups                 # every accepted filter value
 ```
 
-`show` / `pos` accept either a `RowId` or a full `/Home/Detail/<id>` URL.
+`show` / `pos` accept either a `RowId` or a full `/Home/Detail/<id>` URL. `pos` tries the plain
+document URL first and falls back to the `&Inline=true` viewer URL if the portal insists.
 
 ## Telegram bot
 

@@ -12,12 +12,13 @@ def load(name: str) -> str:
 
 
 class FakeHttp:
-    def __init__(self, detail: str | None = None):
+    def __init__(self, detail: str | None = None, file_mode: str = "ok"):
         self.index_calls = 0
         self.posts = []
         self.detail_calls = []
         self.file_calls = []
         self.detail_page = detail if detail is not None else load("detail.html")
+        self.file_mode = file_mode
 
     def get(self, url, params=None, headers=None):
         if "Home/Index" in url:
@@ -34,6 +35,10 @@ class FakeHttp:
 
     def get_bytes(self, url, headers=None):
         self.file_calls.append(url)
+        if self.file_mode == "inline-only" and "Inline=true" not in url:
+            raise HttpError("HTTP 404 for " + url)
+        if self.file_mode == "html":
+            return b"<html>viewer</html>", "text/html; charset=utf-8", {}
         return b"%PDF-1.4 fake", "application/pdf", {"Content-Disposition": 'attachment; filename="POS-99586.pdf"'}
 
 
@@ -114,6 +119,17 @@ class DetailTest(unittest.TestCase):
         self.assertEqual(result["filename"], "POS-99586.pdf")
         self.assertEqual(result["content_type"], "application/pdf")
         self.assertTrue(result["content"].startswith(b"%PDF"))
+
+    def test_pos_falls_back_to_inline_viewer(self):
+        http = FakeHttp(file_mode="inline-only")
+        result = api.ElelongClient(http=http).pos("99586")
+        self.assertIn("Inline=true", result["url"])
+        self.assertTrue(result["content"].startswith(b"%PDF"))
+
+    def test_pos_rejects_viewer_page(self):
+        http = FakeHttp(file_mode="html")
+        with self.assertRaises(HttpError):
+            api.ElelongClient(http=http).pos("99586")
 
     def test_pos_missing_document(self):
         http = FakeHttp(detail="<html><body>no document here</body></html>")
