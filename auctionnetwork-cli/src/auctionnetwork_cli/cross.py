@@ -141,6 +141,7 @@ def hit(source: str, entry: dict, query: str | None = None) -> dict:
         "url": _first(entry, "url", "link", "portal_url"),
         "strength": strength(query, _first(entry, "address", "match_text")),
         "units": sorted(units(_first(entry, "address", "match_text"))),
+        "pos_url": entry.get("pos_url"),
     }
 
 
@@ -253,6 +254,8 @@ def render(rows: list[dict], lot: dict, esc: Callable[[object], str] = str) -> l
             detail = " · ".join(part for part in (entry.get("when"), entry.get("bank")) if part)
             if detail:
                 lines.append(f"   {esc(detail)}")
+            if entry.get("pos_url"):
+                lines.append(f"   📄 POS {esc(entry['pos_url'])}")
             if entry.get("url"):
                 lines.append(f"   {esc(entry['url'])}")
         if row["note"]:

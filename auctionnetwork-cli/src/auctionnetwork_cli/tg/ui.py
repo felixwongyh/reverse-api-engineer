@@ -444,12 +444,39 @@ def ncm_session_view(cookie: str | None, path: object) -> str:
     return session_view(ncm_session.NCM, cookie, path)
 
 
-def cross_view(lot: dict, rows: list[dict], back: list[dict] | None = None) -> tuple[str, dict]:
+# Sources whose POS the tool may hand over: a direct file, or a link when the
+# auctioneer only publishes one (Heritage /assets is robots-Disallowed, Leong
+# emails it after a request form).
+POS_SOURCES = {"rajan", "vision", "arena", "palma", "pah", "heritage", "leong"}
+POS_LINK_ONLY = {"heritage", "leong"}
+POS_LABELS = {
+    "rajan": "Rajan", "vision": "Vision", "arena": "Arena", "palma": "Palma",
+    "pah": "PAH", "heritage": "Heritage", "leong": "Leong",
+}
+
+
+def cross_view(
+    lot: dict, rows: list[dict], back: list[dict] | None = None, max_pos: int = 4
+) -> tuple[str, dict]:
     lines = ["<b>🔎 一键核对</b>"] + [esc(line) for line in cross_check.render(rows, lot)]
     body = "\n".join(line for line in lines if line is not None)
     body = body.replace("\n\n\n", "\n\n")
-    markup = {"inline_keyboard": [_tail_rows(back)]}
-    return body, markup
+    keyboard: list[list[dict]] = []
+    for row in rows:
+        for entry in row["hits"]:
+            if len(keyboard) >= max_pos:
+                break
+            source, ref = row["source"], entry.get("ref")
+            if source not in POS_SOURCES or not ref or entry.get("strength") != "strong":
+                continue
+            name = POS_LABELS.get(source, source)
+            label = f"📄 {name} POS 申请" if source in POS_LINK_ONLY else f"📄 {name} POS"
+            keyboard.append([button(f"{label} {truncate(ref, 22)}", f"cp:{source}:{ref}")])
+    keyboard.append(_tail_rows(back))
+    if any(row["hits"] for row in rows):
+        lines.append("")
+        lines.append("📄 = 那家拍卖行的 POS（拍卖通告）；同一条路/同一个区的没给按钮，先核对地址再说。")
+    return body, {"inline_keyboard": keyboard}
 
 
 def ehsan_view(detail: dict, matches: list[dict], back: list[dict] | None = None) -> tuple[str, dict]:

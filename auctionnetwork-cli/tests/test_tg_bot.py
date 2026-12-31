@@ -1,4 +1,5 @@
 import contextlib
+import json
 import os
 import sqlite3
 import tempfile
@@ -1192,6 +1193,83 @@ class CrossBotTest(BotHarness):
         self.callback("cx")
         self.message("/start")
         self.assertTrue(self.bot.awaiting_cross(42))
+
+
+class CrossPosTest(BotHarness):
+    """The cross-check table has to hand over the POS, not just mention it."""
+
+    LOT = {"address": "Unit No. MK3-30-06, Arte Mont Kiara", "reserved_price": 580000}
+
+    def rows(self, source, entries):
+        from auctionnetwork_cli import cross as cross_check
+
+        class Source:
+            def find(self, address, limit=2):
+                return entries
+
+        return cross_check.run({source: Source()}, self.LOT, limit=2)
+
+    def cross_markup(self, source, entries):
+        rows = self.rows(source, entries)
+        _body, markup = ui.cross_view(self.LOT, rows)
+        return callback_data(markup)
+
+    def test_strong_hit_gets_a_pos_button(self):
+        datas = self.cross_markup(
+            "rajan", [{"ref": "3923", "address": "Unit MK3-30-06, Arte Mont Kiara", "score": 1.0}]
+        )
+        self.assertIn("cp:rajan:3923", datas)
+
+    def test_a_weak_hit_gets_no_pos_button(self):
+        datas = self.cross_markup(
+            "heritage", [{"ref": "ZwmJG==", "address": "Dutamas, Kuala Lumpur", "score": 0.8}]
+        )
+        self.assertFalse([data for data in datas if data.startswith("cp:")])
+
+    def test_the_pos_button_sends_the_pdf(self):
+        test = self
+
+        class FakeHttp:
+            def get_bytes(self, url):
+                test.rajan_bytes = url
+                return b"%PDF-1.4 fake"
+
+        class FakeRajan:
+            http = FakeHttp()
+
+            def property(self, target):
+                return {
+                    "ref": target,
+                    "address": "Unit MK2-01-10, Arte Mont Kiara",
+                    "pos_url": "https://www.rajanauctioneers.com/images/proclaim/x.pdf",
+                    "pos_filename": "x.pdf",
+                }
+
+        self.bot.rajan = FakeRajan()
+        self.callback("cp:rajan:3923")
+        self.assertEqual(len(self.api.documents), 1)
+        self.assertEqual(self.api.documents[0]["content_type"], "application/pdf")
+
+    def test_heritage_gives_the_link_only(self):
+        class FakeHeritage:
+            def pos_link(self, ref):
+                return {"ref": ref, "url": HERITAGE_POS, "available": True}
+
+        self.bot.heritage = FakeHeritage()
+        self.callback("cp:heritage:ZwmJGtx8pRH+fM/L+5mHSg==")
+        text = self.api.messages[-1]["text"]
+        self.assertIn("robots.txt", text)
+        self.assertIn(HERITAGE_POS, json.dumps(self.api.messages[-1]["markup"]))
+
+    def test_leong_gives_the_request_form(self):
+        self.callback("cp:leong:14888")
+        text = self.api.messages[-1]["text"]
+        self.assertIn("申请表", text)
+        self.assertIn("PosRequests", json.dumps(self.api.messages[-1]["markup"]))
+
+    def test_a_source_without_pos_says_so(self):
+        self.callback("cp:praise:270120-eaamb")
+        self.assertIn("没有公开的 POS", self.api.callbacks[-1]["text"])
 
 
 class FirefoxSyncTest(BotHarness):

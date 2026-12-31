@@ -947,6 +947,60 @@ class AuctionNetworkBot:
         body, markup = ui.pah_view(detail, matches, back)
         self.render(chat_id, message_id, body, markup)
 
+    def send_pos(self, chat_id: Any, source: str, ref: str, callback_id: str | None = None) -> None:
+        """POS from the cross-check table: one callback, whatever the auctioneer."""
+        sender = {
+            "rajan": self.send_rajan_pos,
+            "vision": self.send_vision_pos,
+            "arena": self.send_arena_pos,
+            "palma": self.send_palma_pos,
+            "pah": self.send_pah_pos,
+        }.get(source)
+        if sender:
+            sender(chat_id, ref, callback_id)
+        elif source == "heritage":
+            self.send_heritage_pos(chat_id, ref, callback_id)
+        elif source == "leong":
+            self.send_leong_pos(chat_id, ref, callback_id)
+        else:
+            self._notify(chat_id, callback_id, f"{source} 没有公开的 POS")
+
+    def send_heritage_pos(self, chat_id: Any, ref: str, callback_id: str | None = None) -> None:
+        try:
+            link = self.heritage.pos_link(ref)
+        except (HttpError, NotFound) as exc:
+            self._notify(chat_id, callback_id, f"获取 POS 失败: {exc}")
+            return
+        if not link["url"]:
+            self._notify(chat_id, callback_id, f"Heritage {ref} 没有公开 POS")
+            return
+        body = (
+            f"📄 <b>Heritage POS</b> · {ui.esc(link.get('ref') or ref)}\n\n"
+            "Heritage 的 POS 放在 <code>/assets/</code> 下，robots.txt 明确 Disallow，"
+            "所以这里只给链接，点开由你自己的浏览器去取。"
+        )
+        markup = {
+            "inline_keyboard": [
+                [ui.url_button("📄 打开 POS", link["url"])],
+                [ui.button("🏠 菜单", "m")],
+            ]
+        }
+        self.api.send_message(chat_id, body, markup)
+
+    def send_leong_pos(self, chat_id: Any, ref: str, callback_id: str | None = None) -> None:
+        link = self.leong.pos_request(ref)
+        body = (
+            f"📄 <b>Leong POS</b> · {ui.esc(ref)}\n\n"
+            "Leong 不公开 POS：填表后由办公室邮件把 PDF 发给你，这里只给申请表链接。"
+        )
+        markup = {
+            "inline_keyboard": [
+                [ui.url_button("📄 填写 POS 申请", link["request_url"])],
+                [ui.button("🏠 菜单", "m")],
+            ]
+        }
+        self.api.send_message(chat_id, body, markup)
+
     def send_pah_pos(self, chat_id: Any, ref: str, callback_id: str | None = None) -> None:
         try:
             detail = self.pah.detail(ref)
@@ -1106,6 +1160,8 @@ class AuctionNetworkBot:
             resolved = self.resolve(parts[1])
             if resolved:
                 self.show_cross(chat_id, resolved[1], message_id)
+        elif head == "cp" and len(parts) >= 3:
+            self.send_pos(chat_id, parts[1], ":".join(parts[2:]), cq_id)
         elif head == "rp" and len(parts) == 2:
             self.send_rajan_pos(chat_id, parts[1], cq_id)
         elif head == "vp" and len(parts) == 2:
