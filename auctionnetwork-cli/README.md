@@ -829,6 +829,7 @@ nohup auction-telegram > auction-bot.log 2>&1 &    # 后台常驻
 
 | 操作 | 效果 |
 |---|---|
+| `/start` | 主菜单：搜索 / 筛选 / 拍卖会 / 关注 / 已成交 / 会员登录，全部是按钮 |
 | 直接发 `Mont Kiara` / `227984` | 按关键词（地名、楼盘、房产编号）搜在售 |
 | `/search [关键词]` | 搜索列表 |
 | `/filter` | 州属 / 类别 / 价格 / 类型 / 排序，按钮点选 |
@@ -855,6 +856,7 @@ nohup auction-telegram > auction-bot.log 2>&1 &    # 后台常驻
 | 详情页 `🏷 Palma 核对` / `/palma 227984` | 用 Palma 在 BidNow 上的公开页面补银行、借款人、律师行、场地、历次储备价 |
 | Palma 核对页 `📄 POS` | 直接把 Palma 公开的 POS PDF 发到聊天里 |
 | `/login` / `/session` / `/logout` | 在聊天里导入 AuctionNetwork 会员会话（Silver 及以上）；会员字段和 `📄 文件` 立刻出现，存完删掉你那条消息 |
+| `🔑 会员登录` 按钮（`/start` 菜单里） | 全按钮流程：选站点 → `🔗 打开本机登录页` / `🦊 从 Firefox 读取` / `📋 粘贴步骤` / `🔑 会话状态` / `🚪 退出登录`，不用记任何命令 |
 | `/ncm login` / `/ncm session` / `/ncm logout` | 在聊天里导入、查看（掩码）、删除 Ng Chan Mau 会话 Cookie；粘贴后 bot 会删掉你那条消息 |
 | 还没导入 Cookie 时，`/start` 菜单底部会提一句 | 一句话提示「会员字段还没打开，`/ncm login`」，导入后自动消失（不打扰） |
 | 详情页 `🏠 PAH 核对` / `/pah 227984` | 用 Property Auction House 在 eBid 上的公开数据补银行、律师行、储备价、场次 |

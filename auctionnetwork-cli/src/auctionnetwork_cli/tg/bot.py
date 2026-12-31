@@ -356,7 +356,10 @@ class AuctionNetworkBot:
         _deadline, (_chat, site) = max(open_waits)
         return cookies.AN_STORE if site == "an" else cookies.NCM_STORE
 
-    def start_cookie_login(self, chat_id: Any, store: Store) -> None:
+    def store_for(self, key: str) -> Store | None:
+        return {"an": cookies.AN_STORE, "ncm": cookies.NCM_STORE}.get(key)
+
+    def start_cookie_login(self, chat_id: Any, store: Store, force_paste: bool = False) -> None:
         if not self.allowed_chats:
             self.api.send_message(
                 chat_id,
@@ -364,10 +367,14 @@ class AuctionNetworkBot:
                 f"{store.site.label} 的登录导入。没有白名单时任何人都能往这个 bot 里塞 Cookie。",
             )
             return
-        if self.import_from_firefox(chat_id, store, quiet=True):
+        if not force_paste and self.import_from_firefox(chat_id, store, quiet=True):
             return
         self._cookie_wait[(chat_id, store.site.key)] = time.monotonic() + COOKIE_WAIT_SECONDS
-        self.api.send_message(chat_id, ui.login_help(store.site, COOKIE_WAIT_SECONDS // 60))
+        self.api.send_message(
+            chat_id,
+            ui.login_help(store.site, COOKIE_WAIT_SECONDS // 60),
+            ui.login_menu(store.site),
+        )
 
     def import_from_firefox(self, chat_id: Any, store: Store, quiet: bool = False) -> bool:
         """Pick the cookie straight out of a Firefox profile on this machine.
@@ -408,7 +415,7 @@ class AuctionNetworkBot:
             except TelegramError:
                 note = "\n\n⚠️ 我删不掉你刚发的那条消息（机器人没有删除权限或已超时），请手动删掉它。"
         body = ui.login_done(store.site, cookie, path, store.looks_signed_in(cookie), source) + note
-        self.api.send_message(chat_id, body)
+        self.api.send_message(chat_id, body, ui.saved_menu(store.site))
         return True
 
     def handle_document(self, chat_id: Any, message: dict) -> None:
@@ -472,7 +479,11 @@ class AuctionNetworkBot:
         self.api.send_message(chat_id, "\n".join(lines))
 
     def show_session(self, chat_id: Any, store: Store) -> None:
-        self.api.send_message(chat_id, ui.session_view(store.site, store.load(), store.path()))
+        self.api.send_message(
+            chat_id,
+            ui.session_view(store.site, store.load(), store.path()),
+            ui.session_menu(store.site),
+        )
 
     def logout(self, chat_id: Any, store: Store) -> None:
         removed = store.clear()
@@ -483,6 +494,7 @@ class AuctionNetworkBot:
             f"🗑 已删除本地保存的 {store.site.label} Cookie。"
             if removed
             else f"本地本来就没有存 {store.site.label} 的 Cookie。",
+            ui.login_menu(store.site),
         )
 
     def handle_message(self, message: dict) -> None:
@@ -1036,6 +1048,25 @@ class AuctionNetworkBot:
             self.render(chat_id, message_id, body, markup)
         elif head == "n":
             self.start_search(chat_id, message_id)
+        elif head == "lg":
+            body, markup = ui.login_chooser()
+            self.render(chat_id, message_id, body, markup)
+        elif head == "sd":
+            self.show_sold(chat_id)
+        elif head in ("li", "lp", "sy", "ss", "lo") and len(parts) == 2:
+            store = self.store_for(parts[1])
+            if store is None:
+                return
+            if head == "li":
+                self.start_cookie_login(chat_id, store)
+            elif head == "lp":
+                self.start_cookie_login(chat_id, store, force_paste=True)
+            elif head == "sy":
+                self.import_from_firefox(chat_id, store)
+            elif head == "ss":
+                self.show_session(chat_id, store)
+            else:
+                self.logout(chat_id, store)
         elif head == "l" and len(parts) == 3:
             self.open_list(chat_id, parts[1], int(parts[2]), message_id)
         elif head == "d" and len(parts) == 4:

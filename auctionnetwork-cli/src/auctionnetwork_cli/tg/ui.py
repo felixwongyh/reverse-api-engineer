@@ -103,6 +103,55 @@ def filters_summary(filters: dict) -> str:
     return " · ".join(parts)
 
 
+HELPER_URL = "http://127.0.0.1:8765"
+
+
+def login_chooser() -> tuple[str, dict]:
+    text = (
+        "<b>🔑 导入会员会话</b>\n\n"
+        "选一个站点。Auction Network 的 Silver 就能看银行 / 借款人 / 场地 / E-POS；"
+        "Ng Chan Mau 用来读他们的会员字段和参考号。\n\n"
+        "不导入也能用，只是那些字段显示 🔒。"
+    )
+    markup = {
+        "inline_keyboard": [
+            [button("Auction Network（Silver 够）", "li:an")],
+            [button("Ng Chan Mau", "li:ncm")],
+            [button("🏠 菜单", "m")],
+        ]
+    }
+    return text, markup
+
+
+def login_menu(site: object) -> dict:
+    return {
+        "inline_keyboard": [
+            [url_button("🔗 打开本机登录页", HELPER_URL)],
+            [button("🔑 立即导入", f"li:{site.key}"), button("🦊 从 Firefox 读取", f"sy:{site.key}")],
+            [button("📋 粘贴步骤", f"lp:{site.key}"), button("🔑 会话状态", f"ss:{site.key}")],
+            [button("🚪 退出登录", f"lo:{site.key}"), button("🏠 菜单", "m")],
+        ]
+    }
+
+
+def saved_menu(site: object) -> dict:
+    return {
+        "inline_keyboard": [
+            [button("🔑 会话状态", f"ss:{site.key}"), button("📼 已成交", "sd")],
+            [button("🏠 菜单", "m")],
+        ]
+    }
+
+
+def session_menu(site: object) -> dict:
+    return {
+        "inline_keyboard": [
+            [button("🦊 重新读取", f"sy:{site.key}"), button("🔑 重新导入", f"li:{site.key}")],
+            [button("🚪 退出登录", f"lo:{site.key}"), button("🏠 菜单", "m")],
+        ]
+    }
+
+
 def main_menu(cookie_hint: bool = False, login_hint: bool = False) -> tuple[str, dict]:
     text = (
         "<b>Auction Network 拍卖助手</b>\n\n"
@@ -135,6 +184,7 @@ def main_menu(cookie_hint: bool = False, login_hint: bool = False) -> tuple[str,
         "inline_keyboard": [
             [button("🏠 搜索在售", "n:1"), button("⚙️ 筛选", "f")],
             [button("🎪 拍卖会", "fa"), button("🔔 我的关注", "w:list")],
+            [button("📼 已成交", "sd"), button("🔑 会员登录", "lg")],
         ]
     }
     return text, markup

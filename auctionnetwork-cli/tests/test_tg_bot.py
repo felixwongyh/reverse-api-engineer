@@ -1550,3 +1550,103 @@ class SoldCommandTest(BotHarness):
         self.seed([self.row("conezion-2", "Sold", "Conezion Residences, Putrajaya")])
         self.message("/sold Nothing Like This")
         self.assertIn("没有匹配", self.api.last_text())
+
+
+class LoginButtonsTest(BotHarness):
+    """Everything the login flow needs is a tap, not a typed command."""
+
+    def setUp(self):
+        super().setUp()
+        from auctionnetwork_cli import session
+
+        self.ncm_store = Path(tempfile.mkdtemp()) / "ncm-cookie"
+        self.an_store = Path(tempfile.mkdtemp()) / "an-cookie"
+        os.environ["AUCTIONNETWORK_COOKIE_FILE"] = str(self.ncm_store)
+        os.environ["AUCTIONNETWORK_AN_COOKIE_FILE"] = str(self.an_store)
+        self.addCleanup(os.environ.pop, "AUCTIONNETWORK_COOKIE_FILE", None)
+        self.addCleanup(os.environ.pop, "AUCTIONNETWORK_AN_COOKIE_FILE", None)
+        self.bot.allowed_chats = {"42"}
+        old_dirs = session.FIREFOX_DIRS
+        session.FIREFOX_DIRS = (str(Path(tempfile.mkdtemp())),)
+        self.addCleanup(setattr, session, "FIREFOX_DIRS", old_dirs)
+
+    def last_markup(self):
+        if self.api.edits:
+            return self.api.edits[-1]["markup"]
+        return self.api.messages[-1]["markup"]
+
+    def last_text(self):
+        if self.api.edits:
+            return self.api.edits[-1]["text"]
+        return self.api.messages[-1]["text"]
+
+    def labels(self):
+        return [
+            button["text"]
+            for row in (self.last_markup() or {}).get("inline_keyboard", [])
+            for button in row
+        ]
+
+    def callbacks(self):
+        return [
+            button.get("callback_data") or button.get("url")
+            for row in (self.last_markup() or {}).get("inline_keyboard", [])
+            for button in row
+        ]
+
+    def test_start_menu_offers_login_and_sold(self):
+        self.message("/start")
+        self.assertIn("🔑 会员登录", self.labels())
+        self.assertIn("📼 已成交", self.labels())
+
+    def test_login_button_asks_which_site(self):
+        self.callback("lg")
+        self.assertIn("li:an", self.callbacks())
+        self.assertIn("li:ncm", self.callbacks())
+        self.assertIn("导入会员会话", self.last_text())
+
+    def test_choosing_a_site_offers_the_local_page_and_firefox(self):
+        self.callback("li:an")
+        self.assertIn(ui.HELPER_URL, self.callbacks())
+        self.assertIn("sy:an", self.callbacks())
+        self.assertIn("ss:an", self.callbacks())
+        self.assertIn("lo:an", self.callbacks())
+        self.assertTrue(self.bot.awaiting_cookie(42, "an"))
+
+    def test_paste_steps_button_arms_the_paste_flow(self):
+        self.callback("lp:ncm")
+        self.assertTrue(self.bot.awaiting_cookie(42, "ncm"))
+        self.assertIn("Copy as cURL", self.last_text())
+
+    def test_sync_button_reports_when_firefox_has_nothing(self):
+        self.callback("sy:ncm")
+        self.assertIn("没在这台机器上找到", self.last_text())
+
+    def test_session_button_shows_state_with_actions(self):
+        self.an_store.write_text("laravel_session=abcdefgh\n", encoding="utf-8")
+        self.callback("ss:an")
+        self.assertIn("已保存的", self.last_text())
+        self.assertIn("sy:an", self.callbacks())
+        self.assertIn("lo:an", self.callbacks())
+
+    def test_logout_button_deletes_and_offers_login_again(self):
+        self.an_store.write_text("laravel_session=abcdefgh\n", encoding="utf-8")
+        self.callback("lo:an")
+        self.assertIn("已删除", self.last_text())
+        self.assertFalse(self.an_store.exists())
+        self.assertIn("li:an", self.callbacks())
+
+    def test_sold_button_answers_from_the_archive(self):
+        self.callback("sd")
+        self.assertIn("auction archive scan", self.last_text())
+
+    def test_a_pasted_cookie_reply_carries_the_next_buttons(self):
+        self.callback("lp:ncm")
+        self.message("Cookie: laravel_session=abcdefgh; XSRF-TOKEN=token1234567890", message_id=8)
+        self.assertIn("已保存", self.last_text())
+        self.assertIn("ss:ncm", self.callbacks())
+        self.assertIn("📼 已成交", self.labels())
+
+    def test_unknown_site_key_is_ignored(self):
+        self.callback("ss:zz")
+        self.assertFalse(self.api.edits or self.api.messages)
