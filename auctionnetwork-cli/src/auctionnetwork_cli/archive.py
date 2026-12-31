@@ -53,6 +53,14 @@ COLUMNS = (
 )
 
 
+def humanise_slug(slug: str) -> str:
+    """`residensi-ksl-kangkar-tebrau-81100-johor-bahru-3` → readable-ish address."""
+    parts = [part for part in slug.split("-") if part]
+    while parts and parts[-1].isdigit():
+        parts.pop()
+    return " ".join(part.capitalize() for part in parts)
+
+
 def default_path() -> Path:
     override = os.environ.get("AUCTIONNETWORK_ARCHIVE_FILE")
     if override:
@@ -168,7 +176,10 @@ class Archive:
         sql += " ORDER BY auction_date DESC NULLS LAST, last_seen DESC"
         if limit:
             sql += f" LIMIT {int(limit)}"
-        return [dict(row) for row in self._db.execute(sql, params).fetchall()]
+        rows = [dict(row) for row in self._db.execute(sql, params).fetchall()]
+        for row in rows:
+            row["label"] = row["address"] or humanise_slug(row["slug"])
+        return rows
 
     def stats(self) -> dict:
         total = self._db.execute("SELECT COUNT(*) FROM listings").fetchone()[0]

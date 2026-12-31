@@ -432,7 +432,7 @@ class AuctionNetworkBot:
             if query and by_query:
                 lines = [f"<b>📼 {ui.esc(query)}</b>", "", "档案里没有 Sold 记录："]
                 lines += [f"· {row['status']} · {ui.esc(row['auction_date'] or '—')} · "
-                          f"{ui.money(row['reserved_price'])} · {ui.esc((row['address'] or '')[:70])}"
+                          f"{ui.money(row['reserved_price'])} · {ui.esc((row['label'] or '')[:70])}"
                           for row in by_query]
                 self.api.send_message(chat_id, "\n".join(lines))
                 return
@@ -446,7 +446,7 @@ class AuctionNetworkBot:
         for row in rows:
             lines.append(
                 f"· {ui.esc(row['auction_date'] or '—')} · {ui.money(row['reserved_price'])} · "
-                f"{ui.esc((row['address'] or row['slug'])[:70])}"
+                f"{ui.esc((row['label'] or row['slug'])[:70])}"
             )
         lines += ["", "档案来自公开页面：<b>Sold = 已卖出</b>，只记储备价，成交价是站方 Gold 会员专享，不在这里。"]
         self.api.send_message(chat_id, "\n".join(lines))

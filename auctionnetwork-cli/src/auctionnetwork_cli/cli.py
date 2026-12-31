@@ -2432,7 +2432,7 @@ ARCHIVE_COLUMNS = [
     ("auction_date", "AUCTION", 10),
     ("reserved_price", "RESERVE (RM)", 13),
     ("state", "STATE", 14),
-    ("address", "ADDRESS", 52),
+    ("label", "ADDRESS", 52),
 ]
 
 
@@ -2496,10 +2496,7 @@ def archive_list(store: "past_listings.Archive", args: argparse.Namespace) -> in
     if not rows:
         print("archive is empty for that filter — run `auction archive scan` first", file=sys.stderr)
         return 0
-    prepared = [
-        {**row, "address": (row.get("address") or "")[:52], "auction_date": row.get("auction_date") or "-"}
-        for row in rows
-    ]
+    prepared = [{**row, "auction_date": row.get("auction_date") or "-"} for row in rows]
     print(render_table(ARCHIVE_COLUMNS, prepared))
     print()
     print(f"{len(rows)} row(s). Transacted prices are Gold-only on the site and are not recorded here.")

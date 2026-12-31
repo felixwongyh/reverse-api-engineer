@@ -58,6 +58,12 @@ class ArchiveTest(unittest.TestCase):
         self.assertEqual([r["slug"] for r in self.store.rows(q="jalan demo")], ["demo-house"])
         self.assertEqual(self.store.rows(state="Penang"), [])
 
+    def test_gone_rows_get_a_readable_label(self):
+        self.store.mark_gone("residensi-ksl-kangkar-tebrau-81100-johor-bahru-3")
+        row = self.store.rows()[0]
+        self.assertEqual(row["label"], "Residensi Ksl Kangkar Tebrau 81100 Johor Bahru")
+        self.assertIsNone(row["address"])
+
     def test_stats_count_each_status(self):
         self.store.record(detail(), status="Sold")
         self.store.mark_gone("vanished-house")
