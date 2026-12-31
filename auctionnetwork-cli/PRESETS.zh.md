@@ -318,6 +318,8 @@ Praise Million 只在自家站开拍，而且把 `/properties`、`/events/<id>`�
 auction praise events                  # 在售房产场次（--type all 连车拍）
 auction praise show AMB-270106-1100    # 单场：时间 / 套数 / 银行 / eBidding / 场地
 auction praise find 227984             # AN 这套房落在哪一场（日期 + 时间对）
+auction praise cos --bank MBB          # 该银行卖家的 Conditions of Sale 链接（公开页，只给链接）
+auction praise auction 1279            # 会员 lot 页：字段 + POS 链接（要先 auction praise login）
 ```
 
 bot：详情页 `🔔 Praise 核对`，命中行点「链接」直接开他们的场次页（本工具不代下 PDF）。

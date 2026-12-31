@@ -122,13 +122,15 @@ def login_chooser() -> tuple[str, dict]:
     text = (
         "<b>🔑 导入会员会话</b>\n\n"
         "选一个站点。Auction Network 的 Silver 就能看银行 / 借款人 / 场地 / E-POS；"
-        "Ng Chan Mau 用来读他们的会员字段和参考号。\n\n"
+        "Ng Chan Mau 用来读他们的会员字段和参考号；"
+        "Praise Million 用来读 /auctions/{id} 的 lot 明细（场次和 COS 链接不需要登录）。\n\n"
         "不导入也能用，只是那些字段显示 🔒。"
     )
     markup = {
         "inline_keyboard": [
             [button("Auction Network（Silver 够）", "li:an")],
             [button("Ng Chan Mau", "li:ncm")],
+            [button("Praise Million", "li:praise")],
             [button("🏠 菜单", "m")],
         ]
     }
@@ -521,8 +523,12 @@ def crossref_view(
     source: str,
     footer: str | None = None,
     pos_url_of=None,
+    entry_buttons_of=None,
+    header_lines: list[str] | None = None,
 ) -> tuple[str, dict]:
-    lines = [f"<b>{heading}</b>", esc(truncate(detail.get("address") or "—", 120)), ""]
+    lines = [f"<b>{heading}</b>", esc(truncate(detail.get("address") or "—", 120))]
+    lines.extend(header_lines or [])
+    lines.append("")
     if not matches:
         lines.append(f"{source} 的清单里没有匹配到这套房产。")
         lines.append(empty_hint)
@@ -566,7 +572,9 @@ def crossref_view(
                 buttons.insert(0, button(f"📄 POS {ref}", f"{pos_prefix}:{ref}"))
             elif entry.get("pos_request"):
                 buttons.insert(0, url_button("📄 POS 申请", entry["pos_request"]))
-            rows.append(buttons)
+            if entry_buttons_of:
+                buttons.extend(entry_buttons_of(entry) or [])
+            rows.append(buttons[:4])
         else:
             rows.append([url_button(f"🔗 {ref}", entry["url"])])
     lines.append(footer or f"POS 由 {source} 直接公开，点按钮即可下载 PDF。")
@@ -725,17 +733,133 @@ def ncm_view(
     return "\n".join(lines), {"inline_keyboard": rows}
 
 
-def praise_view(detail: dict, matches: list[dict], back: list[dict] | None = None) -> tuple[str, dict]:
-    return crossref_view(
-        "🔔 Praise Million 公开数据",
+def praise_view(
+    detail: dict,
+    matches: list[dict],
+    back: list[dict] | None = None,
+    cos_row: dict | None = None,
+    signed_in: bool = False,
+) -> tuple[str, dict]:
+    """Praise Million: the event they publish, plus what only a member sees.
+
+    `/events` is public, so the event a lot belongs to is always shown. The lot
+    page (`/auctions/{id}`) needs your own session; the button is offered
+    either way, and says so when no cookie is stored. PDFs stay links.
+    """
+
+    def entry_buttons(entry: dict) -> list[dict]:
+        buttons = []
+        event = entry.get("event") or {}
+        if cos_row and cos_row.get("url"):
+            buttons.append(url_button(f"📄 COS {truncate(cos_row.get('bank') or 'PDF', 16)}", cos_row["url"]))
+        if event.get("event_id"):
+            buttons.append(button("📄 Lot 明细" if signed_in else "🔑 Lot 明细", f"xa:{event['event_id']}"))
+        return buttons
+
+    footer = (
+        "场次来自他们公开的 <code>/events</code>。lot 明细在 <code>/auctions/{id}</code>："
+        "robots.txt 允许，但游客会被 302 到 /login，所以只有存了你的 Praise Cookie 才读得到。"
+        "PDF 一律只给链接，不下载（robots.txt 禁 <code>/*.pdf</code>）。"
+    )
+    if cos_row:
+        footer += "\n📄 COS = 银行卖家 Conditions of Sale（/legal-owners/cos 公开链接）。"
+    text, markup = crossref_view(
+        "🔔 Praise Million",
         detail,
         matches,
         back,
         "xp",
-        "（Praise Million 只公开到场次这一层：他们的 /properties、/events/{id} 都在 robots.txt 的 Disallow 里）",
+        "（他们的场次表只列接下来几场；这一天没有在售场次。lot 明细在会员页 /auctions/{id}，需要你自己的 Cookie）",
         "Praise Million",
-        footer="场次参考号里就带银行 + 日期 + 时间（<code>AMB-270106-1100</code>）；lot 明细和 POS 在他们禁止抓取的页面里，这里只给场次链接。",
+        footer=footer,
+        entry_buttons_of=entry_buttons,
+        header_lines=_an_lot_lines(detail),
     )
+    if not matches:
+        markup["inline_keyboard"].insert(
+            0, [url_button("🔔 他们的场次表", "https://praisemillion.com.my/events")]
+        )
+    return text, markup
+
+
+def _an_lot_lines(detail: dict) -> list[str]:
+    """The Auction Network public facts, next to Praise Million's event."""
+    lines = []
+    reserve = detail.get("reserved_price")
+    when = " ".join(part for part in (detail.get("auction_date"), detail.get("auction_time")) if part)
+    facts = []
+    if reserve:
+        facts.append(f"💰 储备价 RM {reserve:,.0f}")
+    if when:
+        facts.append(f"🗓 {when}")
+    if detail.get("state"):
+        facts.append(esc(detail["state"]))
+    if facts:
+        lines.append(" · ".join(facts))
+    if detail.get("property_type") or detail.get("subtype"):
+        lines.append(f"🏠 {esc(truncate(detail.get('property_type') or detail.get('subtype'), 60))}")
+    return lines
+
+
+def praise_auction_view(event: dict, data: dict, back: list[dict] | None = None) -> tuple[str, dict]:
+    """A member lot page, shown as fields + links. Nothing is downloaded."""
+    ref = (event or {}).get("ref") or (data or {}).get("ref") or "—"
+    when = " ".join(
+        part for part in ((event or {}).get("date"), (event or {}).get("time")) if part
+    )
+    lines = [f"<b>📄 Praise Million · {esc(ref)}</b>"]
+    if when:
+        lines.append(esc(when) + (f" · {(event or {}).get('lots')} 套" if (event or {}).get("lots") else ""))
+    lines.append("")
+
+    fields = (data or {}).get("fields") or {}
+    for label, value in list(fields.items())[:14]:
+        lines.append(f"· <b>{esc(truncate(label, 30))}</b> {esc(truncate(value, 90))}")
+    documents = (data or {}).get("documents") or []
+    if documents:
+        lines.append("")
+        lines.append("<b>文件</b>（点开自己下载）")
+        for document in documents[:6]:
+            lines.append(f"· {esc(truncate(document.get('label') or 'PDF', 40))}")
+    lots = (data or {}).get("lots") or []
+    if lots:
+        lines.append("")
+        lines.append(f"<b>本场 {len(lots)} 个 lot</b>")
+        for lot in lots[:6]:
+            lines.append(f"· {esc(truncate(lot.get('label') or lot.get('url'), 60))}")
+    if not (fields or documents or lots):
+        lines.append(
+            "这一页没有认出字段——可能这个 event 页没有 lot 明细，或者页面结构变了。"
+            f"\n原文摘录：{esc(truncate((data or {}).get('excerpt') or '—', 200))}"
+        )
+    lines.append("")
+    lines.append("PDF 只给链接，不下载（robots.txt 禁 <code>/*.pdf</code>）；页面的 Cookie 是你自己的。")
+
+    rows: list[list[dict]] = []
+    for document in documents[:6]:
+        rows.append([url_button(f"📄 {truncate(document.get('label') or 'PDF', 28)}", document["url"])])
+    for lot in lots[:3]:
+        rows.append([url_button(f"🏠 {truncate(lot.get('label') or 'lot', 28)}", lot["url"])])
+    if (data or {}).get("url"):
+        rows.append([url_button("🔗 原页面", data["url"])])
+    rows.append(_tail_rows(back))
+    return "\n".join(lines).strip(), {"inline_keyboard": rows}
+
+
+def praise_login_view(event: dict | None, back: list[dict] | None = None) -> tuple[str, dict]:
+    ref = (event or {}).get("ref") or "—"
+    lines = [
+        f"<b>🔑 Praise Million · {esc(ref)}</b>",
+        "",
+        "lot 明细在 <code>/auctions/{id}</code>。robots.txt 允许这个路径，但站方对游客直接 302 到 /login，"
+        "所以机器人必须用你自己的会话——它不会替你登录，也不会绕任何限制。",
+        "",
+        "点下面按钮，把浏览器里登录后的 Cookie 交给机器人（只存在你机器上，0600）。"
+        "没有会员也能看场次和 COS 链接，只是看不到 lot 级资料。",
+    ]
+    rows = [[button("🔑 提交 Praise Cookie", "li:praise")]]
+    rows.append(_tail_rows(back))
+    return "\n".join(lines), {"inline_keyboard": rows}
 
 
 def leong_view(detail: dict, matches: list[dict], back: list[dict] | None = None) -> tuple[str, dict]:

@@ -225,6 +225,14 @@ def callback_data(markup):
     ]
 
 
+def button_texts(markup):
+    return [
+        button["text"]
+        for row in (markup or {}).get("inline_keyboard", [])
+        for button in row
+    ]
+
+
 def url_data(markup):
     return [
         button["url"]
@@ -967,12 +975,43 @@ class BotTest(BotHarness):
         self.message("/ncm")
         self.assertIn("用法", self.api.messages[-1]["text"])
 
-    def install_praise(self, matches):
+    def install_praise(self, matches, cos_row=None, signed_in=False, lot_page=None):
         class FakePraise:
             def match(self, date, clock=None, limit=3):
                 return matches
 
+            def cos_for(self, bank, code=None):
+                return cos_row
+
+            def event(self, target):
+                for entry in matches:
+                    event = entry.get("event") or {}
+                    if (event.get("event_id") or "") == str(target) or (entry.get("ref") or "") == str(target):
+                        return event
+                raise NotFound(f"no event {target}")
+
+            def auction(self, target, refresh=False):
+                if lot_page is None:
+                    raise NotFound("会员页要 Cookie")
+                return lot_page
+
+        FakePraise.signed_in = signed_in
         self.bot.praise = FakePraise()
+
+    def praise_match(self, **overrides):
+        entry = {
+            "ref": "AMB-270106-1100",
+            "url": "https://praisemillion.com.my/events/1279",
+            "auction_date": "2027-01-06",
+            "auction_time": "11:00",
+            "title": "11 lots · Property Auction Event",
+            "address": "https://praisemillion.com.my (ONLINE BIDDING ONLY)",
+            "score": 1.0,
+            "event": {"event_id": "1279", "ref": "AMB-270106-1100", "date": "2027-01-06", "time": "11:00", "lots": 11},
+            "detail": {"bank": "AmBank (M) Berhad", "lots": 11, "when": "2027-01-06 11:00"},
+        }
+        entry.update(overrides)
+        return entry
 
     def test_praise_view_shows_the_event_and_a_link_only(self):
         self.install_praise(
@@ -1026,6 +1065,49 @@ class BotTest(BotHarness):
         self.bot.dispatch({"update_id": 2, "message": {"message_id": 6, "chat": {"id": 42}, "text": "/start"}})
         self.assertIn("没能处理完", self.api.messages[-1]["text"])
         self.assertIn("boom", self.api.messages[-1]["text"])
+
+    def test_praise_view_offers_the_cos_and_the_lot_page(self):
+        self.install_praise(
+            [self.praise_match()],
+            cos_row={"bank": "AMBANK", "url": "https://cdn.test/ambank-cos.pdf"},
+        )
+        self.message("/praise demo-property-0")
+        markup = self.api.messages[-1]["markup"]
+        self.assertIn("https://cdn.test/ambank-cos.pdf", url_data(markup))
+        self.assertIn("xa:1279", callback_data(markup))
+
+    def test_lot_button_without_a_cookie_explains_the_login_wall(self):
+        self.install_praise([self.praise_match()])
+        self.message("/praise demo-property-0")
+        self.assertIn("🔑 Lot 明细", button_texts(self.api.messages[-1]["markup"]))
+        self.callback("xa:1279")
+        text = self.api.edits[-1]["text"]
+        self.assertIn("/auctions/{id}", text)
+        self.assertIn("302", text)
+        self.assertIn("li:praise", callback_data(self.api.edits[-1]["markup"]))
+
+    def test_lot_page_is_shown_as_fields_and_links(self):
+        lot_page = {
+            "ref": "AMB-270106-1100",
+            "event_id": "1279",
+            "url": "https://praisemillion.com.my/auctions/1279",
+            "event": {"ref": "AMB-270106-1100", "event_id": "1279"},
+            "fields": {"Reserve Price": "RM 300,000.00", "Lot No.": "12"},
+            "documents": [{"label": "Proclamation of Sale", "url": "https://cdn.test/pos-1279.pdf"}],
+            "lots": [],
+            "excerpt": "",
+            "has_fields": True,
+        }
+        self.install_praise([self.praise_match()], signed_in=True, lot_page=lot_page)
+        self.message("/praise demo-property-0")
+        self.assertIn("📄 Lot 明细", button_texts(self.api.messages[-1]["markup"]))
+        before = len(self.api.documents)
+        self.callback("xa:1279")
+        text = self.api.edits[-1]["text"]
+        self.assertIn("RM 300,000.00", text)
+        self.assertIn("Lot No.", text)
+        self.assertIn("https://cdn.test/pos-1279.pdf", url_data(self.api.edits[-1]["markup"]))
+        self.assertEqual(len(self.api.documents), before, "a PDF must never be downloaded")
 
     def test_praise_button_is_on_the_detail_page(self):
         markup = ui.detail_markup(self.bot.detail_for("demo-property-0"), "tok")

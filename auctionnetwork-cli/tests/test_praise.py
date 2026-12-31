@@ -7,10 +7,15 @@ from pathlib import Path
 from auctionnetwork_cli import cli
 from auctionnetwork_cli.client import NotFound
 from auctionnetwork_cli.praise import (
+    AUCTION_PATH,
     BASE,
+    COS_PATH,
     EVENTS_PATH,
     PraiseClient,
     _clock,
+    login_page,
+    parse_auction,
+    parse_cos,
     parse_datetime,
     parse_events,
 )
@@ -25,15 +30,54 @@ def fixture(name: str) -> str:
     return (FIXTURES / name).read_text(encoding="utf-8")
 
 
-class FakeHttp:
-    """Serves the captured events page and refuses anything but `/events`."""
+COS_PAGE = """
+<ul>
+  <li> RHB BANK : <a href="https://cdn.test/RHB-COS.pdf" target="_blank">[ Click to view file ]</a> </li>
+  <li> MAYBANK : <a href="https://cdn.test/Maybank-COS.pdf" target="_blank">[ Click to view file ]</a> </li>
+  <li> MAYBANK : <a href="https://cdn.test/Maybank-COS.pdf" target="_blank">[ Click to view file ]</a> </li>
+  <li> Not a bank link </li>
+</ul>
+"""
 
-    def __init__(self, page: str | None = None) -> None:
+LOGIN_PAGE = """
+<form method="POST" action="/login">
+  <input name="email">
+  <input type="password" name="password">
+  <a href="/password/reset">Forgot Your Password?</a>
+</form>
+"""
+
+AUCTION_PAGE = """
+<div class="card">
+  <h4>Lot 12 · RPR Matang Malihah II</h4>
+  <table>
+    <tr><th>Reserve Price</th><td>RM 300,000.00</td></tr>
+    <tr><th>Bank</th><td>AmBank (M) Berhad</td></tr>
+  </table>
+  <dl>
+    <dt>Lot No.</dt><dd>12</dd>
+  </dl>
+  <div class="small font-weight-bolder">Solicitor</div>
+  <div class="bg-light">Messrs Foo &amp; Co</div>
+  <a href="https://cdn.test/pos-1279.pdf">Proclamation of Sale</a>
+  <a href="/properties/98765">View lot page</a>
+  <script>var x = 1;</script>
+</div>
+"""
+
+
+class FakeHttp:
+    """Serves the captured events page; anything else must be declared."""
+
+    def __init__(self, page: str | None = None, pages: dict | None = None) -> None:
         self.calls: list[tuple] = []
         self.page = fixture("praise-events.html") if page is None else page
+        self.pages = pages or {}
 
     def get(self, url, params=None):
         self.calls.append((url, dict(params or {})))
+        if url in self.pages:
+            return self.pages[url]
         if url != f"{BASE}{EVENTS_PATH}":
             raise NotFound(f"refusing to fetch {url} (not allowed by robots.txt)")
         return self.page
@@ -173,6 +217,106 @@ class ClientTest(unittest.TestCase):
         self.assertEqual(len(self.http.calls), 1)
 
 
+class ParseCosTest(unittest.TestCase):
+    def test_rows_are_parsed_and_deduplicated(self):
+        rows = parse_cos(COS_PAGE)
+        self.assertEqual([row["bank"] for row in rows], ["MAYBANK", "RHB BANK"])
+        self.assertEqual(rows[0]["url"], "https://cdn.test/Maybank-COS.pdf")
+
+    def test_empty_page(self):
+        self.assertEqual(parse_cos(""), [])
+
+
+class LoginPageTest(unittest.TestCase):
+    def test_a_guest_page_is_recognised(self):
+        self.assertTrue(login_page(LOGIN_PAGE))
+
+    def test_a_lot_page_is_not_a_login_page(self):
+        self.assertFalse(login_page(AUCTION_PAGE))
+
+
+class ParseAuctionTest(unittest.TestCase):
+    def setUp(self):
+        self.data = parse_auction(AUCTION_PAGE, {"ref": AMB_REF, "event_id": "1279"})
+
+    def test_table_definition_list_and_bold_labels_are_all_read(self):
+        self.assertEqual(self.data["fields"]["Reserve Price"], "RM 300,000.00")
+        self.assertEqual(self.data["fields"]["Bank"], "AmBank (M) Berhad")
+        self.assertEqual(self.data["fields"]["Lot No."], "12")
+        self.assertEqual(self.data["fields"]["Solicitor"], "Messrs Foo & Co")
+
+    def test_pdf_is_kept_as_a_link_only(self):
+        self.assertEqual(
+            self.data["documents"],
+            [{"label": "Proclamation of Sale", "url": "https://cdn.test/pos-1279.pdf"}],
+        )
+
+    def test_lot_links_are_kept(self):
+        self.assertEqual(self.data["lots"], [{"label": "View lot page", "url": "/properties/98765"}])
+
+    def test_excerpt_drops_scripts(self):
+        self.assertNotIn("var x", self.data["excerpt"])
+        self.assertIn("Reserve Price", self.data["excerpt"])
+
+    def test_event_context_is_attached(self):
+        self.assertEqual(self.data["ref"], AMB_REF)
+        self.assertEqual(self.data["url"], f"{BASE}{AUCTION_PATH}/1279")
+        self.assertTrue(self.data["has_fields"])
+
+
+class CosForTest(unittest.TestCase):
+    def setUp(self):
+        self.client = PraiseClient(http=FakeHttp(pages={f"{BASE}{COS_PATH}": COS_PAGE}))
+
+    def test_bank_name(self):
+        self.assertEqual(self.client.cos_for("RHB Bank Berhad")["bank"], "RHB BANK")
+
+    def test_three_letter_code(self):
+        self.assertEqual(self.client.cos_for(None, "MBB")["bank"], "MAYBANK")
+
+    def test_bare_code_in_the_bank_slot(self):
+        self.assertEqual(self.client.cos_for("MBB")["bank"], "MAYBANK")
+
+    def test_a_bank_they_do_not_list(self):
+        self.assertIsNone(self.client.cos_for("Bank Islam Malaysia Berhad", "BIMB"))
+
+    def test_nothing_to_match(self):
+        self.assertIsNone(self.client.cos_for(None))
+
+    def test_the_page_is_fetched_once(self):
+        self.client.cos_for("RHB Bank Berhad")
+        self.client.cos_for("RHB Bank Berhad")
+        self.assertEqual(len(self.client.http.calls), 1)
+
+
+class AuctionTest(unittest.TestCase):
+    def test_the_member_page_is_read(self):
+        http = FakeHttp(pages={f"{BASE}{AUCTION_PATH}/1279": AUCTION_PAGE})
+        client = PraiseClient(http=http)
+        data = client.auction("1279")
+        self.assertEqual(data["fields"]["Lot No."], "12")
+        self.assertEqual(
+            [url for url, _p in http.calls], [f"{BASE}{EVENTS_PATH}", f"{BASE}{AUCTION_PATH}/1279"]
+        )
+
+    def test_the_member_page_is_cached(self):
+        http = FakeHttp(pages={f"{BASE}{AUCTION_PATH}/1279": AUCTION_PAGE})
+        client = PraiseClient(http=http)
+        client.auction("1279")
+        client.auction("1279")
+        self.assertEqual(len(http.calls), 2)
+
+    def test_a_guest_is_told_about_the_login_wall(self):
+        http = FakeHttp(pages={f"{BASE}{AUCTION_PATH}/1279": LOGIN_PAGE})
+        with self.assertRaises(NotFound) as caught:
+            PraiseClient(http=http).auction("1279")
+        self.assertIn("会员", str(caught.exception))
+
+    def test_signed_in_reflects_the_cookie(self):
+        self.assertFalse(PraiseClient(http=FakeHttp()).signed_in)
+        self.assertTrue(PraiseClient(cookie="praise_million_auction_house_session=x").signed_in)
+
+
 class CliTest(unittest.TestCase):
     def run_cli(self, argv, client, an_client=None):
         out, err = io.StringIO(), io.StringIO()
@@ -227,6 +371,39 @@ class CliTest(unittest.TestCase):
         code, _out, err = self.run_cli(["praise", "show", "MBB-270101-1000"], self.client())
         self.assertEqual(code, 1)
         self.assertIn("no upcoming event", err)
+
+    def cos_client(self):
+        return PraiseClient(http=FakeHttp(pages={f"{BASE}{COS_PATH}": COS_PAGE}))
+
+    def test_cos_lists_the_links(self):
+        code, out, err = self.run_cli(["praise", "cos"], self.cos_client())
+        self.assertEqual(code, 0)
+        self.assertIn("https://cdn.test/Maybank-COS.pdf", out)
+        self.assertIn("robots.txt", err)
+
+    def test_cos_for_one_bank(self):
+        code, out, _err = self.run_cli(["praise", "cos", "--bank", "MBB"], self.cos_client())
+        self.assertEqual(code, 0)
+        self.assertIn("MAYBANK", out)
+        self.assertNotIn("RHB BANK", out)
+
+    def test_cos_unknown_bank(self):
+        code, _out, err = self.run_cli(["praise", "cos", "--bank", "Bank Islam"], self.cos_client())
+        self.assertEqual(code, 1)
+        self.assertIn("Conditions of Sale", err)
+
+    def test_auction_prints_fields_and_links(self):
+        client = PraiseClient(http=FakeHttp(pages={f"{BASE}{AUCTION_PATH}/1279": AUCTION_PAGE}))
+        code, out, _err = self.run_cli(["praise", "auction", "1279"], client)
+        self.assertEqual(code, 0)
+        self.assertIn("Reserve Price: RM 300,000.00", out)
+        self.assertIn("📄 Proclamation of Sale: https://cdn.test/pos-1279.pdf", out)
+
+    def test_auction_json(self):
+        client = PraiseClient(http=FakeHttp(pages={f"{BASE}{AUCTION_PATH}/1279": AUCTION_PAGE}))
+        code, out, _err = self.run_cli(["praise", "auction", "1279", "--json"], client)
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(out)["fields"]["Bank"], "AmBank (M) Berhad")
 
     def test_no_subcommand_prints_usage(self):
         code, _out, err = self.run_cli(["praise"], self.client())

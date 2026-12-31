@@ -568,9 +568,9 @@ PAH             PAH42549(3)  SOFO · 829 sqft · Freehold · Ready
 
 Telegram：详情页 `🏠 PAH 核对` 按钮或 `/pah 227984`；命中行的 `📄 POS` 是回调按钮，点了直接把 PDF 发进聊天。
 
-### 交叉核对 Praise Million（场次参考号 + 场次时间 + 本场套数）
+### 交叉核对 Praise Million（场次参考号 + 银行 COS + 会员 lot 页）
 
-Praise Million（古晋，`082-349 069`）只在自己的站上开拍。他们把 **lot 明细和 POS 全部挡在 robots.txt 外**：
+Praise Million（古晋，`082-349 069`）只在自己的站上开拍。他们的 `robots.txt` 限制很细：
 
 ```
 User-agent: *
@@ -586,9 +586,17 @@ Disallow: /index.php
 Crawl-delay: 10
 ```
 
-`/properties`（房源列表 + 每套详情）、`/events/<id>`（View Listing 指向的场次页）、`/*.pdf`（POS / 传单）全在 `Disallow` 里，`Crawl-delay` 还要求 10 秒 —— 所以这个来源**只读 `/events` 这一页**（没有结尾斜杠，不在 `/events/` 的规则里），本工具也从不请求上面那些路径。
+逐条读下来，能读的其实有三块，工具就只用这三块：
 
-那一页是 Laravel 服务端渲染的，每场一张卡片：
+| 路径 | 状态 | 用途 |
+|---|---|---|
+| `/events`（无结尾斜杠） | ✅ 允许 | 场次卡片：参考号 / 日期时间 / 套数 / 场地 / eBidding |
+| `/legal-owners/cos` | ✅ 允许 | 每家银行卖家的 **Conditions of Sale** PDF 链接 |
+| `/auctions/<id>` | ✅ 允许（但**站方 302 到 `/login`**） | 会员 lot 明细：储备价 / 银行 / lot 号 / POS 链接 |
+| `/properties`、`/properties/<id>`、`/events/<id>` | ❌ Disallow | 从不请求 |
+| `/*.pdf` | ❌ Disallow | **从不下载**，只把链接给你 |
+
+`/events` 是 Laravel 服务端渲染的，每场一张卡片：
 
 | 卡片字段 | 例子 |
 |---|---|
@@ -600,9 +608,13 @@ Crawl-delay: 10
 | Auction Venue | `https://praisemillion.com.my (ONLINE BIDDING ONLY)` |
 
 ```bash
-auction praise events                  # 在售的「Property Auction Event」（默认只看房产，--type all 连车拍一起）
+auction praise events                  # 在售的「Property Auction Event」（--type all 连车拍一起）
 auction praise show AMB-270106-1100    # 单场：日期时间 / 套数 / 银行 / eBidding / 场地 / 链接
 auction praise find 227984             # AN 这套房落在他们哪一场（按日期 + 时间对）
+auction praise cos                     # 各家银行的 Conditions of Sale 链接（公开页）
+auction praise cos --bank MBB          # 只查一家：MBB / MAYBANK / RHB / PBB / HLBB …
+auction praise login                   # 导入你自己浏览器的 Praise Cookie（可选）
+auction praise auction 1279            # 会员 lot 页：字段 + PDF 链接（要有 Cookie）
 ```
 
 真实对照（AN 的古晋房源 ↔ Praise Million 的场次）：
@@ -620,11 +632,12 @@ Praise Million 场次（他们只公开到场次这一层）
 
 要点：
 
-- **参考号本身就是校验值**：`RHB-270105-1430` = RHB 银行 / 2027-01-05 / 14:30，和 AN 的场次时间一对就对上；`Lots` 还告诉你这一场一共几套（这套 AN 房源所在场次只有 2 套）。
-- **粒度到场次为止**：他们不公开单套的地址 / 储备价 / POS（都在禁抓的页面里），所以这里不提供 `pos` 子命令，也不下任何 PDF；要看单套明细请在他们站上人工打开。
-- **Crawl-delay: 10 是硬要求**：`praise` 子命令默认 `--delay 10`，进程内还缓存 10 分钟，bot 反复点不会反复请求。
+- **参考号本身就是校验值**：`RHB-270105-1430` = RHB 银行 / 2027-01-05 / 14:30，和 AN 的场次时间一对就对上；`Lots` 还告诉你这一场一共几套。
+- **`/auctions/<id>` 是会员页，不是被挡，是需要登录**：匿名请求会 `302` 到 `/login`（工具会直说，不会假装「页面没数据」）。想让 bot 读它，就 `auction praise login` 或 bot 里点 `🔑 提交 Praise Cookie` —— 用你自己的会话，工具不登录、不绕任何限制。
+- **PDF 一律只给链接**：`/*.pdf` 在 `Disallow` 里，所以 POS / COS / 传单都只显示 URL，点开由你的浏览器下载。
+- **Crawl-delay: 10 是硬要求**：`praise` 子命令默认 `--delay 10`，场次页 / COS 页 / lot 页各自在进程内缓存 10 分钟，bot 反复点不会反复请求。
 
-bot：详情页的 `🔔 Praise 核对` 按钮或 `/praise 227984`，命中行只给「链接」按钮（`/events/<id>`），没有 POS 回调。
+bot：详情页的 `🔔 Praise 核对` 按钮或 `/praise 227984`，命中行给三个按钮 —— `🔗 网页`（场次页）、`📄 COS <银行>`（该银行的 Conditions of Sale 链接）、`📄 Lot 明细`（`xa:<event id>`，没 Cookie 时变成 `🔑` 并说明登录墙）。
 
 ### 交叉核对 Ng Chan Mau & Co（自家储备价 + 降价 + POS 标记）
 
@@ -873,7 +886,7 @@ set "TELEGRAM_ALLOWED_CHATS=123456789"
 | 还没导入 Cookie 时，`/start` 菜单底部会提一句 | 一句话提示「会员字段还没打开，`/ncm login`」，导入后自动消失（不打扰） |
 | 详情页 `🏠 PAH 核对` / `/pah 227984` | 用 Property Auction House 在 eBid 上的公开数据补银行、律师行、储备价、场次 |
 | PAH 核对页 `📄 POS` | 直接把 PAH 公开的 POS PDF 发到聊天里 |
-| 详情页 `🔔 Praise 核对` / `/praise 227984` | 用 Praise Million 自己的场次表核对参考号 / 场次时间 / 本场套数（只到场次这一层） |
+| 详情页 `🔔 Praise 核对` / `/praise 227984` | 用 Praise Million 自己的场次表核对参考号 / 场次时间 / 本场套数；再给银行 COS 链接和会员 lot 页（`/auctions/<id>`，要你自己的 Cookie） |
 | 详情页 `🏦 NCM 核对` / `/ncm 227984` | 用 Ng Chan Mau 自家清单补他家储备价、原价（降过多少）、面积、有没有 POS；命中后再读详情页补定金、场地、房/卫 |
 | `/watch state=Selangor type=Terrace max=300000` | 关注条件，有新上架 / 降价 / 改期就推送 |
 | `/watches` / `/unwatch 1` / `/unwatch all` | 管理关注 |
@@ -995,7 +1008,7 @@ src/auctionnetwork_cli/palma.py   Palma（BidNow 租户）：列表 / 详情 / �
 src/auctionnetwork_cli/ncm.py     Ng Chan Mau：列表卡片 / 关键词过滤 / 地址打分 / 详情页（含会员视图）
 src/auctionnetwork_cli/session.py 你导入的会话 Cookie：解析 / 0600 落盘 / 自动带上
 src/auctionnetwork_cli/pah.py     PAH（ebid.auctions.com.my）：在拍清单 / 场次 / 银行 / 公开 POS
-src/auctionnetwork_cli/praise.py  Praise Million：场次表（参考号 / 时间 / 套数），lot 级页面 robots 禁止抓取
+src/auctionnetwork_cli/praise.py  Praise Million：场次表 + 银行 COS 链接 + 会员 lot 页（/auctions/<id>，只读你自己的会话，PDF 只给链接）
 src/auctionnetwork_cli/cli.py     命令行与输出格式（search/show/history/photos/docs/fairs/fair/fair-for/calendar/lookups/ehsan/rajan/vision/leong/arena/heritage/palma/pah/ncm/praise）
 src/auctionnetwork_cli/tg/api.py  Telegram Bot API（getUpdates / sendMessage / sendPhoto / sendDocument）
 src/auctionnetwork_cli/tg/ui.py   消息文本与 inline keyboard
@@ -1023,14 +1036,14 @@ src/auctionnetwork_cli/tg/bot.py  命令与按钮的分发逻辑
   | palma.bidnow.my | 200 | `Disallow: /beta/`（BidNow 自己的，其余全放） | `/properties/auction`、`/auction-property/…`、`/files/upload/ap/…pdf` | 允许 |
   | ebid.auctions.com.my | 200 | 无 `User-agent` 规则（只有 Cloudflare 的 content-signal 注释） | `/AuctionBackend/pub/…`、`/AuctionBackend/asset-property/pub/…` | 允许 |
   | ngchanmau.com | 200 | `Allow: /` + `Content-Signal: search=yes,ai-train=yes,use=reference`；一批具名 AI 爬虫（Perplexity-User、Claude-User、ChatGPT-User、FireCrawl…）整站 `Disallow: /` | `/property`、`/property/?page=N`、`/property/search`（只读卡片） | 允许；整站另有 Cloudflare WAF，被封时不绕过 |
-  | praisemillion.com.my | 200 | `Disallow: /search`、`/admin/`、`/api/`、`/*.pdf`、`/vehicles`、`/properties`、`/marketings`、`/events/`、`/index.php`；`Crawl-delay: 10` | 只读 `/events`（无结尾斜杠）；lot 页、POS 一律不请求 | 严格按规则执行 |
+  | praisemillion.com.my | 200 | `Disallow: /search`、`/admin/`、`/api/`、`/*.pdf`、`/vehicles`、`/properties`、`/marketings`、`/events/`、`/index.php`；`Crawl-delay: 10` | 读 `/events` 与 `/legal-owners/cos`；`/auctions/<id>` 只在你有会话时读（游客被站方 302 到 /login）；`/properties`、`/events/<id>`、`/*.pdf` 从不请求 | 严格按规则执行 |
 
 - 关于 Arena：`robots.txt` 里**没有“路径级”的 AI 爬虫规则**。给 AI 爬虫的那 30 多组（GPTBot、ClaudeBot、CCBot、Bytespider、Google-Extended、MistralAI-Training 等）每组都是 `Disallow: /`，也就是**整站**，而且只约束这些具名 UA —— 本工具发的是普通 Chrome UA，不是这些产品 token，所以那 30 多组对我们不生效。约束本工具的是 `*` 那组：一段 Cloudflare 托管的 `Allow: /` + `Content-Signal`，另一段站点自己的白名单（`/properties`、`/property/`、`/listing`、各州 `*-listing`、`/media/property/` 等）+ `Disallow: /bid-register-lot` + 末尾 `Disallow: /`。
 - 按 RFC 9309 合并两组 `*` 后做最长匹配、平手时 allow 胜，`Allow: /` 与 `Disallow: /` 同长度 → `/pos/<id>`、`/pos-pdf` 对本工具是**允许**的；真正被挡的只有 `/bid-register-lot`，本工具从不请求它。所以 `auction arena pos <lot>` 默认直接把 PDF 下下来（`-o` 指定目录），bot 的 `📄 POS` 也直接把文件发到聊天里。想要“只看链接、由浏览器下载”的保守模式就加 `--link`。
 - 需要说明的是：robots.txt 判断的是**发请求的客户端**，不是“谁想读”。本工具是脚本发的 HTTP 请求（带普通浏览器 UA），属于 `*` 管辖；具名 AI 爬虫那 30 多组之所以不适用，是因为它们只匹配特定产品 token，而不是因为“读它的不是机器人”。另外站点把 `/pos-request` 特意 `Allow` 却没列 `/pos-pdf`，从白名单看像是只想公开申请页；这一层是站点自己的 robots 写得自相矛盾（`Allow: /` 与 `Disallow: /` 并存），按标准以最长匹配 + allow 优先为准，此处按标准执行。
 - 关于 PAH 的两套站点：拍卖数据在 `ebid.auctions.com.my`，它的 `robots.txt` 只有一段 Cloudflare content-signal 注释（`search` / `ai-input` / `ai-train` 的说明），**没有任何 `User-agent` 规则**，所以我们读的 `/AuctionBackend/...` 都没有被限制。官网 `www.auctions.com.my` 是 Next.js，它的 `robots.txt` 反而很严：`Disallow: /api/`、`/_next/`、`*.json`、`/*?*`（所有带查询串的 URL），所以本工具**从不请求官网**（它的搜索页是纯前端渲染，带了查询串也抓不到东西）；能用的公开入口只有 `urllist.txt` / `sitemap.xml`，但那些页面缺银行/日期/POS，价值不如 eBid 的 API。
 - 关于 Ng Chan Mau：`robots.txt` 对 `*` 是 `Allow: /`，具名 AI 爬虫那批都是整站 `Disallow: /`（只匹配它们自己的产品 token，本工具发的是普通 Chrome UA 的脚本请求）。但他们的网站整站套 Cloudflare WAF：从这台机器请求 `/property`、`/property/search`、连 `cdn.ngchanmau.com` 的图片都是 `403 Sorry, you have been blocked`（只有 `robots.txt` 放行）。这是来源网络被防火墙拦，不是 robots 限制，本工具**不做任何绕过**（不解 JS challenge、不伪装 TLS 指纹、不换别人家的 UA），只把它变成可读的报错 + `--html` 离线解析通道。能读两层：列表卡片（储备价、原价/降价、`Auc Doc`、面积、地契）和详情页（定金、场地+地址、房/卫、项目资料、JSON-LD 里的场次时间）。`Plaintiff / Assignee`、`Defendant / Assignor`（以及登录后才出现的 `Reference No.` 和门牌号）是会员字段：在线抓取只显示 `🔒`，你自己另存的登录页面默认就会解析出这些字段（网络抓取仍然匿名，不登录、不代取）；POS 是 `POST /property/pos-request` 的申请表，不是公开文件，所以没有 `pos` 子命令。
-- 关于 Praise Million：`praisemillion.com.my` 的 `robots.txt` 是这个项目里**限制最严的一家** —— `/properties`（房源列表与详情）、`/events/<id>`（场次清单）、`/*.pdf`（POS、传单）全部 `Disallow`，还带 `Crawl-delay: 10`。所以本工具只读 `/events` 这一页（服务器渲染的场次卡片），lot 级别一概不抓、PDF 一概不下；`auction praise` 的默认 `--delay` 就是 10 秒，并且只在进程内缓存这一页。能给出的就是「这套 AN 房源落在他们哪一场、场次参考号、时间、本场几套、场地」。
+- 关于 Praise Million：`praisemillion.com.my` 的 `robots.txt` 是这个项目里**限制最严的一家** —— `/properties`（房源列表与详情）、`/events/<id>`（场次清单）、`/*.pdf`（POS、传单）全部 `Disallow`，还带 `Crawl-delay: 10`。允许的路径里，`/events` 给场次（参考号 / 时间 / 套数 / 场地），`/legal-owners/cos` 给每家银行的 Conditions of Sale 链接，`/auctions/<id>` 是**会员页**：robots 允许，但站方对游客直接 `302` 到 `/login`，所以只有你自己导入 Praise Cookie 之后才读 —— 工具不登录、不绕限制。PDF 一概不下载，只把链接给你，点开用浏览器自己下。
 - 关于 Palma：`palma.bidnow.my` 的 `robots.txt` 就是 BidNow 主站那份 —— `User-agent: *` 只有 `Disallow: /beta/`，`/properties/auction`、`/auction-property/…` 和 `/files/upload/ap/…pdf` 都不在限制里，所以 POS 默认直接下载（`--link` 可只给链接）。POS 是公开文件（匿名 HTTP 200 `application/pdf`，没有水印），和 AuctionNetwork 上会员才能下载的原件是两回事 —— 本工具不碰拍卖行的会员内容，只读每家自己公开的那份。
 - 关于 Heritage：`robots.txt` 只有 `User-agent: *` 一组，`Disallow: /assets/*`，其余路径默认允许。POS PDF 全部落在 `/assets/uploads/pos/`，正好被挡，所以 `auction heritage pos` 只打印链接（由浏览器打开），bot 里也是 URL 按钮，不代下载。
 - `auctionfair.my` 和 Arena 一样是 Cloudflare 那套 `Content-Signal: search=yes,ai-train=no,use=reference` + 具名 AI 爬虫整站 `Disallow`。这个工具是查房用的：读公开页面、抽字段、给人看，不把内容拿去训练模型，所以跟 `ai-train=no` 不冲突；请求间隔默认 0.5s。

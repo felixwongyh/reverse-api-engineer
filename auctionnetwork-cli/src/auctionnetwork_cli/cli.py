@@ -652,7 +652,7 @@ def build_parser() -> argparse.ArgumentParser:
     praise_sub = praise.add_subparsers(dest="praise_command")
 
     praise_events = praise_sub.add_parser(
-        "events", help="their upcoming auction events (the only page their robots.txt lets us read)"
+        "events", help="their upcoming auction events (the public /events page)"
     )
     praise_events.add_argument("--type", dest="event_kind", choices=("property", "vehicle", "all"), default="property")
     praise_events.add_argument("--refresh", action="store_true", help="ignore the in-process cache")
@@ -665,6 +665,45 @@ def build_parser() -> argparse.ArgumentParser:
     praise_show.add_argument("--json", action="store_true")
     praise_show.add_argument("--delay", type=float, default=10.0)
     praise_show.add_argument("--timeout", type=float, default=40.0)
+
+    praise_cos = praise_sub.add_parser(
+        "cos", help="per-bank sellers' Conditions of Sale links (public /legal-owners/cos page)"
+    )
+    praise_cos.add_argument("--bank", help="only the row for this bank (name or three-letter code)")
+    praise_cos.add_argument("--refresh", action="store_true", help="ignore the in-process cache")
+    praise_cos.add_argument("--json", action="store_true")
+    praise_cos.add_argument("--delay", type=float, default=10.0)
+    praise_cos.add_argument("--timeout", type=float, default=40.0)
+
+    praise_auction = praise_sub.add_parser(
+        "auction",
+        help="the member lot page /auctions/<id> (needs your own Praise Million cookie)",
+    )
+    praise_auction.add_argument("target", help="event reference like AMB-270106-1100, or the numeric event id")
+    praise_auction.add_argument("--refresh", action="store_true")
+    praise_auction.add_argument("--json", action="store_true")
+    praise_auction.add_argument("--delay", type=float, default=10.0)
+    praise_auction.add_argument("--timeout", type=float, default=40.0)
+    praise_auction.add_argument(
+        "--cookie",
+        default=os.environ.get("AUCTIONNETWORK_PRAISE_COOKIE"),
+        help="your own praisemillion.com.my session cookie (defaults to the stored one)",
+    )
+
+    praise_login = praise_sub.add_parser(
+        "login", help="import the Praise Million session cookie from your own browser"
+    )
+    praise_login.add_argument("--file", help="read the cookie from this file instead of stdin")
+    praise_login.add_argument(
+        "--firefox",
+        nargs="?",
+        const="",
+        metavar="COOKIES_SQLITE",
+        help="read this site's cookies straight out of your own Firefox profile",
+    )
+    praise_login.add_argument("--print", dest="show", action="store_true")
+    praise_sub.add_parser("logout", help="forget the stored Praise Million cookie")
+    praise_sub.add_parser("session", help="show whether a Praise Million cookie is stored")
 
     praise_find = praise_sub.add_parser(
         "find", help="which Praise Million event an AuctionNetwork lot belongs to (same date + time)"
@@ -1856,6 +1895,7 @@ def cmd_cross(args: argparse.Namespace) -> int:
 LOGIN_COMMANDS = {
     "an": ("auction login", "auction show <房产>", "auction logout"),
     "ncm": ("auction ncm login", "auction ncm show 155336", "auction ncm logout"),
+    "praise": ("auction praise login", "auction praise auction 1279", "auction praise logout"),
 }
 
 
@@ -2017,7 +2057,8 @@ def cmd_ncm(args: argparse.Namespace) -> int:
 
 
 def make_praise(args: argparse.Namespace) -> PraiseClient:
-    return PraiseClient(http=HttpClient(delay=args.delay, timeout=args.timeout))
+    cookie = getattr(args, "cookie", None) or session.PRAISE_STORE.load()
+    return PraiseClient(http=HttpClient(cookie=cookie, delay=args.delay, timeout=args.timeout))
 
 
 def _praise_when(event: dict) -> str:
@@ -2073,12 +2114,61 @@ def cmd_praise_find(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_praise_cos(args: argparse.Namespace) -> int:
+    client = make_praise(args)
+    if args.bank:
+        row = client.cos_for(args.bank)
+        rows = [row] if row else []
+    else:
+        rows = client.cos(refresh=args.refresh)
+    if args.json:
+        print(json.dumps({"conditions_of_sale": rows, "count": len(rows)}, indent=2, ensure_ascii=False))
+        return 0 if rows else 1
+    if not rows:
+        print("没找到对应的 Conditions of Sale（他们只列了部分银行）", file=sys.stderr)
+        return 1
+    for row in rows:
+        print(f"{row['bank']:<42} {row['url']}")
+    print("\nPDF 只给链接，不下载：他们的 robots.txt 禁 /*.pdf。", file=sys.stderr)
+    return 0
+
+
+def cmd_praise_auction(args: argparse.Namespace) -> int:
+    client = make_praise(args)
+    detail = client.auction(args.target, refresh=args.refresh)
+    if args.json:
+        print(json.dumps(detail, indent=2, ensure_ascii=False))
+        return 0
+    event = detail.get("event") or {}
+    print(f"Praise Million {event.get('ref') or detail.get('ref') or '-'} · /auctions/{detail.get('event_id')}")
+    for label, value in (detail.get("fields") or {}).items():
+        print(f"  {label}: {value}")
+    for document in detail.get("documents") or []:
+        print(f"  📄 {document['label']}: {document['url']}")
+    for lot in detail.get("lots") or []:
+        print(f"  🏠 {lot['label'] or lot['url']}: {lot['url']}")
+    if not detail.get("has_fields"):
+        print(f"（页面里没认出字段）摘录：{detail.get('excerpt') or '-'}")
+    print("\nPDF 只给链接，不下载：他们的 robots.txt 禁 /*.pdf。")
+    return 0
+
+
 def cmd_praise(args: argparse.Namespace) -> int:
     sub = getattr(args, "praise_command", None)
     if sub == "find":
         return cmd_praise_find(args)
+    if sub == "cos":
+        return cmd_praise_cos(args)
+    if sub == "auction":
+        return cmd_praise_auction(args)
+    if sub == "login":
+        return cmd_login(args, session.PRAISE_STORE)
+    if sub == "logout":
+        return cmd_logout(args, session.PRAISE_STORE)
+    if sub == "session":
+        return cmd_session(args, session.PRAISE_STORE)
     if sub not in ("events", "show"):
-        print("usage: auction praise {events,show,find} ...", file=sys.stderr)
+        print("usage: auction praise {events,show,find,cos,auction,login,logout,session} ...", file=sys.stderr)
         return 2
     client = make_praise(args)
     if sub == "show":

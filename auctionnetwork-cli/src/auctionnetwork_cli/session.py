@@ -4,7 +4,8 @@ The tool never signs in: you log in in a browser once, hand over the resulting
 cookie, and every later run reuses it. The file lives outside the repository
 with 0600 permissions and is never printed in full.
 
-Two sites, one mechanism: AuctionNetwork (``AN``) and Ng Chan Mau (``NCM``).
+Three sites, one mechanism: AuctionNetwork (``AN``), Ng Chan Mau (``NCM``) and
+Praise Million (``PRAISE``, for their member-only lot pages).
 """
 
 from __future__ import annotations
@@ -72,6 +73,20 @@ AN = Site(
     login_url="https://www.auctionnetwork.com.my/login",
     session_names=("laravel_session",),
     session_prefixes=("remember_web_",),
+)
+
+
+# /auctions/<id> redirects to /login for guests, so the lot details need your own
+# session. Nothing is bypassed: the cookie is one your browser already has.
+PRAISE = Site(
+    key="praise",
+    label="Praise Million",
+    domain="praisemillion.com.my",
+    filename="praise-cookie",
+    env="AUCTIONNETWORK_PRAISE_COOKIE_FILE",
+    login_url="https://praisemillion.com.my/login",
+    session_names=("praise_million_auction_house_session", "laravel_session"),
+    session_prefixes=("praise_million_auction_house_session", "remember_web_"),
 )
 
 
@@ -243,6 +258,7 @@ class Store:
 
 NCM_STORE = Store(NCM)
 AN_STORE = Store(AN)
+PRAISE_STORE = Store(PRAISE)
 
 # The Ng Chan Mau helpers stay module-level: older callers and docs use them.
 STORE_ENV = NCM.env

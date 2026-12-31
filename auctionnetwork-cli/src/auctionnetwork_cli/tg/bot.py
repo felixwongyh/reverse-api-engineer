@@ -70,7 +70,7 @@ class AuctionNetworkBot:
         self.heritage = HeritageClient()
         self.palma = PalmaClient(cache_dir=getattr(client, "_cache_dir", None))
         self.pah = PahClient()
-        self.praise = PraiseClient()
+        self.praise = PraiseClient(cookie=cookies.PRAISE_STORE.load())
         self.ncm = self._make_ncm()
         self._filters: dict[Any, dict] = {}
         self._cookie_wait: dict[tuple[Any, str], float] = {}
@@ -369,10 +369,14 @@ class AuctionNetworkBot:
         if not open_waits:
             return None
         _deadline, (_chat, site) = max(open_waits)
-        return cookies.AN_STORE if site == "an" else cookies.NCM_STORE
+        return self.store_for(site) or cookies.NCM_STORE
 
     def store_for(self, key: str) -> Store | None:
-        return {"an": cookies.AN_STORE, "ncm": cookies.NCM_STORE}.get(key)
+        return {
+            "an": cookies.AN_STORE,
+            "ncm": cookies.NCM_STORE,
+            "praise": cookies.PRAISE_STORE,
+        }.get(key)
 
     def start_cookie_login(self, chat_id: Any, store: Store, force_paste: bool = False) -> None:
         if not self.allowed_chats:
@@ -687,7 +691,9 @@ class AuctionNetworkBot:
                 if not rest:
                     self.api.send_message(
                         chat_id,
-                        "用法：<code>/praise 227984</code> — 用 Praise Million 自己的场次表核对这套房落在哪一场（参考号里就带银行 + 日期 + 时间，还有本场几套）",
+                        "用法：<code>/praise 227984</code> — 用 Praise Million 公开的场次表核对这套房落在哪一场"
+                        "（参考号里就带银行 + 日期 + 时间，还有本场几套），再给该银行的 COS 链接；"
+                        "lot 明细在会员页 /auctions/{id}，存了你自己的 Praise Cookie 才读得到，PDF 只给链接。",
                     )
                 else:
                     slug = self._slug_for(chat_id, rest)
@@ -869,6 +875,8 @@ class AuctionNetworkBot:
     def reload_client(self, store: Store) -> None:
         if store.site.key == "an":
             self.client = self.make_an_client()
+        elif store.site.key == "praise":
+            self.praise = PraiseClient(cookie=store.load())
         else:
             self.ncm = self._make_ncm()
 
@@ -879,6 +887,15 @@ class AuctionNetworkBot:
             if (self.client.http._cookie or None) != stored:
                 self.client = self.make_an_client()
         self.sync_ncm_cookie()
+        self.sync_praise_cookie()
+
+    def sync_praise_cookie(self) -> None:
+        """Pick up a Praise cookie pasted while the bot is running."""
+        if not isinstance(self.praise, PraiseClient):
+            return
+        stored = cookies.PRAISE_STORE.load()
+        if (self.praise.http._cookie or None) != stored:
+            self.praise = PraiseClient(cookie=stored)
 
     def _make_ncm(self) -> NcmClient:
         return NcmClient(http=HttpClient(cookie=cookies.load(), delay=1.0))
@@ -929,7 +946,50 @@ class AuctionNetworkBot:
             self.render(chat_id, message_id, f"⚠️ Praise Million 查询失败: {ui.esc(exc)}", None)
             return
         back = [ui.button("« 返回详情", f"u:{self.token('property', detail.get('slug') or slug)}")]
-        body, markup = ui.praise_view(detail, matches, back)
+        body, markup = ui.praise_view(
+            detail,
+            matches,
+            back,
+            cos_row=self._praise_cos(matches),
+            signed_in=self.praise.signed_in,
+        )
+        self.render(chat_id, message_id, body, markup)
+
+    def _praise_cos(self, matches: list[dict]) -> dict | None:
+        """The bank's Conditions of Sale, when the lot's bank is one they list."""
+        extra = (matches[0].get("detail") or {}) if matches else {}
+        if not (extra.get("bank") or extra.get("bank_code")):
+            return None
+        try:
+            return self.praise.cos_for(extra.get("bank"), extra.get("bank_code"))
+        except (HttpError, OSError, ValueError):
+            return None
+
+    def show_praise_auction(self, chat_id: Any, event_id: str, message_id: int | None = None) -> None:
+        """The member lot page: fields and links only, never a PDF download."""
+        event = None
+        try:
+            event = self.praise.event(event_id)
+        except NotFound:
+            event = None
+        except (HttpError, OSError, ValueError) as exc:
+            self.render(chat_id, message_id, f"⚠️ Praise Million 查询失败: {ui.esc(exc)}", None)
+            return
+        if not self.praise.signed_in:
+            body, markup = ui.praise_login_view(event)
+            self.render(chat_id, message_id, body, markup)
+            return
+        self.render(chat_id, message_id, "⏳ 正在用你的 Cookie 读 /auctions/…（他们的 Crawl-delay 是 10 秒）", None)
+        try:
+            data = self.praise.auction(event or event_id)
+        except NotFound as exc:
+            body, markup = ui.praise_login_view(event)
+            self.render(chat_id, message_id, f"{body}\n\n（{ui.esc(exc)}）", markup)
+            return
+        except (HttpError, OSError, ValueError) as exc:
+            self.render(chat_id, message_id, f"⚠️ 读取 lot 页面失败: {ui.esc(exc)}", None)
+            return
+        body, markup = ui.praise_auction_view(data.get("event") or event, data, None)
         self.render(chat_id, message_id, body, markup)
 
     def show_pah(self, chat_id: Any, slug: str, message_id: int | None = None) -> None:
@@ -1160,6 +1220,8 @@ class AuctionNetworkBot:
             resolved = self.resolve(parts[1])
             if resolved:
                 self.show_cross(chat_id, resolved[1], message_id)
+        elif head == "xa" and len(parts) == 2:
+            self.show_praise_auction(chat_id, parts[1], message_id)
         elif head == "cp" and len(parts) >= 3:
             self.send_pos(chat_id, parts[1], ":".join(parts[2:]), cq_id)
         elif head == "rp" and len(parts) == 2:

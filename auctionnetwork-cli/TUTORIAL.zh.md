@@ -90,6 +90,7 @@ auction-telegram
 | 要 Palma 的 POS 原件 | `🏷 Palma 核对` → 点 `📄 POS`，PDF 直接发过来 |
 | 要 Property Auction House 的 POS 原件 | `🏠 PAH 核对` → 点 `📄 POS`，PDF 直接发过来 |
 | 想知道这套房在 Praise Million 的哪一场 | `🔔 Praise 核对` → 场次参考号（银行+日期+时间）、本场套数、场地 |
+| 想拿 Praise Million 那场的 POS / 资料 | 同一页的 `📄 COS <银行>`（Conditions of Sale 链接）和 `📄 Lot 明细`（会员页，要你自己的 Praise Cookie） |
 | 想看 Ng Chan Mau 自家的储备价、有没有降过价 | `🏦 NCM 核对` → 他家卡片上的储备价 / 原价 / 面积 / 有没有 POS，命中后还会读详情页补定金、场地、房/卫 |
 | 关掉某个关注 | `/watches` → 点「🗑 删除」 |
 
@@ -100,7 +101,7 @@ auction-telegram
 - **带空格的文字值不用引号**，会一直读到下一个 `key=value`：`/watch type=Terrace / Link / Townhouse max=300000`。
 - 详情页的「完整拍卖资料」和文件是网站会员功能，bot 里会显示 `🔒 ... 会员专享`，点「打开网页」到站点看。
 - **核对按钮只是换一个公开来源看同一套房**，不是解锁会员内容。每家拍卖行公开到什么程度不一样：Arena / Palma / Rajan / Vision 的 POS 是公开文件（点了直接发 PDF），Leong 要填申请表，Heritage 的 POS 被它自己的 robots.txt 挡着（只给链接）。
-- **Praise Million 只公开到场次**：他们的 `/properties`、`/events/<id>`、`/*.pdf` 都在 robots.txt 的 `Disallow` 里（还有 `Crawl-delay: 10`），所以只读 `/events` 场次页，lot 明细和 POS 都没有。
+- **Praise Million：能读的只有三块**。`/properties`、`/events/<id>`、`/*.pdf` 在 robots.txt 的 `Disallow` 里（还有 `Crawl-delay: 10`），所以工具只碰：`/events`（场次）、`/legal-owners/cos`（每家银行的 Conditions of Sale 链接）、`/auctions/<id>`（lot 明细——robots 允许，但站方对游客 `302` 到 `/login`，所以要你先 `auction praise login` 或在 bot 里点 `🔑 提交 Praise Cookie`，工具不登录、不绕）。**PDF 一概不下载**，只给你链接，点开自己下。
 - **过期房源 / 成交记录**：站方 `Expired Listing`、`Transacted Sales` 是 Gold 起且服务端按会员过滤（匿名 `status=expired` 返回 0 条），所以 CLI 不绕墙，改成自己攒：`auction archive scan` 走 `sitemap.xml` 的公开页面，记下每套房 `Active / Sold / Called Off / 已下架(404)`，`archive ls` / bot `/sold` 查询。只有储备价，没有成交价（那个只在 Gold 会员页面上）。
 - **AuctionNetwork 主站会员（Silver 起）**：`auction login`（或 bot 里 `/login`）导入一次你自己的会话，`show` 的会员字段和 `docs` 的 POS 就都能拿到；不想交 Cookie 就用手动另存的页面走 `auction show --html`。工具不代登录。
 - **Ng Chan Mau 只到卡片层**：他们的 `robots.txt` 对普通客户端是 `Allow: /`，但整站套着 Cloudflare WAF，从机房网络请求会拿到 `403 Sorry, you have been blocked`（本项目不绕）。所以 `🏦 NCM 核对` 给卡片上的储备价、原价（降价）、面积、`Auc Doc` 有没有 POS，命中后再读详情页补定金、拍卖场地、房/卫（银行/借款人是会员字段：在线抓取只显示 `🔒`；你在自己浏览器里登录后另存的页面默认就会读出银行/借款人/参考号/门牌号；想在线跑就先 `auction ncm login` 导入一次你自己的会话 Cookie，之后自动带上，工具不代登录；不想开终端也行：在 bot 里发 `/ncm login`，按提示把 `Cookie:` 那一行（或 `cookies.txt` 文件）发给它，存好后 bot 会删掉那条消息，`/ncm session` 只看掩码，`/ncm logout` 删掉）；被封的网络可以用 `auction ncm list --html 页面.html` 离线解析你存下来的页面。

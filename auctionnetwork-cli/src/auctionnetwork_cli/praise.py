@@ -16,9 +16,22 @@ the auction *events* page is the one part of it a crawler is allowed to read:
     Disallow: /*storeyard
     Crawl-delay: 10
 
-So this module reads `/events` (no trailing slash, so not covered by the
-`/events/` rule) and nothing else. That page is server-rendered and lists every
-upcoming event as a card:
+Two public pages are read:
+
+* `/events` (no trailing slash, so not covered by the `/events/` rule) — the
+  event list, server-rendered, one card per upcoming event;
+* `/legal-owners/cos` — the sellers' Conditions of Sale, one PDF link per bank.
+
+And one member page, only with a session *you* exported from your browser:
+
+* `/auctions/<id>` — robots.txt allows it, but the site itself answers guests
+  with a 302 to `/login`, so there is nothing to read without your cookie. It
+  is fetched only when a Praise cookie is stored, and never signed into here.
+
+`/*.pdf` is disallowed, so no PDF is ever downloaded from this source: the
+tool only ever hands out the link for you to open yourself.
+
+The `/events` page is server-rendered and lists every upcoming event as a card:
 
     Event Type   Property Auction Event
     eBidding     Yes
@@ -31,11 +44,12 @@ The reference is the useful bit: `<bank code>-<YYMMDD>-<HHMM>`, so it confirms
 the bank, date and time of a round, and `Lots` tells you how big it is. What we
 deliberately do *not* do:
 
-* the lot pages (`/properties`, `/properties/<id>` and `/events/<id>`) are all
-  behind `Disallow`, so no address / reserve / bank / solicitor per lot - this
-  source answers "which Praise Million event is this AN lot in", not "which lot";
-* `/*.pdf` is disallowed, so there is no POS download and no POS link either -
-  the brochure links live on the lot pages we never fetch.
+* `/properties`, `/properties/<id>`, `/marketings` and `/events/<id>` are all
+  behind `Disallow` and are never fetched, so without a session this source
+  answers "which Praise Million event is this AN lot in", not "which lot";
+* `/*.pdf` is disallowed, so nothing is downloaded - `/legal-owners/cos` gives
+  the per-bank Conditions of Sale links, and the lot page gives the brochure
+  links, both handed over as links only.
 
 `Crawl-delay: 10` is honoured by the client: one GET per run, cached in memory
 for ten minutes so repeated bot taps do not re-request the page.
@@ -54,6 +68,8 @@ from .http import HttpClient
 
 BASE = "https://praisemillion.com.my"
 EVENTS_PATH = "/events"
+AUCTION_PATH = "/auctions"
+COS_PATH = "/legal-owners/cos"
 CACHE_TTL = 600.0
 
 BANK_CODES = {
@@ -184,13 +200,153 @@ def parse_events(page: str) -> dict:
     return {"events": events, "count": len(events)}
 
 
+_STOP_WORDS = {
+    "bank", "berhad", "bhd", "sdn", "sdn.", "malaysia", "islamic", "islam",
+    "finance", "financial", "group", "the", "(m)", "m", "nasional", "national",
+}
+_BANK_ALIASES = {
+    "MBB": ("maybank", "malayan banking"),
+    "MAYBANK": ("maybank",),
+    "PBB": ("public bank",),
+    "PBBISLAMIC": ("public islamic", "public bank"),
+    "HLB": ("hong leong",),
+    "HLBB": ("hong leong",),
+    "CIMB": ("cimb",),
+    "AMB": ("ambank",),
+    "AMISLAMIC": ("ambank islamic", "ambank"),
+    "RHB": ("rhb",),
+    "RHBISLAMIC": ("rhb islamic", "rhb"),
+    "BSN": ("bank simpanan", "bsn"),
+    "BIMB": ("bank islam", "bimb"),
+    "BMMB": ("muamalat",),
+    "BKRM": ("kerjasama rakyat",),
+    "MBSB": ("mbsb",),
+    "AFFIN": ("affin",),
+    "OCBC": ("ocbc",),
+    "SCB": ("standard chartered",),
+    "UOB": ("united overseas", "uob"),
+    "AEON": ("aeon",),
+    "KUWAIT": ("kuwait finance",),
+    "COM": ("com",),
+}
+
+_COS_ROW = re.compile(
+    r"<li[^>]*>\s*([^<:]+?)\s*:\s*<a[^>]+href=\"([^\"]+)\"", re.S | re.I
+)
+_LOGIN_FORM = re.compile(r'name="password"|Forgot Your Password\?', re.I)
+_ANCHOR = re.compile(r'<a[^>]+href="([^"]+)"[^>]*>(.*?)</a>', re.S | re.I)
+_LABEL_PAIRS = (
+    re.compile(r"<t[hd][^>]*>\s*([^<]{2,40}?)\s*</t[hd]>\s*<t[hd][^>]*>(.*?)</t[hd]>", re.S | re.I),
+    re.compile(r"<dt[^>]*>(.*?)</dt>\s*<dd[^>]*>(.*?)</dd>", re.S | re.I),
+    re.compile(
+        r'<div class="[^"]*font-weight-bolder[^"]*">\s*([^<]{2,40}?)\s*</div>\s*<div[^>]*>(.*?)</div>',
+        re.S | re.I,
+    ),
+    re.compile(
+        r"<(?:strong|b)>\s*([^<]{2,40}?)\s*</(?:strong|b)>\s*[:：]?\s*([^<]{1,120})", re.S | re.I
+    ),
+)
+
+
+def _bank_terms(bank: str | None, code: str | None = None) -> list[str]:
+    """Words that identify a bank, longest first, for matching their short labels."""
+    terms: list[str] = []
+    if code:
+        terms.extend(_BANK_ALIASES.get(code.strip().upper(), ()))
+        if len(code.strip()) >= 3:
+            terms.append(code.strip().lower())
+    for word in re.split(r"[^a-z0-9().]+", (bank or "").lower()):
+        if len(word) >= 3 and word not in _STOP_WORDS:
+            terms.append(word)
+    if bank:
+        lowered = bank.lower()
+        for alias in _BANK_ALIASES.values():
+            if any(part in lowered for part in alias):
+                terms.extend(alias)
+    seen, ordered = set(), []
+    for term in terms:
+        term = term.strip()
+        if term and term not in seen and term not in _STOP_WORDS:
+            seen.add(term)
+            ordered.append(term)
+    return sorted(ordered, key=len, reverse=True)
+
+
+def parse_cos(page: str) -> list[dict]:
+    """`/legal-owners/cos`: one `<li>BANK : <a href="...pdf">` per bank."""
+    rows, seen = [], set()
+    for bank, url in _COS_ROW.findall(page or ""):
+        clean_bank = _clean(bank)
+        link = html_lib.unescape(url.strip())
+        if not clean_bank or not link or link in seen:
+            continue
+        seen.add(link)
+        rows.append({"bank": clean_bank, "url": link})
+    rows.sort(key=lambda row: row["bank"].lower())
+    return rows
+
+
+def login_page(page: str) -> bool:
+    """A guest gets the login form instead of the page they asked for."""
+    return bool(_LOGIN_FORM.search(page or ""))
+
+
+def parse_auction(page: str, event: dict | None = None) -> dict:
+    """Whatever `/auctions/<id>` puts in front of a signed-in member.
+
+    The page shape is not documented anywhere and may change, so nothing here
+    is assumed: label/value pairs are picked out of tables, definition lists
+    and bold labels, and every link is kept as a link. No PDF is fetched.
+    """
+    fields: dict[str, str] = {}
+    for pattern in _LABEL_PAIRS:
+        for label, value in pattern.findall(page or ""):
+            key = (_clean(label) or "").rstrip(":：").strip()
+            text_value = _clean(value)
+            if key and text_value and key.lower() not in {k.lower() for k in fields}:
+                fields[key] = text_value
+
+    documents, lots = [], []
+    for href, label in _ANCHOR.findall(page or ""):
+        link = html_lib.unescape(href.strip())
+        text_label = _clean(label)
+        if link.lower().split("?")[0].endswith(".pdf"):
+            documents.append({"label": text_label or link.rsplit("/", 1)[-1], "url": link})
+        elif "/properties/" in link and link not in {lot["url"] for lot in lots}:
+            lots.append({"label": text_label, "url": link})
+
+    body = re.sub(r"<(script|style|nav|footer|form)[^>]*>.*?</\1>", " ", page or "", flags=re.S | re.I)
+    excerpt = _clean(body) or ""
+    event = event or {}
+    return {
+        "ref": event.get("ref"),
+        "event_id": event.get("event_id"),
+        "url": f"{BASE}{AUCTION_PATH}/{event['event_id']}" if event.get("event_id") else None,
+        "event": event or None,
+        "fields": fields,
+        "documents": documents,
+        "lots": lots,
+        "excerpt": excerpt[:600],
+        "has_fields": bool(fields or documents or lots),
+    }
+
+
 # -- client ---------------------------------------------------------------
 class PraiseClient:
-    def __init__(self, http: HttpClient | None = None) -> None:
+    def __init__(self, http: HttpClient | None = None, cookie: str | None = None) -> None:
         # Crawl-delay: 10 in their robots.txt
-        self.http = http or HttpClient(delay=10.0)
+        self.http = http or HttpClient(cookie=cookie, delay=10.0)
+        self.cookie = cookie if cookie is not None else getattr(self.http, "_cookie", "") or ""
         self._events: dict | None = None
         self._fetched_at = 0.0
+        self._cos: list[dict] | None = None
+        self._cos_at = 0.0
+        self._auctions: dict[str, tuple[float, dict]] = {}
+
+    @property
+    def signed_in(self) -> bool:
+        """A stored cookie is the only way the member page opens."""
+        return bool(self.cookie.strip())
 
     def events(self, refresh: bool = False) -> dict:
         if self._events is not None and not refresh and time_lib.monotonic() - self._fetched_at < CACHE_TTL:
@@ -234,6 +390,56 @@ class PraiseClient:
             scored.append({**_crossref(event), "score": value})
         scored.sort(key=lambda item: (-item["score"], -(item.get("lots") or 0)))
         return scored[:limit]
+
+    def cos(self, refresh: bool = False) -> list[dict]:
+        """Per-bank sellers' Conditions of Sale links (public page, links only)."""
+        if self._cos is not None and not refresh and time_lib.monotonic() - self._cos_at < CACHE_TTL:
+            return self._cos
+        self._cos = parse_cos(self.http.get(f"{BASE}{COS_PATH}"))
+        self._cos_at = time_lib.monotonic()
+        return self._cos
+
+    def cos_for(self, bank: str | None, code: str | None = None) -> dict | None:
+        """The COS row that belongs to a bank name or its three-letter ref code.
+
+        Their labels are short ("MAYBANK", "RHB BANK", "BANK SIMPANAN
+        NATIONAL"), so the match runs on the words that identify a bank, not
+        on the full legal name.
+        """
+        if bank and not code and re.fullmatch(r"[A-Za-z0-9]{2,6}", bank.strip() or ""):
+            code, bank = bank, None
+        terms = _bank_terms(bank, code)
+        if not terms:
+            return None
+        for row in self.cos():
+            label = row["bank"].lower()
+            if any(term in label or label in term for term in terms):
+                return row
+        return None
+
+    def auction(self, target: str, refresh: bool = False) -> dict:
+        """The member lot page for an event (`/auctions/<event id>`).
+
+        Guests are bounced to /login, so this raises NotFound with a plain
+        explanation instead of pretending the page has no data.
+        """
+        event = target if isinstance(target, dict) else self.event(str(target))
+        event_id = event.get("event_id")
+        if not event_id:
+            raise NotFound("Praise Million event has no page id")
+        cached = self._auctions.get(event_id)
+        if cached and not refresh and time_lib.monotonic() - cached[0] < CACHE_TTL:
+            return cached[1]
+
+        page = self.http.get(f"{BASE}{AUCTION_PATH}/{event_id}")
+        if login_page(page):
+            raise NotFound(
+                "Praise Million 的 /auctions/ 是会员页（游客会被 302 到 /login），"
+                "机器人没有登录，所以读不到 lot 明细"
+            )
+        detail = parse_auction(page, event)
+        self._auctions[event_id] = (time_lib.monotonic(), detail)
+        return detail
 
 
 def _clock(value: str | None) -> int | None:
