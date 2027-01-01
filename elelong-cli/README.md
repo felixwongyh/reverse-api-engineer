@@ -144,8 +144,35 @@ re-run skips files that are already there, so it can be scheduled.
 
 ## Telegram bot
 
+### Windows: double-click `start-bot.bat`
+
+1. Double-click `start-bot.bat` once. It copies `bot.env.example` to `bot.env` and opens Notepad.
+2. Paste your token after `TELEGRAM_BOT_TOKEN=` (get it from [@BotFather](https://t.me/BotFather) with
+   `/newbot`), save, close Notepad.
+3. Double-click `start-bot.bat` again. The window stays open and shows the log; Ctrl+C stops it.
+
+`bot.env` is git-ignored and never read by anything but the launcher, which turns each `KEY=VALUE`
+line into an environment variable before starting the bot. The code itself only ever reads
+`TELEGRAM_BOT_TOKEN` from the environment.
+
+| key | default | meaning |
+|---|---|---|
+| `TELEGRAM_BOT_TOKEN` | — | **required**, the bot token |
+| `ELELONG_WATCH_INTERVAL` | `15` | minutes between watch checks |
+| `ELELONG_STATE` | `.elelong-watches.json` | where watches are stored |
+| `ELELONG_POLL_TIMEOUT` | `30` | long-poll timeout in seconds |
+| `ELELONG_COOKIE` | — | only if the portal starts asking for a cookie |
+
+Run `start-bot.bat --check` from a command prompt to print the loaded configuration with the token
+masked — the quickest way to see whether the file was picked up.
+
+The launcher looks for `.venv\Scripts\python.exe`, then `venv\…`, then `python` on `PATH`, then the
+`py` launcher, and puts `src` on `PYTHONPATH` so no `pip install` is needed.
+
+### Any platform
+
 ```bash
-export ELELONG_TG_TOKEN=123456:ABC...
+export TELEGRAM_BOT_TOKEN=123456:ABC...
 elelong-telegram
 ```
 
@@ -170,6 +197,7 @@ src/elelong_cli/
 ├── http.py     cookie jar, throttle, retries, gzip, binary download
 ├── forms.py    hidden fields, form action, select options, table rows
 ├── parse.py    RM amounts, Malay dates, dotnet /Date()/, detail page fields
+├── start-bot.bat, bot.env.example   Windows double-click launcher and its config template
 ├── client.py   token → search → detail → POS → photos
 ├── cli.py      search / show / pos / lookups
 └── tg/         api (incl. photo albums), store, ui, watch, bot
@@ -179,7 +207,7 @@ src/elelong_cli/
 
 ```bash
 PYTHONPATH=src python3 -m unittest discover -s tests
-Ran 97 tests ... OK
+Ran 102 tests ... OK
 ```
 
 Fixtures are trimmed copies of the captured pages (`tests/fixtures/`), with the session token and

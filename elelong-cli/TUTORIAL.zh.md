@@ -125,7 +125,40 @@ elelong photos 99586 -o ./photos
 `show` 和 `pos` 既能接受 ID，也能直接贴网址：
 `elelong pos https://elelong.kehakiman.gov.my/BidderWeb/Home/Detail/99586`。
 
-## 五、Telegram 机器人
+## 五、Telegram 机器人（Windows 双击启动）
+
+**第一步**：双击 `start-bot.bat`。它会自动生成 `bot.env` 并用记事本打开。
+
+**第二步**：在 `TELEGRAM_BOT_TOKEN=` 后面粘贴 token（找 [@BotFather](https://t.me/BotFather) 发
+`/newbot` 拿），保存，关掉记事本。
+
+**第三步**：再双击一次 `start-bot.bat`。窗口会一直开着显示日志，按 Ctrl+C 停止。
+
+`bot.env` 里的配置项：
+
+| 键 | 默认值 | 说明 |
+|---|---|---|
+| `TELEGRAM_BOT_TOKEN` | — | **必填**，机器人 token |
+| `ELELONG_WATCH_INTERVAL` | `15` | 多少分钟检查一次监控 |
+| `ELELONG_STATE` | `.elelong-watches.json` | 监控记录存哪里 |
+| `ELELONG_POLL_TIMEOUT` | `30` | 收消息超时秒数 |
+| `ELELONG_COOKIE` | — | 站点要求 cookie 时才填 |
+
+- `bot.env` 不会进 git，只有启动器读它：启动器把每行 `键=值` 变成环境变量，代码本身只认环境变量
+  `TELEGRAM_BOT_TOKEN`。
+- 想看配置有没有读到：命令行运行 `start-bot.bat --check`，会打印配置（token 只显示前 4 位）。
+- 启动器依次找 `.venv\Scripts\python.exe` → `venv\…` → `python` → `py -3`，并自动把 `src` 加进
+  `PYTHONPATH`，所以**不装包也能跑**。
+- 报错时窗口不会一闪而过，会停下来让你看原因。
+
+其它系统（macOS / Linux）：
+
+```bash
+export TELEGRAM_BOT_TOKEN=123456:ABC...
+elelong-telegram
+```
+
+### 机器人功能
 
 ```bash
 export ELELONG_TG_TOKEN=123456:ABC...   # 找 @BotFather 要
@@ -145,7 +178,7 @@ elelong-telegram
 
 ```bash
 PYTHONPATH=src python3 -m unittest discover -s tests
-Ran 97 tests ... OK
+Ran 102 tests ... OK
 ```
 
 测试用 `tests/fixtures/` 里从真实页面裁剪出来的样本，会话 token 和业主姓名已替换。

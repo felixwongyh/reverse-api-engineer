@@ -1,6 +1,7 @@
 import pathlib
 import unittest
 
+from elelong_cli.tg import bot as bot_module
 from elelong_cli.tg.bot import Bot
 from elelong_cli.tg.store import SearchStore
 from elelong_cli.tg.watch import Watcher
@@ -177,3 +178,61 @@ class CallbackTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class EnvTest(unittest.TestCase):
+    def test_token_comes_only_from_telegram_bot_token(self):
+        with self.assertRaises(SystemExit):
+            bot_module.build_bot({"ELELONG_TG_TOKEN": "legacy:value"})
+
+    def test_defaults(self):
+        built = bot_module.build_bot({"TELEGRAM_BOT_TOKEN": "123:abc"})
+        self.assertEqual(built.api.token, "123:abc")
+        self.assertEqual(built.watch_interval, 900.0)
+        self.assertEqual(built.poll_timeout, 30)
+        self.assertEqual(built.watcher.path.name, ".elelong-watches.json")
+
+    def test_settings_from_env(self):
+        built = bot_module.build_bot({
+            "TELEGRAM_BOT_TOKEN": "123:abc",
+            "ELELONG_WATCH_INTERVAL": "5",
+            "ELELONG_POLL_TIMEOUT": "12",
+            "ELELONG_STATE": "/tmp/watches.json",
+        })
+        self.assertEqual(built.watch_interval, 300.0)
+        self.assertEqual(built.poll_timeout, 12)
+        self.assertEqual(str(built.watcher.path), "/tmp/watches.json")
+
+    def test_bad_numbers_fall_back_to_defaults(self):
+        built = bot_module.build_bot({
+            "TELEGRAM_BOT_TOKEN": "123:abc",
+            "ELELONG_WATCH_INTERVAL": "abc",
+            "ELELONG_POLL_TIMEOUT": "x",
+        })
+        self.assertEqual(built.watch_interval, 900.0)
+        self.assertEqual(built.poll_timeout, 30)
+
+    def test_blank_token_is_rejected(self):
+        with self.assertRaises(SystemExit):
+            bot_module.build_bot({"TELEGRAM_BOT_TOKEN": "   "})
+
+
+class ConfigFileTest(unittest.TestCase):
+    """start-bot.bat parses bot.env with: for /f "eol=# tokens=1,* delims==", skipping keys with spaces."""
+
+    path = pathlib.Path(__file__).resolve().parents[1] / "bot.env.example"
+
+    def lines(self):
+        text = self.path.read_text(encoding="utf-8-sig")
+        return [line for line in text.splitlines() if line.strip() and not line.startswith("#")]
+
+    def test_every_other_line_is_key_value(self):
+        for line in self.lines():
+            self.assertRegex(line, r"^[A-Za-z_][A-Za-z0-9_]*=", line)
+
+    def test_template_ships_the_token_key(self):
+        keys = [line.split("=", 1)[0] for line in self.lines()]
+        self.assertIn("TELEGRAM_BOT_TOKEN", keys)
+
+    def test_launcher_is_next_to_the_template(self):
+        self.assertTrue((self.path.parent / "start-bot.bat").exists())

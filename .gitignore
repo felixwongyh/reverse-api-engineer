@@ -128,3 +128,8 @@ macos/DerivedData/
 
 # HAR captures stay out of git: they carry live session tokens
 *.har
+
+# elelong-cli: real bot credentials and runtime state stay local
+elelong-cli/bot.env
+elelong-cli/.elelong-watches.json
+elelong-cli/export/

@@ -239,11 +239,34 @@ class Bot:
         return self.api.send_photos(chat_id, items, caption=f"房产照片 · #{row_id}（共 {len(items)} 张）")
 
 
-def main() -> int:
-    token = os.environ.get("ELELONG_TG_TOKEN") or os.environ.get("TELEGRAM_BOT_TOKEN")
+def build_bot(env: dict | None = None) -> Bot:
+    """Configure the bot from the environment; start-bot.bat loads bot.env into it."""
+    env = os.environ if env is None else env
+    token = (env.get("TELEGRAM_BOT_TOKEN") or "").strip()
     if not token:
-        raise SystemExit("set ELELONG_TG_TOKEN (or TELEGRAM_BOT_TOKEN) first")
-    Bot(token).run_forever()
+        raise SystemExit(
+            "TELEGRAM_BOT_TOKEN is not set. Put it in bot.env (next to start-bot.bat) "
+            "and run start-bot.bat again."
+        )
+    try:
+        interval = float(env.get("ELELONG_WATCH_INTERVAL") or 15) * 60
+    except ValueError:
+        interval = 900.0
+    try:
+        poll_timeout = int(env.get("ELELONG_POLL_TIMEOUT") or 30)
+    except ValueError:
+        poll_timeout = 30
+    return Bot(
+        token,
+        client=ElelongClient(cookie=env.get("ELELONG_COOKIE") or None),
+        poll_timeout=poll_timeout,
+        watch_interval=interval,
+        state_path=env.get("ELELONG_STATE") or ".elelong-watches.json",
+    )
+
+
+def main() -> int:
+    build_bot().run_forever()
     return 0
 
 
