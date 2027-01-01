@@ -62,6 +62,12 @@ class DetailParseTest(unittest.TestCase):
         self.assertIn("DocDownloader.aspx?DocumentID=", self.detail["pos_url"])
         self.assertNotIn("Inline", self.detail["pos_url"])
 
+    def test_photo_ids_are_separate_from_the_pos(self):
+        photos = self.detail["photo_document_ids"]
+        self.assertEqual(len(photos), 5)
+        self.assertNotIn(self.detail["pos_document_id"], photos)
+        self.assertEqual(photos[0], "aaaaaaaa-0000-0000-0000-000000000001")
+
     def test_property_fields(self):
         prop = self.detail["property"]
         self.assertIn("Jalan Damai Perdana", prop["address"])

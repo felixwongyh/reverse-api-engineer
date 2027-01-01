@@ -14,16 +14,18 @@ from .api import TelegramApi, TelegramError
 from .store import SearchStore
 from .watch import Watcher
 
-HELP = """<b>e-Lelong bot</b>
+HELP = """<b>e-Lelong 机器人</b>
 
-Apa-apa teks → cari ikut alamat
-/filter → tapis negeri, jenis tanah, pegangan, harga
-/pos &lt;id&gt; → muat turun Proclamation of Sale
-/watch &lt;kata kunci&gt; → pantau lelongan baru
-/watches → senarai pantauan
-/unwatch &lt;key&gt; → buang pantauan
-/help → mesej ini
-"""
+直接发文字 → 按地址搜索
+/filter → 筛选：州属、土地用途、地契、价格
+/pos &lt;编号&gt; → 下载拍卖公告（POS）PDF
+/photos &lt;编号&gt; → 查看房产照片
+/watch &lt;关键词&gt; → 监控新上架和降价
+/watches → 查看监控列表
+/unwatch &lt;编号&gt; → 删除监控
+/help → 本说明
+
+提示：网站每晚 8 点至次日早上 6 点关闭，那段时间查不到数据。"""
 
 
 class Bot:
@@ -72,13 +74,13 @@ class Bot:
                 for event in events:
                     auction = event["auction"]
                     if event["kind"] == "drop":
-                        header = f"🔻 Harga turun: {ui.money(event['old'])} → {ui.money(auction.get('reserved_price'))}"
+                        header = f"🔻 降价：{ui.money(event['old'])} → {ui.money(auction.get('reserved_price'))}"
                     else:
-                        header = "🆕 Lelongan baru"
+                        header = "🆕 新上架拍卖"
                     text = f"{header}\n\n{ui.card(auction)}"
                     try:
                         self.api.send_message(watch.chat_id, text,
-                                              {"inline_keyboard": [[{"text": "Lihat", "callback_data": f"d:{watch.key}:{auction['id']}"}]]})
+                                              {"inline_keyboard": [[{"text": "查看详情", "callback_data": f"d:{watch.key}:{auction['id']}"}]]})
                     except TelegramError:
                         pass
 
@@ -105,22 +107,24 @@ class Bot:
             return self.show_filters(chat_id)
         if command == "/pos":
             return self.send_pos(chat_id, argument)
+        if command == "/photos":
+            return self.send_photos(chat_id, argument)
         if command == "/watch":
             if not argument:
-                return self.api.send_message(chat_id, "Guna: /watch cheras")
+                return self.api.send_message(chat_id, "用法：/watch cheras")
             watch = self.watcher.add(chat_id, {"address": argument})
             return self.api.send_message(
-                chat_id, f"Pantauan <code>{watch.key}</code> untuk “{argument}” aktif."
+                chat_id, f"监控已开启：<code>{watch.key}</code> · 关键词「{argument}」"
             )
         if command == "/watches":
             watches = self.watcher.for_chat(chat_id)
             if not watches:
-                return self.api.send_message(chat_id, "Tiada pantauan.")
+                return self.api.send_message(chat_id, "还没有监控。用 /watch 关键词 添加。")
             lines = [f"<code>{w.key}</code> · {w.filters}" for w in watches]
             return self.api.send_message(chat_id, "\n".join(lines))
         if command == "/unwatch":
             ok = self.watcher.remove(chat_id, argument)
-            return self.api.send_message(chat_id, "Dipadam." if ok else "Tiada pantauan itu.")
+            return self.api.send_message(chat_id, "已删除。" if ok else "没有这个监控编号。")
         return self.api.send_message(chat_id, HELP)
 
     def on_callback(self, callback: dict) -> None:
@@ -135,10 +139,12 @@ class Bot:
             return self.show_detail(chat_id, message_id, parts[2])
         if action == "p" and len(parts) == 2:
             return self.send_pos(chat_id, parts[1])
+        if action == "g" and len(parts) == 2:
+            return self.send_photos(chat_id, parts[1])
         if action == "s" and len(parts) == 3:
             search = self.store.get(parts[1])
             if not search:
-                return self.api.send_message(chat_id, "Sesi tamat, cari semula.")
+                return self.api.send_message(chat_id, "这次搜索结果已过期，请重新搜索。")
             text, markup = ui.results(search, int(parts[2]))
             return self.api.edit_message_text(chat_id, message_id, text, markup)
         if action == "f":
@@ -172,7 +178,7 @@ class Bot:
         try:
             text, markup = ui.results(search, 1)
         except HttpError as exc:
-            return self.api.send_message(chat_id, f"Carian gagal: {exc}")
+            return self.api.send_message(chat_id, f"搜索失败：{exc}")
         if message_id:
             return self.api.edit_message_text(chat_id, message_id, text, markup)
         return self.api.send_message(chat_id, text, markup)
@@ -185,7 +191,7 @@ class Bot:
         try:
             detail = self.client.detail(row_id)
         except HttpError as exc:
-            return self.api.send_message(chat_id, f"Gagal buka #{row_id}: {exc}")
+            return self.api.send_message(chat_id, f"打不开 #{row_id}：{exc}")
         text, markup = ui.detail(detail)
         if message_id:
             return self.api.edit_message_text(chat_id, message_id, text, markup)
@@ -193,17 +199,31 @@ class Bot:
 
     def send_pos(self, chat_id: int, row_id: str) -> None:
         if not row_id:
-            return self.api.send_message(chat_id, "Guna: /pos &lt;id&gt;")
+            return self.api.send_message(chat_id, "用法：/pos 编号，例如 /pos 99586")
         try:
             result = self.client.pos(row_id)
         except HttpError as exc:
-            return self.api.send_message(chat_id, f"Gagal muat turun POS #{row_id}: {exc}")
+            return self.api.send_message(chat_id, f"#{row_id} 的拍卖公告下载失败：{exc}")
         return self.api.send_document(
             chat_id,
             result["filename"],
             result["content"],
-            caption=f"Proclamation of Sale · #{result['id']}",
+            caption=f"拍卖公告 Proclamation of Sale · #{result['id']}",
         )
+
+
+    def send_photos(self, chat_id: int, row_id: str) -> None:
+        if not row_id:
+            return self.api.send_message(chat_id, "用法：/photos 编号，例如 /photos 99586")
+        try:
+            photos = self.client.photos(row_id)
+        except HttpError as exc:
+            return self.api.send_message(chat_id, f"#{row_id} 的照片下载失败：{exc}")
+        if not photos:
+            return self.api.send_message(chat_id, f"#{row_id} 没有房产照片。")
+        items = [(photo["filename"], photo["content"], photo["content_type"] or "image/jpeg")
+                 for photo in photos]
+        return self.api.send_photos(chat_id, items, caption=f"房产照片 · #{row_id}（共 {len(items)} 张）")
 
 
 def main() -> int:

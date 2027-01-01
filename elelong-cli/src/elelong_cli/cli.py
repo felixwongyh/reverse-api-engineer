@@ -4,11 +4,14 @@ from __future__ import annotations
 
 import argparse
 import csv
+from datetime import datetime, timedelta, timezone
 import json
 import os
 import pathlib
 import sys
 
+from . import forms
+from .http import HttpClient
 from .client import (
     LAND_USE,
     PRICE_RANGES,
@@ -57,6 +60,15 @@ def build_parser() -> argparse.ArgumentParser:
     pos.add_argument("target", nargs="+", help="listing id(s) or /Home/Detail/<id> URLs")
     pos.add_argument("-o", "--output", default=".", help="directory to save into")
 
+    photos = sub.add_parser("photos", help="download the property photos")
+    photos.add_argument("target", nargs="+", help="listing id(s) or /Home/Detail/<id> URLs")
+    photos.add_argument("-o", "--output", default=".", help="directory to save into")
+    photos.add_argument("-n", "--limit", type=int, default=10, help="at most this many photos per listing")
+
+    check = sub.add_parser("check", help="connectivity and session check")
+    check.add_argument("-k", "--keyword", default="cheras", help="address used for the probe search")
+    check.add_argument("--timeout", type=float, default=15.0, help="seconds per probe request")
+
     sub.add_parser("lookups", help="print the filter values")
     return parser
 
@@ -72,9 +84,14 @@ def main(argv: list[str] | None = None) -> int:
         print("price range: " + ", ".join(sorted(PRICE_RANGES)))
         return 0
 
-    client = ElelongClient(cookie=args.cookie)
+    if args.command == "check":
+        client = ElelongClient(http=HttpClient(timeout=args.timeout, retries=1), cookie=args.cookie)
+    else:
+        client = ElelongClient(cookie=args.cookie)
 
     try:
+        if args.command == "check":
+            return run_check(client, args)
         if args.command == "search":
             return run_search(client, args)
         if args.command == "show":
@@ -84,6 +101,25 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 print(render_detail(detail))
             return 0
+        if args.command == "photos":
+            target_dir = pathlib.Path(args.output)
+            target_dir.mkdir(parents=True, exist_ok=True)
+            total = 0
+            for target in args.target:
+                try:
+                    photos = client.photos(target, limit=args.limit)
+                except HttpError as exc:
+                    print(f"#{target}: {exc}", file=sys.stderr)
+                    continue
+                if not photos:
+                    print(f"#{target}: no photos")
+                for photo in photos:
+                    (target_dir / photo["filename"]).write_bytes(photo["content"])
+                    total += 1
+                print(f"#{target}: {len(photos)} photo(s)")
+            print(f"total {total} file(s) in {target_dir}")
+            return 0
+
         if args.command == "pos":
             target_dir = pathlib.Path(args.output)
             target_dir.mkdir(parents=True, exist_ok=True)
@@ -108,6 +144,37 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: {exc}", file=sys.stderr)
         return 2
 
+    return 0
+
+
+def myt_now() -> datetime:
+    return datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(hours=8)
+
+
+def run_check(client: ElelongClient, args) -> int:
+    now = myt_now()
+    print(f"Malaysia time: {now:%Y-%m-%d %H:%M}")
+    if now.hour >= 20 or now.hour < 6:
+        print("note: the portal closes 20:00-06:00 MYT, so timeouts right now are expected")
+
+    try:
+        page = client.home()
+    except HttpError as exc:
+        print(f"home page: FAILED ({exc})")
+        return 1
+    token = forms.hidden_fields(page).get("__RequestVerificationToken")
+    print(f"home page: ok, {len(page):,} bytes, session token {'found' if token else 'MISSING'}")
+    if not token:
+        return 1
+
+    try:
+        result = client.search(address=args.keyword, page_size=1)
+    except HttpError as exc:
+        print(f"search: FAILED ({exc})")
+        return 1
+    print(f"search: ok, {result['total']} result(s) for {args.keyword!r}")
+    for auction in result["auctions"][:1]:
+        print(f"  first: #{auction['id']} · {money(auction['reserved_price'])} · {auction['address']}")
     return 0
 
 

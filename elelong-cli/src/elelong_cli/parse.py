@@ -138,6 +138,19 @@ def by_id(page: str, element_id: str) -> str | None:
 POS_PATTERN = re.compile(r"DocDownloader\.aspx\?DocumentID=([0-9a-fA-F-]{36})([^\"'\s)]*)")
 
 
+IMG_PATTERN = re.compile(r'<img[^>]+src="([^"]*DocDownloader\.aspx\?DocumentID=[0-9a-fA-F-]{36}[^"]*)"', re.I)
+
+
+def photo_document_ids(page: str) -> list[str]:
+    """Property photos: the DocDownloader links used as <img> sources."""
+    ids = []
+    for url in IMG_PATTERN.findall(page):
+        match = re.search(r"DocumentID=([0-9a-fA-F-]{36})", url)
+        if match and match.group(1) not in ids:
+            ids.append(match.group(1))
+    return ids
+
+
 def pos_document_id(page: str) -> str | None:
     """The POS document, not one of the property photos that share the endpoint.
 
@@ -195,6 +208,7 @@ def parse_detail(page: str) -> dict:
         "auction_at": auction_at,
         "pos_document_id": pos_id,
         "pos_url": pos_url(pos_id) if pos_id else None,
+        "photo_document_ids": photo_document_ids(page),
         "property": property_fields,
     }
 

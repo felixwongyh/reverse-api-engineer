@@ -194,6 +194,32 @@ class ElelongClient:
         detail["url"] = f"{BASE}/Home/Detail/{row_id}"
         return detail
 
+    def photos(self, target: str, limit: int = 10) -> list[dict]:
+        """Property photos, newest page order, skipping any that will not download."""
+        detail = self.detail(target)
+        photos: list[dict] = []
+        for index, document_id in enumerate(detail.get("photo_document_ids") or []):
+            if len(photos) >= limit:
+                break
+            url = f"{EFS_BASE}?DocumentID={document_id}"
+            try:
+                body, content_type, _ = self.http.get_bytes(url, headers={"Referer": detail["url"]})
+            except HttpError:
+                continue
+            if not body or "html" in (content_type or "").lower():
+                continue
+            photos.append(
+                {
+                    "id": detail["id"],
+                    "document_id": document_id,
+                    "url": url,
+                    "content": body,
+                    "content_type": content_type,
+                    "filename": f"{detail['id']}-{index + 1}{extension(content_type)}",
+                }
+            )
+        return photos
+
     def pos(self, target: str, inline: bool = False) -> dict:
         detail = self.detail(target)
         document_id = detail.get("pos_document_id")
@@ -241,10 +267,17 @@ def filename(row_id: str, content_type: str, headers: dict | None = None) -> str
     if match:
         name = safe_name(match.group(1).strip())
         return name if str(row_id) in name else f"{row_id} - {name}"
-    extension = {
-        "application/pdf": ".pdf",
-        "image/jpeg": ".jpg",
-        "image/png": ".png",
-        "image/tiff": ".tif",
-    }.get((content_type or "").split(";")[0].strip().lower(), ".bin")
-    return f"POS-{row_id}{extension}"
+    return f"POS-{row_id}{extension(content_type)}"
+
+
+EXTENSIONS = {
+    "application/pdf": ".pdf",
+    "image/jpeg": ".jpg",
+    "image/png": ".png",
+    "image/tiff": ".tif",
+    "image/webp": ".webp",
+}
+
+
+def extension(content_type: str) -> str:
+    return EXTENSIONS.get((content_type or "").split(";")[0].strip().lower(), ".bin")

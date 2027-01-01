@@ -17,6 +17,7 @@ class FakeApi:
         self.messages = []
         self.edits = []
         self.documents = []
+        self.photo_calls = []
         self.answered = []
 
     def send_message(self, chat_id, text, markup=None):
@@ -25,6 +26,10 @@ class FakeApi:
 
     def edit_message_text(self, chat_id, message_id, text, markup=None):
         self.edits.append({"chat_id": chat_id, "message_id": message_id, "text": text, "markup": markup})
+        return {}
+
+    def send_photos(self, chat_id, items, caption=None):
+        self.photo_calls.append(items)
         return {}
 
     def answer_callback(self, callback_id, text=None, alert=False):
@@ -50,6 +55,8 @@ class FakeHttp:
         return load("search.json")
 
     def get_bytes(self, url, headers=None):
+        if "aaaaaaaa-" in url:
+            return b"JPEG" + url[-4:].encode(), "image/jpeg", {}
         return b"%PDF-1.4 pos", "application/pdf", {}
 
 
@@ -89,7 +96,7 @@ class CommandTest(unittest.TestCase):
     def test_help(self):
         bot, api, _ = build_bot()
         bot.handle(text_update("/help"))
-        self.assertIn("e-Lelong bot", api.messages[-1]["text"])
+        self.assertIn("e-Lelong 机器人", api.messages[-1]["text"])
 
     def test_pos_command(self):
         bot, api, _ = build_bot()
@@ -115,7 +122,7 @@ class CommandTest(unittest.TestCase):
     def test_unknown_command_shows_help(self):
         bot, api, _ = build_bot()
         bot.handle(text_update("/nonsense"))
-        self.assertIn("e-Lelong bot", api.messages[-1]["text"])
+        self.assertIn("e-Lelong 机器人", api.messages[-1]["text"])
 
 
 class CallbackTest(unittest.TestCase):
@@ -125,17 +132,31 @@ class CallbackTest(unittest.TestCase):
         self.assertEqual(api.answered, ["cb1"])
         self.assertIn("WA-38-2673-06/2026", api.edits[-1]["text"])
         labels = [b["text"] for row in api.edits[-1]["markup"]["inline_keyboard"] for b in row]
-        self.assertIn("📄 POS", labels)
+        self.assertIn("📄 拍卖公告 POS", labels)
+        self.assertIn("📷 照片 5", labels)
 
     def test_pos_callback(self):
         bot, api, _ = build_bot()
         bot.handle(callback_update("p:99586"))
         self.assertEqual(api.documents[-1]["filename"], "POS-99586.pdf")
 
+    def test_photo_callback_sends_album(self):
+        bot, api, _ = build_bot()
+        bot.handle(callback_update("g:99586"))
+        self.assertTrue(api.photo_calls)
+        items = api.photo_calls[-1]
+        self.assertEqual(len(items), 5)
+        self.assertTrue(all(content.startswith(b"JPEG") for _, content, _ in items))
+
+    def test_photos_command(self):
+        bot, api, _ = build_bot()
+        bot.handle(text_update("/photos 99586"))
+        self.assertEqual(len(api.photo_calls[-1]), 5)
+
     def test_filter_menu_and_value(self):
         bot, api, _ = build_bot()
         bot.handle(callback_update("f:state"))
-        self.assertIn("Pilih state", api.edits[-1]["text"])
+        self.assertIn("选择州属", api.edits[-1]["text"])
         bot.handle(callback_update("v:state:16"))
         self.assertEqual(bot.filters[42]["state"], "16")
         bot.handle(callback_update("f:run"))
@@ -146,12 +167,12 @@ class CallbackTest(unittest.TestCase):
         bot.handle(text_update("cheras"))
         key = next(iter(bot.store._searches))
         bot.handle(callback_update(f"s:{key}:1"))
-        self.assertIn("halaman 1", api.edits[-1]["text"])
+        self.assertIn("第 1 页", api.edits[-1]["text"])
 
     def test_expired_session(self):
         bot, api, _ = build_bot()
         bot.handle(callback_update("s:missing:2"))
-        self.assertIn("Sesi tamat", api.messages[-1]["text"])
+        self.assertIn("已过期", api.messages[-1]["text"])
 
 
 if __name__ == "__main__":

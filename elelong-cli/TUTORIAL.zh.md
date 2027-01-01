@@ -3,7 +3,8 @@
 马来西亚高等法院拍卖网站 [e-Lelong](https://elelong.kehakiman.gov.my/BidderWeb)，命令行 + Telegram 双通道，
 一条命令下载「拍卖公告」（Proclamation of Sale，简称 POS）。
 
-> 注意：该站只对马来西亚 IP 开放。沙箱里连不上，所以全部接口是从两份 HAR 抓包反推出来的。
+> 两个坑要分清：**网站每晚 8 点到次日早上 6 点（马来西亚时间）关机维护**；另外境外 IP 也连不上。
+> 先跑 `elelong check`，它会告诉你当前是哪个原因。
 
 ## 一、反推出来的接口
 
@@ -39,7 +40,22 @@ python3 -m venv .venv
 pip install -e .
 ```
 
-## 三、命令行
+## 三、先自检
+
+```bash
+elelong check
+```
+
+```
+Malaysia time: 2027-01-01 09:12
+home page: ok, 41,880 bytes, session token found
+search: ok, 8 result(s) for 'cheras'
+  first: #99316 · RM660,000 · No. 33, Jalan Damai Perdana 7/1D, …
+```
+
+三条都对就说明会话、搜索都通了。报错时会提示是「关机时段」还是「网络不通」。
+
+## 四、命令行
 
 ```bash
 elelong search -s Selangor -k cheras
@@ -59,13 +75,28 @@ elelong search -s Selangor --range "<=500k" --land-use residential --tenure free
 elelong search -k cheras --all --csv > cheras.csv     # 翻完所有页导出
 elelong show 99586                                     # 详情卡
 elelong pos 99586 -o ./pos                             # 下载 POS
+elelong pos 99316 99586 100235 -o ./pos                # 一次下多份
+elelong photos 99586 -o ./photos                       # 下载房产照片
 elelong lookups                                        # 查看所有可用的筛选值
+```
+
+文件按编号命名（`99586 - Perisytiharan Jualan (20201222) +@001.pdf`、`99586-1.jpg`），
+批量下载不会互相覆盖。
+
+### 用 3 个真实房源自测
+
+```bash
+elelong show 99316      # 排屋 Bandar Damai Perdana，RM660,000
+elelong show 99586      # 同区排屋，RM480,000
+elelong show 100235     # Taman Sri Cheras 排屋，RM690,000
+elelong pos 99316 99586 100235 -o ./pos
+elelong photos 99586 -o ./photos
 ```
 
 `show` 和 `pos` 既能接受 ID，也能直接贴网址：
 `elelong pos https://elelong.kehakiman.gov.my/BidderWeb/Home/Detail/99586`。
 
-## 四、Telegram 机器人
+## 五、Telegram 机器人
 
 ```bash
 export ELELONG_TG_TOKEN=123456:ABC...   # 找 @BotFather 要
@@ -73,18 +104,18 @@ elelong-telegram
 ```
 
 - 直接发文字 → 按地址搜索
-- `/filter` → 州属 / 土地用途 / 地契 / 价格 按钮，选完按 **Cari**
-- 点数字按钮 → 详情卡；按 **📄 POS** → 机器人直接把 PDF 发给你
-- `/pos 99586` → 也可以直接按 ID 要 POS
-- `/watch cheras` → 新上架、降价自动推送（`/watches` 查看，`/unwatch <key>` 删除）
+- `/filter` → 州属 / 土地用途 / 地契 / 价格 按钮，选完按 **🔍 搜索**
+- 点数字按钮 → 详情卡；**📄 拍卖公告 POS** 发 PDF，**📷 照片** 发相册（最多 10 张）
+- `/pos 99586`、`/photos 99586` → 直接在聊天里要文件
+- `/watch cheras` → 新上架、降价自动推送（`/watches` 查看，`/unwatch <编号>` 删除）
 
 监控记录存在 `.elelong-watches.json`，默认每 15 分钟查一次。
 
-## 五、测试
+## 六、测试
 
 ```bash
 PYTHONPATH=src python3 -m unittest discover -s tests
-Ran 65 tests ... OK
+Ran 77 tests ... OK
 ```
 
 测试用 `tests/fixtures/` 里从真实页面裁剪出来的样本，会话 token 和业主姓名已替换。

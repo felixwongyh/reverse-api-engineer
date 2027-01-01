@@ -159,6 +159,39 @@ class TelegramApi:
             files={"document": (filename, content, content_type or _guess_type(filename))},
         )
 
+    def send_photos(
+        self,
+        chat_id: int | str,
+        items: list[tuple[str, bytes, str]],
+        caption: str | None = None,
+    ) -> Any:
+        """One photo as a message, several as an album (Telegram caps albums at 10)."""
+        items = items[:10]
+        if not items:
+            return None
+        if len(items) == 1:
+            filename, content, content_type = items[0]
+            return self.call(
+                "sendPhoto",
+                {"chat_id": chat_id, "caption": (caption or "")[:1024] or None, "parse_mode": "HTML"},
+                files={"photo": (filename, content, content_type)},
+            )
+        media = []
+        files = {}
+        for index, (filename, content, content_type) in enumerate(items):
+            key = f"photo{index}"
+            entry = {"type": "photo", "media": f"attach://{key}"}
+            if index == 0 and caption:
+                entry["caption"] = caption[:1024]
+                entry["parse_mode"] = "HTML"
+            media.append(entry)
+            files[key] = (filename, content, content_type)
+        return self.call(
+            "sendMediaGroup",
+            {"chat_id": chat_id, "media": json.dumps(media)},
+            files=files,
+        )
+
     def get_me(self) -> dict:
         return self.call("getMe", {})
 

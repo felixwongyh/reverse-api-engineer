@@ -39,6 +39,8 @@ class FakeHttp:
             raise HttpError("HTTP 404 for " + url)
         if self.file_mode == "html":
             return b"<html>viewer</html>", "text/html; charset=utf-8", {}
+        if "aaaaaaaa-" in url:
+            return b"JPEGDATA", "image/jpeg", {}
         return b"%PDF-1.4 fake", "application/pdf", {"Content-Disposition": 'attachment; filename="POS-99586.pdf"'}
 
 
@@ -130,6 +132,17 @@ class DetailTest(unittest.TestCase):
         http = FakeHttp(file_mode="html")
         with self.assertRaises(HttpError):
             api.ElelongClient(http=http).pos("99586")
+
+    def test_photos(self):
+        photos = api.ElelongClient(http=FakeHttp()).photos("99586")
+        self.assertEqual(len(photos), 5)
+        self.assertEqual(photos[0]["filename"], "99586-1.jpg")
+        self.assertEqual(photos[0]["content_type"], "image/jpeg")
+        self.assertNotIn(photos[0]["document_id"], photos[1]["document_id"])
+
+    def test_photos_respect_limit(self):
+        photos = api.ElelongClient(http=FakeHttp()).photos("99586", limit=2)
+        self.assertEqual(len(photos), 2)
 
     def test_pos_missing_document(self):
         http = FakeHttp(detail="<html><body>no document here</body></html>")

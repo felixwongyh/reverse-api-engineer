@@ -4,8 +4,9 @@
 from the terminal and from Telegram, with the Proclamation of Sale (POS) PDF downloaded in one
 command. Same layout as `bidnow-cli/`.
 
-The site only answers Malaysian IPs; everything below was reverse-engineered from two HAR captures
-of the real pages.
+The portal is **closed nightly, 20:00–06:00 Malaysian time** (`Dari 8.00 malam hingga 6.00 pagi`),
+and refuses connections from outside Malaysia. Everything below was reverse-engineered from two HAR
+captures of the real pages; `elelong check` tells you which of the two is biting.
 
 ## The API, as reversed
 
@@ -15,6 +16,7 @@ of the real pages.
 | Search | `POST /BidderWeb/Home/SearchAuction` (form-encoded, `X-Requested-With: XMLHttpRequest`) → JSON `{auctions: [...], totalCount: n}` |
 | Detail | `GET /BidderWeb/Home/Detail/{RowId}` → HTML; the POS document id sits in an inline script |
 | POS file | `GET https://efs.kehakiman.gov.my/EFSWeb/DocDownloader.aspx?DocumentID={guid}` (`&Inline=true` for the in-page viewer) |
+| Photos | same `DocDownloader` endpoint, the guids used as `<img src>` on the detail page |
 
 Search body:
 
@@ -48,6 +50,21 @@ document id. Careful: the property photos use the *same* endpoint, so the POS is
 $('#dwAndViewPos').on('click', ... 'https://efs.kehakiman.gov.my/EFSWeb/DocDownloader.aspx?DocumentID=…&Inline=true')
 ```
 
+## Check before anything else
+
+```bash
+elelong check
+```
+
+```
+Malaysia time: 2027-01-01 09:12
+home page: ok, 41,880 bytes, session token found
+search: ok, 8 result(s) for 'cheras'
+  first: #99316 · RM660,000 · No. 33, Jalan Damai Perdana 7/1D, …
+```
+
+If it fails, the banner says whether it is the nightly shutdown window or a network problem.
+
 ## Install
 
 ```bash
@@ -75,13 +92,29 @@ Other flags: `--range <=500k|500k-1m|1m-10m|>10m`, `--land-use`, `--tenure`, `--
 `--date dd/mm/yyyy`, `-p/--page`, `-n/--page-size`, `--all` (walk pages), `--json`, `--csv`.
 
 ```bash
-elelong show 99586              # detail card
-elelong pos 99586 -o ./pos      # download the Proclamation of Sale
-elelong lookups                 # every accepted filter value
+elelong show 99586                          # detail card
+elelong pos 99586 -o ./pos                  # download the Proclamation of Sale
+elelong pos 99316 99586 100235 -o ./pos     # several at once
+elelong photos 99586 -o ./photos            # property photos
+elelong lookups                             # every accepted filter value
 ```
 
-`show` / `pos` accept either a `RowId` or a full `/Home/Detail/<id>` URL. `pos` tries the plain
-document URL first and falls back to the `&Inline=true` viewer URL if the portal insists.
+`show` / `pos` / `photos` accept either a `RowId` or a full `/Home/Detail/<id>` URL. Files are named
+after the listing (`99586 - Perisytiharan Jualan (20201222) +@001.pdf`, `99586-1.jpg`) so a whole
+folder can be filled without overwriting anything. `pos` tries the plain document URL first and
+falls back to the `&Inline=true` viewer URL if the portal insists.
+
+### Smoke test with three real listings
+
+```bash
+elelong show 99316      # terrace, Bandar Damai Perdana, RM660,000
+elelong show 99586      # terrace, same taman, RM480,000
+elelong show 100235     # terrace, Taman Sri Cheras, RM690,000
+elelong pos 99316 99586 100235 -o ./pos
+elelong photos 99586 -o ./photos
+```
+
+Each `show` should print a POS link, `pos` three PDFs, `photos` a handful of JPEGs.
 
 ## Telegram bot
 
@@ -90,10 +123,13 @@ export ELELONG_TG_TOKEN=123456:ABC...
 elelong-telegram
 ```
 
+The bot speaks Chinese; data values stay as the portal gives them.
+
 - any text → address search
-- `/filter` → state / land use / tenure / price buttons, then **Cari**
-- tapping a number opens the detail card; **📄 POS** sends the PDF as a document
-- `/pos <id>` → POS straight from the chat
+- `/filter` → 州属 / 土地用途 / 地契 / 价格 buttons, then **🔍 搜索**
+- tapping a number opens the detail card; **📄 拍卖公告 POS** sends the PDF, **📷 照片** sends the
+  photos as an album (up to 10)
+- `/pos <id>` and `/photos <id>` → straight from the chat
 - `/watch cheras` → new listings and price drops pushed to the chat (`/watches`, `/unwatch <key>`)
 
 Watches persist in `.elelong-watches.json`; polling interval defaults to 15 minutes
@@ -106,16 +142,16 @@ src/elelong_cli/
 ├── http.py     cookie jar, throttle, retries, gzip, binary download
 ├── forms.py    hidden fields, form action, select options, table rows
 ├── parse.py    RM amounts, Malay dates, dotnet /Date()/, detail page fields
-├── client.py   token → search → detail → POS
+├── client.py   token → search → detail → POS → photos
 ├── cli.py      search / show / pos / lookups
-└── tg/         api, store, ui, watch, bot
+└── tg/         api (incl. photo albums), store, ui, watch, bot
 ```
 
 ## Tests
 
 ```bash
 PYTHONPATH=src python3 -m unittest discover -s tests
-Ran 65 tests ... OK
+Ran 77 tests ... OK
 ```
 
 Fixtures are trimmed copies of the captured pages (`tests/fixtures/`), with the session token and
