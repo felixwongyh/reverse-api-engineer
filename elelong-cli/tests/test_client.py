@@ -39,7 +39,7 @@ class FakeHttp:
             raise HttpError("HTTP 404 for " + url)
         if self.file_mode == "html":
             return b"<html>viewer</html>", "text/html; charset=utf-8", {}
-        if "aaaaaaaa-" in url:
+        if "aaaaaaaa-" in url or "31272a46-" in url:
             return b"JPEGDATA", "image/jpeg", {}
         return b"%PDF-1.4 fake", "application/pdf", {"Content-Disposition": 'attachment; filename="POS-99586.pdf"'}
 
@@ -162,21 +162,35 @@ class DetailTest(unittest.TestCase):
         self.assertEqual(detail["court"], "X")
         self.assertGreaterEqual(len(seen), 2)
 
-    def test_photos_skip_enrichment(self):
-        client = api.ElelongClient(http=FakeHttp())
-        client.search = lambda **kwargs: self.fail("photos must not search")
-        self.assertEqual(len(client.photos("99586")), 5)
-
-    def test_photos(self):
-        photos = api.ElelongClient(http=FakeHttp()).photos("99586")
-        self.assertEqual(len(photos), 5)
-        self.assertEqual(photos[0]["filename"], "99586-1.jpg")
+    def test_photos_come_from_the_search_row(self):
+        """ImageFile is per auction; the detail page sidebar shows other listings."""
+        photos = api.ElelongClient(http=FakeHttp()).photos("99316")
+        self.assertEqual([photo["document_id"] for photo in photos],
+                         ["31272a46-aee4-4029-b2bb-a5d1c5449159"])
+        self.assertEqual(photos[0]["source"], "search")
+        self.assertEqual(photos[0]["filename"], "99316-1.jpg")
         self.assertEqual(photos[0]["content_type"], "image/jpeg")
-        self.assertNotIn(photos[0]["document_id"], photos[1]["document_id"])
+
+    def test_photos_never_include_the_other_auctions_sidebar(self):
+        photos = api.ElelongClient(http=FakeHttp()).photos("99316")
+        self.assertFalse([photo for photo in photos if photo["document_id"].startswith("aaaaaaaa-")])
 
     def test_photos_respect_limit(self):
-        photos = api.ElelongClient(http=FakeHttp()).photos("99586", limit=2)
-        self.assertEqual(len(photos), 2)
+        self.assertEqual(len(api.ElelongClient(http=FakeHttp()).photos("99316", limit=1)), 1)
+
+    def test_photos_fall_back_to_the_detail_page(self):
+        client = api.ElelongClient(http=FakeHttp())
+        client.locate = lambda row_id, detail: {"id": row_id}   # no ImageFile
+        client.http.detail_page = load("detail.html").replace(
+            '<div class="col-md-4 col-xs-12 other-auctions-col">',
+            '<div class="property-photo"><img src="https://efs.kehakiman.gov.my/EFSWeb/'
+            'DocDownloader.aspx?DocumentID=bbbbbbbb-0000-0000-0000-000000000009"></div>'
+            '<div class="col-md-4 col-xs-12 other-auctions-col">',
+        )
+        photos = client.photos("99586")
+        self.assertEqual([photo["document_id"] for photo in photos],
+                         ["bbbbbbbb-0000-0000-0000-000000000009"])
+        self.assertEqual(photos[0]["source"], "detail")
 
     def test_pos_missing_document(self):
         http = FakeHttp(detail="<html><body>no document here</body></html>")

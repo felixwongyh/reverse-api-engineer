@@ -56,7 +56,7 @@ class FakeHttp:
         return load("search.json")
 
     def get_bytes(self, url, headers=None):
-        if "aaaaaaaa-" in url:
+        if "31272a46-" in url:
             return b"JPEG" + url[-4:].encode(), "image/jpeg", {}
         return b"%PDF-1.4 pos", "application/pdf", {}
 
@@ -129,30 +129,31 @@ class CommandTest(unittest.TestCase):
 class CallbackTest(unittest.TestCase):
     def test_detail_callback(self):
         bot, api, _ = build_bot()
-        bot.handle(callback_update("d:abc123:99586"))
+        bot.handle(callback_update("d:abc123:99316"))
         self.assertEqual(api.answered, ["cb1"])
         self.assertIn("WA-38-2673-06/2026", api.edits[-1]["text"])
         labels = [b["text"] for row in api.edits[-1]["markup"]["inline_keyboard"] for b in row]
         self.assertIn("📄 拍卖公告 POS", labels)
-        self.assertIn("📷 照片 5", labels)
+        self.assertIn("📷 照片 1", labels)
 
     def test_pos_callback(self):
         bot, api, _ = build_bot()
         bot.handle(callback_update("p:99586"))
         self.assertEqual(api.documents[-1]["filename"], "POS-99586.pdf")
 
-    def test_photo_callback_sends_album(self):
+    def test_photo_callback_sends_only_this_listing_photo(self):
         bot, api, _ = build_bot()
-        bot.handle(callback_update("g:99586"))
+        bot.handle(callback_update("g:99316"))
         self.assertTrue(api.photo_calls)
         items = api.photo_calls[-1]
-        self.assertEqual(len(items), 5)
-        self.assertTrue(all(content.startswith(b"JPEG") for _, content, _ in items))
+        self.assertEqual(len(items), 1)
+        self.assertEqual(items[0][0], "99316-1.jpg")
+        self.assertTrue(items[0][1].startswith(b"JPEG"))
 
     def test_photos_command(self):
         bot, api, _ = build_bot()
-        bot.handle(text_update("/photos 99586"))
-        self.assertEqual(len(api.photo_calls[-1]), 5)
+        bot.handle(text_update("/photos 99316"))
+        self.assertEqual(len(api.photo_calls[-1]), 1)
 
     def test_filter_menu_and_value(self):
         bot, api, _ = build_bot()

@@ -122,7 +122,9 @@ def results(search, page: int = 1) -> tuple[str, dict]:
 
 def detail(detail: dict) -> tuple[str, dict]:
     prop = detail.get("property") or {}
-    photos = detail.get("photo_document_ids") or []
+    photo_count = detail.get("photo_count")
+    if photo_count is None:
+        photo_count = len(detail.get("photo_document_ids") or [])
     lines = [
         f"<b>#{detail.get('id')} · {escape(str(detail.get('case_number') or '-'))}</b>",
         f"拍卖时间：{when(detail.get('auction_at'))}",
@@ -138,7 +140,7 @@ def detail(detail: dict) -> tuple[str, dict]:
         f"{escape(str(prop.get('lot_number') or '-'))}",
         f"县区：{escape(str(prop.get('mukim') or '-'))} · {escape(str(prop.get('district') or '-'))}",
         f"限制条款：{escape(str(prop.get('restriction') or '-'))}",
-        f"照片：{len(photos)} 张",
+        f"照片：{photo_count} 张",
         f"拍卖公告（POS）：{'有' if detail.get('pos_document_id') else '无'}",
     ]
 
@@ -146,8 +148,8 @@ def detail(detail: dict) -> tuple[str, dict]:
     first = []
     if detail.get("pos_document_id"):
         first.append({"text": "📄 拍卖公告 POS", "callback_data": f"p:{detail['id']}"})
-    if photos:
-        first.append({"text": f"📷 照片 {len(photos)}", "callback_data": f"g:{detail['id']}"})
+    if photo_count:
+        first.append({"text": f"📷 照片 {photo_count}", "callback_data": f"g:{detail['id']}"})
     if first:
         rows.append(first)
     if detail.get("url"):

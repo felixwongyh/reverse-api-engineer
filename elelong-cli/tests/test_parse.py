@@ -48,7 +48,8 @@ FIXTURES = pathlib.Path(__file__).parent / "fixtures"
 
 class DetailParseTest(unittest.TestCase):
     def setUp(self):
-        self.detail = parse.parse_detail((FIXTURES / "detail.html").read_text(encoding="utf-8"))
+        self.page = (FIXTURES / "detail.html").read_text(encoding="utf-8")
+        self.detail = parse.parse_detail(self.page, "99586")
 
     def test_auction_fields(self):
         self.assertEqual(self.detail["case_number"], "WA-38-2673-06/2026")
@@ -62,11 +63,30 @@ class DetailParseTest(unittest.TestCase):
         self.assertIn("DocDownloader.aspx?DocumentID=", self.detail["pos_url"])
         self.assertNotIn("Inline", self.detail["pos_url"])
 
-    def test_photo_ids_are_separate_from_the_pos(self):
-        photos = self.detail["photo_document_ids"]
-        self.assertEqual(len(photos), 5)
-        self.assertNotIn(self.detail["pos_document_id"], photos)
-        self.assertEqual(photos[0], "aaaaaaaa-0000-0000-0000-000000000001")
+    def test_other_auctions_sidebar_is_not_this_listing_photos(self):
+        """The sidebar shows five other listings on the same DocDownloader endpoint."""
+        self.assertEqual(self.detail["photo_document_ids"], [])
+
+    def test_own_photo_is_kept(self):
+        page = (FIXTURES / "detail.html").read_text(encoding="utf-8").replace(
+            '<div class="col-md-4 col-xs-12 other-auctions-col">',
+            '<div class="property-photo"><img src="https://efs.kehakiman.gov.my/EFSWeb/'
+            'DocDownloader.aspx?DocumentID=bbbbbbbb-0000-0000-0000-000000000009" /></div>'
+            '<div class="col-md-4 col-xs-12 other-auctions-col">',
+        )
+        self.assertEqual(parse.photo_document_ids(page, "99586"),
+                         ["bbbbbbbb-0000-0000-0000-000000000009"])
+
+    def test_photo_linked_to_another_listing_is_dropped(self):
+        page = ('<a href="/BidderWeb/Home/Detail/100320">'
+                '<img src="https://efs.kehakiman.gov.my/EFSWeb/DocDownloader.aspx'
+                '?DocumentID=cccccccc-0000-0000-0000-000000000001"></a>')
+        self.assertEqual(parse.photo_document_ids(page, "99586"), [])
+        self.assertEqual(parse.photo_document_ids(page, "100320"),
+                         ["cccccccc-0000-0000-0000-000000000001"])
+
+    def test_pos_is_never_one_of_the_photos(self):
+        self.assertNotIn(self.detail["pos_document_id"], self.detail["photo_document_ids"])
 
     def test_property_fields(self):
         prop = self.detail["property"]

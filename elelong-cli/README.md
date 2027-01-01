@@ -100,6 +100,12 @@ elelong export -s Selangor --range "<=500k" -o ./selangor-cheap   # csv + json +
 elelong lookups                             # every accepted filter value
 ```
 
+Photos come from `ImageFile` in the search JSON — one image per auction, and the only field that is
+scoped to that auction. The detail page is a fallback: its **Other Auctions** sidebar renders five
+other listings with thumbnails on the same `DocDownloader` endpoint, so scraping every `<img>` there
+returns other people's properties. `photos -v` prints where each file came from (`search ImageFile`
+or `detail page`).
+
 `show` / `pos` / `photos` accept either a `RowId` or a full `/Home/Detail/<id>` URL. Files are named
 after the listing (`99586 - Perisytiharan Jualan (20201222) +@001.pdf`, `99586-1.jpg`) so a whole
 folder can be filled without overwriting anything. `pos` tries the plain document URL first and
@@ -115,7 +121,8 @@ elelong pos 99316 99586 100235 -o ./pos
 elelong photos 99586 -o ./photos
 ```
 
-Each `show` should print a POS link, `pos` three PDFs, `photos` a handful of JPEGs.
+Each `show` should print a POS link, `pos` three PDFs, and `photos` one JPEG per listing (these
+listings each have a single photo — if you get five, the sidebar is leaking in again).
 
 ### Export a whole search
 
@@ -182,7 +189,7 @@ The bot speaks Chinese; data values stay as the portal gives them.
 - `/filter` → 州属 / 土地用途 / 地契 / 价格 buttons, then **🔍 搜索**
 - tapping a number opens the detail card; **📄 拍卖公告 POS** sends the PDF, **📷 照片** sends the
   photos as an album (up to 10)
-- `/photos <id>` sends every photo; more than ten arrive as several albums
+- `/photos <id>` sends that listing's own photos; more than ten arrive as several albums
 - `/pos <id>` → the PDF straight from the chat
 - `/watch cheras` → new listings and price drops pushed to the chat (`/watches`, `/unwatch <key>`)
 

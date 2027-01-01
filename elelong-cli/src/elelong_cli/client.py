@@ -85,6 +85,39 @@ def detail_id(target: str) -> str:
     raise ValueError(f"need a listing id or a /Home/Detail/<id> URL, got {target!r}")
 
 
+def _guid(value) -> str | None:
+    """DocumentID from an ImageFile URL, or the bare guid if that is what we got."""
+    if not value:
+        return None
+    match = re.search(r"DocumentID=([0-9a-fA-F-]{36})", str(value))
+    if match:
+        return match.group(1)
+    text = str(value).strip()
+    return text if re.fullmatch(r"[0-9a-fA-F-]{36}", text) else None
+
+
+def photo_sources(detail: dict) -> list[tuple[str, str, str]]:
+    """(document_id, url, source) for this listing only, search row first, deduplicated.
+
+    `ImageFile` in the search JSON belongs to one auction; the detail page is a
+    fallback and must already have had its Other Auctions sidebar filtered out.
+    """
+    sources: list[tuple[str, str, str]] = []
+    row = detail.get("search_row") or {}
+    if row.get("image_url"):
+        sources.append((row.get("image_document_id") or "", row["image_url"], "search"))
+    for document_id in detail.get("photo_document_ids") or []:
+        sources.append((document_id, f"{EFS_BASE}?DocumentID={document_id}", "detail"))
+    unique: list[tuple[str, str, str]] = []
+    seen: set[str] = set()
+    for item in sources:
+        key = item[0] or item[1]
+        if key not in seen:
+            seen.add(key)
+            unique.append(item)
+    return unique
+
+
 def normalise(auction: dict) -> dict:
     properties = auction.get("Properties") or []
     first = properties[0] if properties else {}
@@ -115,6 +148,8 @@ def normalise(auction: dict) -> dict:
         "postcode": first.get("Postcode"),
         "bank": first.get("BankName"),
         "owner": first.get("RegisterOwner"),
+        "image_url": auction.get("ImageFile") or None,
+        "image_document_id": _guid(auction.get("ImageFile") or auction.get("AttachmentPath")),
         "properties": properties,
         "url": f"{BASE}/Home/Detail/{row_id}",
     }
@@ -193,7 +228,7 @@ class ElelongClient:
         """
         row_id = detail_id(target)
         page = self.http.get(f"{BASE}/Home/Detail/{row_id}")
-        detail = parse.parse_detail(page)
+        detail = parse.parse_detail(page, row_id)
         detail["id"] = row_id
         detail["url"] = f"{BASE}/Home/Detail/{row_id}"
         if enrich:
@@ -204,6 +239,7 @@ class ElelongClient:
                             "status", "cancelled_reason", "auction_number", "land_use", "state"):
                     if not detail.get(key) and row.get(key):
                         detail[key] = row[key]
+        detail["photo_count"] = len(photo_sources(detail))
         return detail
 
     def locate(self, row_id: str, detail: dict) -> dict | None:
@@ -232,13 +268,19 @@ class ElelongClient:
         return None
 
     def photos(self, target: str, limit: int | None = None) -> list[dict]:
-        """Property photos, page order, skipping any that will not download."""
-        detail = self.detail(target, enrich=False)
+        """The listing's own photos.
+
+        The search JSON carries one ImageFile per auction, which is authoritative. The
+        detail page is only a fallback: its Other Auctions sidebar shows five other
+        listings, and scraping every <img> there returns their photos instead.
+        """
+        row_id = detail_id(target)
+        detail = self.detail(row_id, enrich=True)
+
         photos: list[dict] = []
-        for index, document_id in enumerate(detail.get("photo_document_ids") or []):
+        for document_id, url, source in photo_sources(detail):
             if limit is not None and len(photos) >= limit:
                 break
-            url = f"{EFS_BASE}?DocumentID={document_id}"
             try:
                 body, content_type, _ = self.http.get_bytes(url, headers={"Referer": detail["url"]})
             except HttpError:
@@ -250,9 +292,10 @@ class ElelongClient:
                     "id": detail["id"],
                     "document_id": document_id,
                     "url": url,
+                    "source": source,
                     "content": body,
                     "content_type": content_type,
-                    "filename": f"{detail['id']}-{index + 1}{extension(content_type)}",
+                    "filename": f"{detail['id']}-{len(photos) + 1}{extension(content_type)}",
                 }
             )
         return photos

@@ -76,7 +76,8 @@ elelong search -k cheras --all --csv > cheras.csv     # 翻完所有页导出
 elelong show 99586                                     # 详情卡（含法院、银行、业主）
 elelong pos 99586 -o ./pos                             # 下载 POS
 elelong pos 99316 99586 100235 -o ./pos                # 一次下多份
-elelong photos 99586 -o ./photos                       # 下载房产照片
+elelong photos 99586 -o ./photos            # 只抓这套房自己的照片
+elelong photos 99586 -o ./photos -v         # 顺便打印每张图的来源和网址                       # 下载房产照片
 elelong export -s Selangor --range "<=500k" -o ./selangor   # 整批导出
 elelong lookups                                        # 查看所有可用的筛选值
 ```
@@ -119,7 +120,8 @@ elelong show 99316      # 排屋 Bandar Damai Perdana，RM660,000
 elelong show 99586      # 同区排屋，RM480,000
 elelong show 100235     # Taman Sri Cheras 排屋，RM690,000
 elelong pos 99316 99586 100235 -o ./pos
-elelong photos 99586 -o ./photos
+elelong photos 99586 -o ./photos            # 只抓这套房自己的照片
+elelong photos 99586 -o ./photos -v         # 顺便打印每张图的来源和网址
 ```
 
 `show` 和 `pos` 既能接受 ID，也能直接贴网址：

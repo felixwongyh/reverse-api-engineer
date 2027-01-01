@@ -64,6 +64,7 @@ def build_parser() -> argparse.ArgumentParser:
     photos.add_argument("target", nargs="+", help="listing id(s) or /Home/Detail/<id> URLs")
     photos.add_argument("-o", "--output", default=".", help="directory to save into")
     photos.add_argument("-n", "--limit", type=int, default=10, help="at most this many photos per listing")
+    photos.add_argument("-v", "--verbose", action="store_true", help="print each document URL")
 
     check = sub.add_parser("check", help="connectivity and session check")
     check.add_argument("-k", "--keyword", default="cheras", help="address used for the probe search")
@@ -133,6 +134,10 @@ def main(argv: list[str] | None = None) -> int:
                 for photo in photos:
                     (target_dir / photo["filename"]).write_bytes(photo["content"])
                     total += 1
+                    origin = "search ImageFile" if photo.get("source") == "search" else "detail page"
+                    print(f"  {photo['filename']}  ({origin})")
+                    if args.verbose:
+                        print(f"    {photo['url']}")
                 print(f"#{target}: {len(photos)} photo(s)")
             print(f"total {total} file(s) in {target_dir}")
             return 0
@@ -365,6 +370,8 @@ def render_detail(detail: dict) -> str:
         f"mukim      {prop.get('mukim') or '-'} · {prop.get('district') or '-'}",
         f"restriction {prop.get('restriction') or '-'}",
     ]
+    if detail.get("photo_count") is not None:
+        lines.append(f"photos     {detail['photo_count']}")
     if detail.get("pos_document_id"):
         lines.append(f"pos        {detail.get('pos_url')}")
     else:

@@ -152,3 +152,9 @@ class ExportTest(unittest.TestCase):
             args.photos = True
             cli.run_export(client, args)
             self.assertEqual(len(list((pathlib.Path(tmp) / "photos").iterdir())), 2)
+
+
+class RenderDetailTest(unittest.TestCase):
+    def test_photo_count_is_shown(self):
+        text = cli.render_detail({"id": "1", "photo_count": 1, "property": {}})
+        self.assertIn("photos     1", text)

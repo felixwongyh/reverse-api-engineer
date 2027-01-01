@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import html as htmllib
 import re
+from html.parser import HTMLParser
 from datetime import datetime, timedelta, timezone
 
 MONTHS_MS = {
@@ -139,15 +140,62 @@ POS_PATTERN = re.compile(r"DocDownloader\.aspx\?DocumentID=([0-9a-fA-F-]{36})([^
 
 
 IMG_PATTERN = re.compile(r'<img[^>]+src="([^"]*DocDownloader\.aspx\?DocumentID=[0-9a-fA-F-]{36}[^"]*)"', re.I)
+GUID_PATTERN = re.compile(r"DocumentID=([0-9a-fA-F-]{36})")
+DETAIL_LINK = re.compile(r"/Detail/(\d+)")
 
 
-def photo_document_ids(page: str) -> list[str]:
-    """Property photos: the DocDownloader links used as <img> sources."""
-    ids = []
-    for url in IMG_PATTERN.findall(page):
-        match = re.search(r"DocumentID=([0-9a-fA-F-]{36})", url)
-        if match and match.group(1) not in ids:
-            ids.append(match.group(1))
+class _PhotoCollector(HTMLParser):
+    """Images that belong to the listing on this page, not to the Other Auctions column.
+
+    The detail page ends with a sidebar of five other listings, each with its own
+    thumbnail on the same DocDownloader endpoint. Taking every <img> on the page
+    therefore returns mostly other people's properties.
+    """
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.depth = 0
+        self.sidebar_depth: int | None = None
+        self.links: list[str | None] = []
+        self.images: list[tuple[str, str | None]] = []
+
+    def handle_starttag(self, tag: str, attrs) -> None:
+        attributes = {name.lower(): value or "" for name, value in attrs}
+        if tag == "div":
+            self.depth += 1
+            classes = attributes.get("class", "").split()
+            if self.sidebar_depth is None and any("other-auction" in name for name in classes):
+                self.sidebar_depth = self.depth
+        elif tag == "a":
+            match = DETAIL_LINK.search(attributes.get("href", ""))
+            self.links.append(match.group(1) if match else None)
+        elif tag == "img" and self.sidebar_depth is None:
+            match = GUID_PATTERN.search(attributes.get("src", ""))
+            if match:
+                self.images.append((match.group(1), self.links[-1] if self.links else None))
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag == "div":
+            if self.sidebar_depth is not None and self.depth == self.sidebar_depth:
+                self.sidebar_depth = None
+            self.depth = max(0, self.depth - 1)
+        elif tag == "a" and self.links:
+            self.links.pop()
+
+
+def photo_document_ids(page: str, row_id: str | None = None) -> list[str]:
+    """Photos of this listing only: skip the Other Auctions sidebar and their cards."""
+    collector = _PhotoCollector()
+    collector.feed(page)
+    collector.close()
+    ids: list[str] = []
+    for document_id, link_id in collector.images:
+        if link_id and row_id and link_id != str(row_id):
+            continue
+        if link_id and not row_id:
+            continue
+        if document_id not in ids:
+            ids.append(document_id)
     return ids
 
 
@@ -164,7 +212,7 @@ def pos_document_id(page: str) -> str | None:
     return matches[0][0] if matches else None
 
 
-def parse_detail(page: str) -> dict:
+def parse_detail(page: str, row_id: str | None = None) -> dict:
     auction_at = None
     match = re.search(r'Date\.parse\("([^"]+)"\)', page)
     if match:
@@ -208,7 +256,7 @@ def parse_detail(page: str) -> dict:
         "auction_at": auction_at,
         "pos_document_id": pos_id,
         "pos_url": pos_url(pos_id) if pos_id else None,
-        "photo_document_ids": photo_document_ids(page),
+        "photo_document_ids": photo_document_ids(page, row_id),
         "property": property_fields,
     }
 
