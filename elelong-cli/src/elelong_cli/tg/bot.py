@@ -7,6 +7,7 @@ import pathlib
 import threading
 import time
 
+from .. import hours
 from ..client import ElelongClient
 from ..http import HttpError
 from . import ui
@@ -48,18 +49,28 @@ class Bot:
         self.watch_interval = watch_interval
         self.filters: dict[int, dict] = {}
         self.offset = 0
+        self.failures = 0
 
     # -- loop ------------------------------------------------------------
     def run_forever(self) -> None:
         if self.watch_interval > 0:
             threading.Thread(target=self._watch_loop, daemon=True).start()
         while True:
+            if hours.is_closed():
+                wait = hours.seconds_until_open()
+                print(f"portal closed until {hours.next_open():%H:%M} MYT "
+                      f"({wait / 3600:.1f}h), pausing")
+                time.sleep(min(wait, 600))
+                continue
             try:
                 updates = self.api.get_updates(self.offset, timeout=self.poll_timeout)
             except TelegramError as exc:
-                print(f"telegram error: {exc}")
-                time.sleep(5)
+                self.failures += 1
+                pause = min(300, 5 * 2 ** min(self.failures, 6))
+                print(f"telegram error: {exc} (retry in {pause}s)")
+                time.sleep(pause)
                 continue
+            self.failures = 0
             for update in updates:
                 self.offset = max(self.offset, int(update.get("update_id", 0)) + 1)
                 try:
@@ -70,6 +81,8 @@ class Bot:
     def _watch_loop(self) -> None:
         while True:
             time.sleep(self.watch_interval)
+            if hours.is_closed():
+                continue
             for watch, events in self.watcher.check_all():
                 for event in events:
                     auction = event["auction"]

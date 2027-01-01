@@ -10,7 +10,7 @@ import os
 import pathlib
 import sys
 
-from . import forms
+from . import forms, hours
 from .http import HttpClient
 from .client import (
     LAND_USE,
@@ -69,6 +69,21 @@ def build_parser() -> argparse.ArgumentParser:
     check.add_argument("-k", "--keyword", default="cheras", help="address used for the probe search")
     check.add_argument("--timeout", type=float, default=15.0, help="seconds per probe request")
 
+    export = sub.add_parser("export", help="save a whole search: csv, json, POS and photos")
+    export.add_argument("-s", "--state", help="state name or code, e.g. Selangor")
+    export.add_argument("-k", "--address", help="address keyword")
+    export.add_argument("--range", dest="price_range", help="price bucket: <=500k, 500k-1m, 1m-10m, >10m")
+    export.add_argument("--land-use", dest="land_use")
+    export.add_argument("--tenure")
+    export.add_argument("--restriction")
+    export.add_argument("--date", dest="auction_date", help="auction date, dd/mm/yyyy")
+    export.add_argument("-n", "--page-size", dest="page_size", type=int, default=20)
+    export.add_argument("--max-pages", type=int, default=50)
+    export.add_argument("-o", "--output", default="export", help="folder to write into")
+    export.add_argument("--no-pos", action="store_true", help="skip the Proclamation of Sale")
+    export.add_argument("--photos", action="store_true", help="also download the property photos")
+    export.add_argument("--dry-run", action="store_true", help="write the index only")
+
     sub.add_parser("lookups", help="print the filter values")
     return parser
 
@@ -92,6 +107,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.command == "check":
             return run_check(client, args)
+        if args.command == "export":
+            return run_export(client, args)
         if args.command == "search":
             return run_search(client, args)
         if args.command == "show":
@@ -148,14 +165,15 @@ def main(argv: list[str] | None = None) -> int:
 
 
 def myt_now() -> datetime:
-    return datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(hours=8)
+    return hours.now()
 
 
 def run_check(client: ElelongClient, args) -> int:
     now = myt_now()
     print(f"Malaysia time: {now:%Y-%m-%d %H:%M}")
-    if now.hour >= 20 or now.hour < 6:
-        print("note: the portal closes 20:00-06:00 MYT, so timeouts right now are expected")
+    if hours.is_closed(now):
+        print(f"note: the portal is closed 20:00-06:00 MYT and reopens at "
+              f"{hours.next_open(now):%H:%M} MYT, so timeouts right now are expected")
 
     try:
         page = client.home()
@@ -176,6 +194,86 @@ def run_check(client: ElelongClient, args) -> int:
     for auction in result["auctions"][:1]:
         print(f"  first: #{auction['id']} · {money(auction['reserved_price'])} · {auction['address']}")
     return 0
+
+
+LISTING_COLUMNS = ["id", "auction_at", "reserved_price", "deposit_percent", "state",
+                   "property_type", "tenure", "land_area", "address", "case_number", "url"]
+
+
+def collect(client: ElelongClient, filters: dict, page_size: int, max_pages: int) -> list[dict]:
+    first = client.search(page=1, page_size=page_size, **filters)
+    rows = list(first["auctions"])
+    for page in range(2, min(first["last_page"], max_pages) + 1):
+        more = client.search(page=page, page_size=page_size, **filters)
+        if not more["auctions"]:
+            break
+        rows.extend(more["auctions"])
+    return rows
+
+
+def run_export(client: ElelongClient, args) -> int:
+    filters = {
+        "state": args.state,
+        "address": args.address,
+        "price_range": args.price_range,
+        "land_use": args.land_use,
+        "tenure": args.tenure,
+        "restriction": args.restriction,
+        "auction_date": args.auction_date,
+    }
+    rows = collect(client, filters, args.page_size, args.max_pages)
+    output = pathlib.Path(args.output)
+    output.mkdir(parents=True, exist_ok=True)
+
+    with (output / "listings.csv").open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, fieldnames=LISTING_COLUMNS, extrasaction="ignore")
+        writer.writeheader()
+        writer.writerows(rows)
+    (output / "listings.json").write_text(
+        json.dumps({"filters": filters, "total": len(rows), "auctions": rows},
+                   ensure_ascii=False, indent=1),
+        encoding="utf-8",
+    )
+    print(f"{len(rows)} listing(s) → {output / 'listings.csv'}")
+    if args.dry_run or not rows:
+        return 0
+
+    pos_dir = output / "pos"
+    photo_dir = output / "photos"
+    if not args.no_pos:
+        pos_dir.mkdir(exist_ok=True)
+    if args.photos:
+        photo_dir.mkdir(exist_ok=True)
+
+    saved = skipped = failed = 0
+    for index, row in enumerate(rows, 1):
+        prefix = f"[{index}/{len(rows)}] #{row.get('id')}"
+        if not args.no_pos:
+            try:
+                result = client.pos(row["id"])
+            except HttpError as exc:
+                failed += 1
+                print(f"{prefix} pos failed: {exc}", file=sys.stderr)
+            else:
+                path = pos_dir / result["filename"]
+                if path.exists():
+                    skipped += 1
+                else:
+                    path.write_bytes(result["content"])
+                    saved += 1
+                print(f"{prefix} pos {path.name}")
+        if args.photos:
+            try:
+                photos = client.photos(row["id"])
+            except HttpError as exc:
+                print(f"{prefix} photos failed: {exc}", file=sys.stderr)
+            else:
+                for photo in photos:
+                    (photo_dir / photo["filename"]).write_bytes(photo["content"])
+                print(f"{prefix} {len(photos)} photo(s)")
+
+    print(f"POS: {saved} new, {skipped} already there, {failed} failed → {output}")
+    return 1 if failed else 0
 
 
 def run_search(client: ElelongClient, args) -> int:
@@ -242,10 +340,23 @@ def render_detail(detail: dict) -> str:
     lines = [f"#{detail.get('id')} · {detail.get('case_number') or '-'}"]
     if detail.get("court"):
         lines.append(f"court      {detail['court']}")
+    if detail.get("status"):
+        lines.append(f"status     {detail['status']}")
+    lines.append(f"auction    {detail.get('auction_at') or '-'}")
+    lines.append(f"reserved   {money(detail.get('reserved_price'))}")
+    deposit = []
+    if detail.get("deposit_percent"):
+        deposit.append(f"{float(detail['deposit_percent']):.0f}%")
+    if detail.get("deposit"):
+        deposit.append(money(detail["deposit"]))
+    lines.append(f"deposit    {' · '.join(deposit) or '-'}")
+    if detail.get("minimum_bid"):
+        lines.append(f"min bid    {money(detail['minimum_bid'])}")
+    if detail.get("bank"):
+        lines.append(f"bank       {detail['bank']}")
+    if detail.get("owner"):
+        lines.append(f"owner      {detail['owner']}")
     lines += [
-        f"auction    {detail.get('auction_at') or '-'}",
-        f"reserved   {money(detail.get('reserved_price'))}",
-        f"deposit    {money(detail.get('deposit'))}",
         f"address    {prop.get('address') or '-'}",
         f"type       {prop.get('property_type') or '-'} · {prop.get('land_title') or '-'} · {prop.get('tenure') or '-'}",
         f"built-up   {prop.get('built_up') or '-'} sq.ft",

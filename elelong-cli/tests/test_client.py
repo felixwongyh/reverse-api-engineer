@@ -133,6 +133,40 @@ class DetailTest(unittest.TestCase):
         with self.assertRaises(HttpError):
             api.ElelongClient(http=http).pos("99586")
 
+    def test_detail_is_topped_up_from_the_search_row(self):
+        client = api.ElelongClient(http=FakeHttp())
+        client.search = lambda **kwargs: {
+            "auctions": [{"id": "99586", "court": "Shah Alam High Court",
+                          "bank": "Malayan Banking Berhad", "owner": "LEE KAH SENG",
+                          "status": "Active"}],
+            "total": 1, "page": 1, "page_size": 100, "last_page": 1,
+        }
+        detail = client.detail("99586")
+        self.assertEqual(detail["court"], "Shah Alam High Court")
+        self.assertEqual(detail["bank"], "Malayan Banking Berhad")
+        self.assertEqual(detail["owner"], "LEE KAH SENG")
+        self.assertEqual(detail["status"], "Active")
+
+    def test_locate_walks_through_keywords(self):
+        client = api.ElelongClient(http=FakeHttp())
+        seen = []
+
+        def search(**kwargs):
+            seen.append(kwargs.get("address"))
+            found = [] if len(seen) < 2 else [{"id": "99586", "court": "X"}]
+            return {"auctions": found, "total": len(found), "page": 1,
+                    "page_size": 100, "last_page": 1}
+
+        client.search = search
+        detail = client.detail("99586")
+        self.assertEqual(detail["court"], "X")
+        self.assertGreaterEqual(len(seen), 2)
+
+    def test_photos_skip_enrichment(self):
+        client = api.ElelongClient(http=FakeHttp())
+        client.search = lambda **kwargs: self.fail("photos must not search")
+        self.assertEqual(len(client.photos("99586")), 5)
+
     def test_photos(self):
         photos = api.ElelongClient(http=FakeHttp()).photos("99586")
         self.assertEqual(len(photos), 5)

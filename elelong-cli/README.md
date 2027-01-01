@@ -92,10 +92,11 @@ Other flags: `--range <=500k|500k-1m|1m-10m|>10m`, `--land-use`, `--tenure`, `--
 `--date dd/mm/yyyy`, `-p/--page`, `-n/--page-size`, `--all` (walk pages), `--json`, `--csv`.
 
 ```bash
-elelong show 99586                          # detail card
+elelong show 99586                          # detail card (court, bank, owner included)
 elelong pos 99586 -o ./pos                  # download the Proclamation of Sale
 elelong pos 99316 99586 100235 -o ./pos     # several at once
 elelong photos 99586 -o ./photos            # property photos
+elelong export -s Selangor --range "<=500k" -o ./selangor-cheap   # csv + json + every POS
 elelong lookups                             # every accepted filter value
 ```
 
@@ -116,6 +117,31 @@ elelong photos 99586 -o ./photos
 
 Each `show` should print a POS link, `pos` three PDFs, `photos` a handful of JPEGs.
 
+### Export a whole search
+
+```bash
+elelong export -s Selangor -k cheras -o ./cheras
+```
+
+```
+8 listing(s) → cheras/listings.csv
+[1/8] #99316 pos 99316 - Perisytiharan Jualan (20201222) +@001.pdf
+[2/8] #99343 pos 99343 - Perisytiharan Jualan (20201222) +@001.pdf
+...
+POS: 8 new, 0 already there, 0 failed → cheras
+```
+
+```
+cheras/
+├── listings.csv      id, date, price, deposit, state, type, tenure, address, case number, url
+├── listings.json     the same plus every field the search returned
+├── pos/              one PDF per listing
+└── photos/           only with --photos
+```
+
+`--no-pos` keeps just the index, `--photos` adds the images, `--dry-run` stops after the index, and a
+re-run skips files that are already there, so it can be scheduled.
+
 ## Telegram bot
 
 ```bash
@@ -129,11 +155,13 @@ The bot speaks Chinese; data values stay as the portal gives them.
 - `/filter` → 州属 / 土地用途 / 地契 / 价格 buttons, then **🔍 搜索**
 - tapping a number opens the detail card; **📄 拍卖公告 POS** sends the PDF, **📷 照片** sends the
   photos as an album (up to 10)
-- `/pos <id>` and `/photos <id>` → straight from the chat
+- `/photos <id>` sends every photo; more than ten arrive as several albums
+- `/pos <id>` → the PDF straight from the chat
 - `/watch cheras` → new listings and price drops pushed to the chat (`/watches`, `/unwatch <key>`)
 
 Watches persist in `.elelong-watches.json`; polling interval defaults to 15 minutes
-(`Bot(..., watch_interval=…)`).
+(`Bot(..., watch_interval=…)`). The bot notices the nightly shutdown and stops polling until 06:05 MYT
+instead of hammering a dead host, and backs off exponentially if Telegram itself errors.
 
 ## Layout
 
@@ -151,7 +179,7 @@ src/elelong_cli/
 
 ```bash
 PYTHONPATH=src python3 -m unittest discover -s tests
-Ran 77 tests ... OK
+Ran 97 tests ... OK
 ```
 
 Fixtures are trimmed copies of the captured pages (`tests/fixtures/`), with the session token and

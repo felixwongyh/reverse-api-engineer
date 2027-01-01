@@ -164,11 +164,22 @@ class TelegramApi:
         chat_id: int | str,
         items: list[tuple[str, bytes, str]],
         caption: str | None = None,
+        chunk: int = 10,
+    ) -> list:
+        """Albums hold at most 10 photos, so longer sets go out as several albums."""
+        results = []
+        pending = list(items)
+        while pending:
+            group, pending = pending[:chunk], pending[chunk:]
+            results.append(self._send_photo_group(chat_id, group, caption if not results else None))
+        return results
+
+    def _send_photo_group(
+        self,
+        chat_id: int | str,
+        items: list[tuple[str, bytes, str]],
+        caption: str | None = None,
     ) -> Any:
-        """One photo as a message, several as an album (Telegram caps albums at 10)."""
-        items = items[:10]
-        if not items:
-            return None
         if len(items) == 1:
             filename, content, content_type = items[0]
             return self.call(
@@ -188,7 +199,7 @@ class TelegramApi:
             files[key] = (filename, content, content_type)
         return self.call(
             "sendMediaGroup",
-            {"chat_id": chat_id, "media": json.dumps(media)},
+            {"chat_id": chat_id, "media": json.dumps(media, ensure_ascii=False)},
             files=files,
         )
 

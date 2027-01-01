@@ -186,20 +186,57 @@ class ElelongClient:
             "last_page": max(1, math.ceil(total / int(page_size))),
         }
 
-    def detail(self, target: str) -> dict:
+    def detail(self, target: str, enrich: bool = True) -> dict:
+        """Detail page, optionally topped up with the fields only the search API returns.
+
+        The detail page carries no court, bank or owner; the JSON search row does.
+        """
         row_id = detail_id(target)
         page = self.http.get(f"{BASE}/Home/Detail/{row_id}")
         detail = parse.parse_detail(page)
         detail["id"] = row_id
         detail["url"] = f"{BASE}/Home/Detail/{row_id}"
+        if enrich:
+            row = self.locate(row_id, detail)
+            if row:
+                detail["search_row"] = row
+                for key in ("court", "bank", "owner", "minimum_bid", "deposit_percent",
+                            "status", "cancelled_reason", "auction_number", "land_use", "state"):
+                    if not detail.get(key) and row.get(key):
+                        detail[key] = row[key]
         return detail
 
-    def photos(self, target: str, limit: int = 10) -> list[dict]:
-        """Property photos, newest page order, skipping any that will not download."""
-        detail = self.detail(target)
+    def locate(self, row_id: str, detail: dict) -> dict | None:
+        """Find the listing's own row in the search results, by mukim, district or address."""
+        prop = detail.get("property") or {}
+        address = str(prop.get("address") or "")
+        keywords = [
+            prop.get("mukim"),
+            prop.get("district"),
+            " ".join(address.split(",")[0].split()[:3]) if address else None,
+            " ".join(address.split()[:2]) if address else None,
+        ]
+        tried = set()
+        for keyword in keywords:
+            keyword = str(keyword or "").strip()
+            if len(keyword) < 3 or keyword.lower() in tried:
+                continue
+            tried.add(keyword.lower())
+            try:
+                result = self.search(address=keyword, page=1, page_size=100)
+            except HttpError:
+                continue
+            for auction in result["auctions"]:
+                if str(auction.get("id")) == str(row_id):
+                    return auction
+        return None
+
+    def photos(self, target: str, limit: int | None = None) -> list[dict]:
+        """Property photos, page order, skipping any that will not download."""
+        detail = self.detail(target, enrich=False)
         photos: list[dict] = []
         for index, document_id in enumerate(detail.get("photo_document_ids") or []):
-            if len(photos) >= limit:
+            if limit is not None and len(photos) >= limit:
                 break
             url = f"{EFS_BASE}?DocumentID={document_id}"
             try:
@@ -221,7 +258,7 @@ class ElelongClient:
         return photos
 
     def pos(self, target: str, inline: bool = False) -> dict:
-        detail = self.detail(target)
+        detail = self.detail(target, enrich=False)
         document_id = detail.get("pos_document_id")
         if not document_id:
             raise HttpError(f"listing {detail['id']} has no Proclamation of Sale document")
