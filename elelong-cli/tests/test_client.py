@@ -39,7 +39,7 @@ class FakeHttp:
             raise HttpError("HTTP 404 for " + url)
         if self.file_mode == "html":
             return b"<html>viewer</html>", "text/html; charset=utf-8", {}
-        if "aaaaaaaa-" in url or "31272a46-" in url:
+        if "aaaaaaaa-" in url or "31272a46-" in url or "4573a138-" in url:
             return b"JPEGDATA", "image/jpeg", {}
         return b"%PDF-1.4 fake", "application/pdf", {"Content-Disposition": 'attachment; filename="POS-99586.pdf"'}
 
@@ -170,6 +170,13 @@ class DetailTest(unittest.TestCase):
         self.assertEqual(photos[0]["source"], "search")
         self.assertEqual(photos[0]["filename"], "99316-1.jpg")
         self.assertEqual(photos[0]["content_type"], "image/jpeg")
+
+    def test_each_listing_gets_its_own_photo(self):
+        client = api.ElelongClient(http=FakeHttp())
+        self.assertEqual([photo["document_id"] for photo in client.photos("99316")],
+                         ["31272a46-aee4-4029-b2bb-a5d1c5449159"])
+        self.assertEqual([photo["document_id"] for photo in client.photos("99343")],
+                         ["4573a138-78a9-460b-b719-d2847232e213"])
 
     def test_photos_never_include_the_other_auctions_sidebar(self):
         photos = api.ElelongClient(http=FakeHttp()).photos("99316")
